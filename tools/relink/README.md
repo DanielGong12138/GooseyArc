@@ -67,7 +67,7 @@ if (Test-Path -LiteralPath 'release-config/local-signing.properties') { throw 'U
 if (-not $env:GOOSEYARC_TRANSLATION_DIR) { throw 'Prepare translation assets first' }
 python -IB tools/translation/verify_assets.py $env:GOOSEYARC_TRANSLATION_DIR
 if ($LASTEXITCODE) { throw 'Check translation inputs' }
-.\gradlew.bat "-Pgooseyarc.localPlayCandidate=true" :app:assemblePlayProduction
+.\gradlew.bat :app:assembleWebProduction
 if ($LASTEXITCODE) { throw 'Build failed' }
 $unsigned = 'app/build/outputs/apk/play/production/app-play-production-unsigned.apk'
 $bt = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0'

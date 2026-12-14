@@ -26,14 +26,19 @@ def check_play_scope(selected):
             if not credit or "pending owner confirmation" in credit.casefold():
                 missing.append("product copyright")
         grant = (c.get("audit") or {}).get("ownerConfirmed")
-        if c["id"] in {"core-mgba", "core-melonds"} and (c.get("review") or {}).get("publicRelease") != "APPROVED":
+        # A previous internal-only review must not become public by merely renaming the scope.
+        cid = c["id"]
+        if (cid in MODELS or cid.startswith(("core-", "mgba-", "melonds-"))) and (
+                c.get("review") or {}).get("publicRelease") != "APPROVED":
             missing.append(c["id"])
             continue
-        if (c["scope"] != "shipped" or c["status"] != "APPROVED" or c.get("conditions") or not isinstance(grant, str)
-                or not grant.strip()):
+        if (c["scope"] != "shipped" or c["status"] != "APPROVED" or c.get("conditions") or c.get("openQuestions")
+                or not isinstance(grant, str) or not grant.strip()):
             missing.append(c["id"])
     if missing:
         raise ValueError("missing public distribution grants: " + ", ".join(sorted(missing)))
+    # Apply the same exact dual-core inventory check as for local validation.
+    check_local_scope(selected)
 
 
 def check_local_scope(selected):
@@ -95,6 +100,21 @@ def notices(profile):
             **{"licenses/" + f: (ROOT / "licenses" / f).read_bytes() for f in texts}}
 
 
+def write_notices(output, profile, payload):
+    if profile in ("playProduction", "playCandidate"):
+        expected = {"notices/" + k for k in payload}
+        if output.is_symlink() or any(
+                f.is_symlink() or (f.is_file() and f.relative_to(output).as_posix() not in expected)
+                for f in output.rglob("*")):
+            raise ValueError("Unexpected file in generated Play notices")
+    for name, data in payload.items():
+        path = output / "notices" / name
+        if path.is_file() and path.read_bytes() == data:
+            continue
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_bytes(data)
+
+
 if __name__ == "__main__":
     profile = sys.argv[1]
     output = Path(sys.argv[2])
@@ -103,11 +123,4 @@ if __name__ == "__main__":
         from check_licenses import check
         if check(strict=True)[4]:
             raise SystemExit("Strict project gate failed")
-    if profile in ("playProduction", "playCandidate"):
-        if any(f.is_symlink() or (f.is_file() and f.relative_to(output).as_posix() not in
-               {"notices/" + k for k in payload}) for f in output.rglob("*")):
-            raise SystemExit("Unexpected file in generated Play notices")
-    for name, data in payload.items():
-        path = output / "notices" / name
-        path.parent.mkdir(exist_ok=True, parents=True)
-        path.write_bytes(data)
+    write_notices(output, profile, payload)

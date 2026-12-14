@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:5e27e6d5-5f42-5a28-b10a-52ad94a9855f",
+  "serialNumber": "urn:uuid:b44faaca-34d2-5b74-9d9b-68b252190680",
   "version": 1,
   "metadata": {
     "timestamp": "2026-12-14T00:00:00Z",
@@ -4652,7 +4652,7 @@
       "bom-ref": "gooseyarc:core-mgba",
       "name": "mGBA",
       "version": "0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2)",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -4667,11 +4667,11 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "CONDITIONAL"
+          "value": "APPROVED"
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (c) 2013-2022 Jeffrey Pfau and contributors",
@@ -4687,7 +4687,7 @@
       "bom-ref": "gooseyarc:mgba-blip-buf",
       "name": "blip_buf 1.1.0 (bundled in mGBA)",
       "version": "as bundled in mGBA 0.10.5",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -4702,11 +4702,11 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "CONDITIONAL"
+          "value": "APPROVED"
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (C) 2003-2009 Shay Green",
@@ -4722,7 +4722,7 @@
       "bom-ref": "gooseyarc:mgba-inih",
       "name": "inih (bundled in mGBA)",
       "version": "as bundled in mGBA 0.10.5",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -4741,7 +4741,7 @@
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (c) 2009, Ben Hoyt (LICENSE.txt), Copyright (C) 2009-2020, Ben Hoyt (ini.c and ini.h)",
@@ -4757,7 +4757,7 @@
       "bom-ref": "gooseyarc:mgba-hash-crc32",
       "name": "CRC-32 (Gary S. Brown) and MurmurHash3 / mingw getopt.h (public domain) in mGBA",
       "version": "as bundled in mGBA 0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2)",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "expression": "MPL-2.0 AND LicenseRef-Gary-Brown-CRC32 AND LicenseRef-PublicDomain"
@@ -4770,11 +4770,11 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "CONDITIONAL"
+          "value": "APPROVED"
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "CRC table: Copyright (C) 1986 Gary S. Brown; MurmurHash3: Austin Appleby (public domain); getopt.h: mingw-w64 (public domain); mGBA changes: Jeffrey Pfau and contributors",
@@ -4790,7 +4790,7 @@
       "bom-ref": "gooseyarc:mgba-adapter",
       "name": "GooseyArc mGBA adapter",
       "version": "1.0.0",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -4809,7 +4809,7 @@
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright © 2026 Little Goosey"
@@ -4819,7 +4819,7 @@
       "bom-ref": "gooseyarc:m2m100-418m",
       "name": "M2M100 418M",
       "version": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -4838,7 +4838,7 @@
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (c) Facebook, Inc. and its affiliates.",
@@ -4854,7 +4854,7 @@
       "bom-ref": "gooseyarc:braille-ml-v2",
       "name": "MultilabelBrailleOCR base_ml_model_v2",
       "version": "ac4141943cf026c3cba247ec40cf653e349cb995",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -4873,7 +4873,7 @@
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (c) 2025 Wicus van der Linden",
@@ -4889,7 +4889,7 @@
       "bom-ref": "gooseyarc:core-melonds",
       "name": "melonDS",
       "version": "1.1 (b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -4904,11 +4904,11 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "CONDITIONAL"
+          "value": "APPROVED"
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright 2016-2025 melonDS team (Arisotura and contributors); GBACart Flash routines derived from DeSmuME: Copyright (C) 2009 CrazyMax and Copyright (C) 2009-2016 DeSmuME team (GPL-2.0-or-later, used under GPLv3).",
@@ -4924,7 +4924,7 @@
       "bom-ref": "gooseyarc:melonds-freebios",
       "name": "FreeBIOS (DS ARM7/ARM9 BIOS replacement, in melonDS)",
       "version": "as bundled in melonDS 1.1",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -4943,7 +4943,7 @@
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (c) 2013, Gilead Kutnick",
@@ -4959,7 +4959,7 @@
       "bom-ref": "gooseyarc:melonds-fatfs",
       "name": "FatFs (in melonDS)",
       "version": "R0.14b (src/fatfs/00history.txt)",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "expression": "LicenseRef-FatFs"
@@ -4976,7 +4976,7 @@
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (C) ChaN, 2014 (ffunicode.c), 2018 (ffsystem.c), 2019 (diskio.h), 2021 (ff.c and ff.h)",
@@ -4992,7 +4992,7 @@
       "bom-ref": "gooseyarc:melonds-sha1",
       "name": "SHA-1 in C (Steve Reid, in melonDS)",
       "version": "as bundled in melonDS 1.1",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "expression": "LicenseRef-PublicDomain AND GPL-3.0-or-later"
@@ -5005,11 +5005,11 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "CONDITIONAL"
+          "value": "APPROVED"
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Steve Reid (public domain); sha1.hpp: melonDS team",
@@ -5025,7 +5025,7 @@
       "bom-ref": "gooseyarc:melonds-tiny-aes-c",
       "name": "tiny-AES-c (in melonDS)",
       "version": "as bundled in melonDS 1.1",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -5044,7 +5044,7 @@
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "kokke and contributors (released under the Unlicense)",
@@ -5060,7 +5060,7 @@
       "bom-ref": "gooseyarc:melonds-xxhash",
       "name": "xxHash (in melonDS)",
       "version": "0.8.3 (melonDS 1.1)",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -5079,7 +5079,7 @@
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (C) 2012-2023 Yann Collet (xxhash.c and xxhash.h), Copyright (C) 2019-2021 Yann Collet (xxh3.h)",
@@ -5095,7 +5095,7 @@
       "bom-ref": "gooseyarc:melonds-teakra",
       "name": "Teakra (in melonDS)",
       "version": "as bundled in melonDS 1.1",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "expression": "MIT AND GPL-3.0-or-later"
@@ -5108,11 +5108,11 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "CONDITIONAL"
+          "value": "APPROVED"
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (c) 2018 Weiyi Wang. Integrated changes by Arisotura and Nadia Holmquist Pedersen",
@@ -5128,7 +5128,7 @@
       "bom-ref": "gooseyarc:melonds-blip-buf",
       "name": "blip_buf (in melonDS)",
       "version": "melonDS 1.1 snapshot b86390e4 (upstream blip_buf version unspecified)",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -5143,11 +5143,11 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "CONDITIONAL"
+          "value": "APPROVED"
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright (C) 2003-2009 Shay Green",
@@ -5163,7 +5163,7 @@
       "bom-ref": "gooseyarc:melonds-adapter",
       "name": "GooseyArc melonDS adapter",
       "version": "1.0.0",
-      "scope": "optional",
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -5182,7 +5182,7 @@
         },
         {
           "name": "gooseyarc:scope",
-          "value": "internal-test"
+          "value": "shipped"
         }
       ],
       "copyright": "Copyright © 2026 Little Goosey"
@@ -5192,8 +5192,24 @@
     {
       "ref": "gooseyarc:app",
       "dependsOn": [
+        "gooseyarc:braille-ml-v2",
         "gooseyarc:brand-artwork",
+        "gooseyarc:core-melonds",
+        "gooseyarc:core-mgba",
         "gooseyarc:llvm-libcxx",
+        "gooseyarc:m2m100-418m",
+        "gooseyarc:melonds-adapter",
+        "gooseyarc:melonds-blip-buf",
+        "gooseyarc:melonds-fatfs",
+        "gooseyarc:melonds-freebios",
+        "gooseyarc:melonds-sha1",
+        "gooseyarc:melonds-teakra",
+        "gooseyarc:melonds-tiny-aes-c",
+        "gooseyarc:melonds-xxhash",
+        "gooseyarc:mgba-adapter",
+        "gooseyarc:mgba-blip-buf",
+        "gooseyarc:mgba-hash-crc32",
+        "gooseyarc:mgba-inih",
         "gooseyarc:ui-icons",
         "gooseyarc:wordmark-noto-sans-sc",
         "pkg:maven/androidx.activity/activity-compose@1.10.1",

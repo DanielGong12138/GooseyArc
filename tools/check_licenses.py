@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import compliance_lib as cl  # noqa: E402
 
 FIRST_PARTY_LICENCE = "GPL-3.0-only"
+DEVELOPMENT_ONLY = {"mockcore", "dex-fictional-data", "test-evidence"}
 DOC_DIRS = ("docs/", "compliance/")  # may *mention* candidate names without containing them
 
 
@@ -60,7 +61,6 @@ def check(strict, registry=None, files=None, check_sbom=True):
     effective = {}
     present = set()
 
-    development_only = {"mockcore", "dex-fictional-data", "test-evidence"}
     # 1. per-component checks -----------------------------------------------------------------
     for c in comps:
         cid = c.get("id", "?")
@@ -72,7 +72,7 @@ def check(strict, registry=None, files=None, check_sbom=True):
         if scope not in reg.get("scopes", {}):
             findings.append(Finding("UNKNOWN", cid, "范围值无效：%r" % scope))
             level = "UNKNOWN"
-        if scope in cl.GATE_SCOPES or cid in development_only:
+        if scope in cl.GATE_SCOPES or cid in DEVELOPMENT_ONLY:
             lv, why = cl.classify_licence(c.get("license"), scope)
             if lv:
                 findings.append(Finding(lv, cid, why))
@@ -120,8 +120,6 @@ def check(strict, registry=None, files=None, check_sbom=True):
             findings.append(Finding("BLOCKED", cid, "未经批准的组件出现在仓库中：" + ", ".join(sorted(set(hits))[:5])))
             level = "BLOCKED"
         effective[cid] = level
-
-    by_id = {c["id"]: c for c in comps}
 
     # 2. Maven artifacts ------------------------------------------------------------------------
     shipped = [c for c in comps if c["scope"] == "shipped"]
@@ -209,19 +207,23 @@ def check(strict, registry=None, files=None, check_sbom=True):
     except OSError:
         findings.append(Finding("UNKNOWN", "LICENSE", "缺少 LICENSE"))
 
-    # fold file / artifact findings into the gate
+    failed = gate_failed(strict, comps, effective, findings, present)
+    return comps, effective, findings, uncovered, failed, present
+
+
+def gate_failed(strict, comps, effective, findings, present):
+    """Apply one threshold to an existing inventory scan without rescanning the tree."""
     gate_levels = []
     for c in comps:
         if (c["scope"] in cl.GATE_SCOPES or c["id"] in present or
-                (c["id"] in development_only and effective[c["id"]] in ("BLOCKED", "UNKNOWN"))):
+                (c["id"] in DEVELOPMENT_ONLY and effective[c["id"]] in ("BLOCKED", "UNKNOWN"))):
             gate_levels.append(effective[c["id"]])
-    targets_of_components = set(by_id)
+    targets_of_components = {c["id"] for c in comps}
     for f in findings:
         if f.target not in targets_of_components:
             gate_levels.append(f.level)
     fail_levels = {"BLOCKED", "UNKNOWN"} | ({"PENDING", "CONDITIONAL"} if strict else set())
-    failed = any(l in fail_levels for l in gate_levels)
-    return comps, effective, findings, uncovered, failed, present
+    return any(level in fail_levels for level in gate_levels)
 
 
 def main():

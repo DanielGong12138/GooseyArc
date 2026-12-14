@@ -394,6 +394,24 @@ bool load_from(ga_core* c, const void* buffer, uint32_t len) {
     return !st.Error;
 }
 
+// Both the interpreter and isolated worker can restore MELN snapshots. Check the full
+// section chain before the decoder touches the running guest: FindSection advances
+// by the stored length, so an unfinished section must never reach it. The host can
+// pad the buffer after the declared length (state_size reserves extra room).
+bool valid_state_sections(const uint8_t* data, uint32_t len) {
+    constexpr uint32_t header = 16;
+    if (len < 2 * header || std::memcmp(data, "MELN", 4) != 0) return false;
+    for (uint32_t pos = header; pos < len;) {
+        const uint32_t remaining = len - pos;
+        if (remaining < header) return false;
+        uint32_t section;
+        std::memcpy(&section, data + pos + 4, sizeof(section));
+        if (section < header || section > remaining) return false;
+        pos += section;
+    }
+    return true;
+}
+
 int md_state_load(ga_core* c, const void* buffer, size_t size) {
     if (!c || !c->loaded || c->stop_failed) return GA_ERR_STATE;
     if (!buffer || size < 16 || size > 0xFFFFFFFFull) return GA_ERR_INVALID;
@@ -402,7 +420,8 @@ int md_state_load(ga_core* c, const void* buffer, size_t size) {
         // The state's own length (header offset 8); a larger host buffer is accepted (zero padding after it).
         uint32_t len = 0;
         std::memcpy(&len, static_cast<const uint8_t*>(buffer) + 8, 4);
-        if (len < 16 || len > size) return GA_ERR_INVALID;
+        if (len > size || !valid_state_sections(static_cast<const uint8_t*>(buffer), len))
+            return GA_ERR_INVALID;
         // Snapshot first: a state that fails half-way (or changes the cartridge's save size) must leave the running
         // game exactly as it was, save memory included.
         const uint32_t save_len_before = c->nds->GetNDSSaveLength();

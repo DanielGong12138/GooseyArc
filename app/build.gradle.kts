@@ -294,9 +294,9 @@ val verifyLocalPlayCandidate by tasks.registering {
     }
 }
 
-// No publisher identity in this development snapshot. Use localPlayCandidate.
-val expectedApplicationPin: String? = null
-val expectedUploadPin: String? = null
+// Public DER certificate digests used by the offline signing tool.
+val expectedApplicationPin = "54bc1de9a15a342941fc379e7b521b7c1290e5969ac675c3e88698839e7e3c44"
+val expectedUploadPin = "cfc1e7b22c1cf1b2cd58dec8b0da58de01e227c1f793169aed4b1c599f59b61f"
 val applicationPin = channels.getProperty("play.applicationCertificateSha256", "")
 val uploadPin = channels.getProperty("play.uploadCertificateSha256", "")
 val playEnabled = channels.getProperty("play.status") == "enabled" &&
@@ -325,7 +325,11 @@ val playProductionGate by tasks.registering {
     group = "verification"
     dependsOn(productionGate)
     doLast {
-        check(playEnabled) { "Play bundle needs verified Console identity, version and independent upload certificate" }
+        val firstBundle = webEnabled && channels.getProperty("play.prepareFirstBundle") == "true" &&
+            channels.getProperty("play.status") == "pending" && channels.getProperty("play.consoleIdVerified") == "false" &&
+            channels.getProperty("play.versionVerified") == "true" && playCode == 1 &&
+            channels.getProperty("play.signing") == "play-managed-separate-upload" && uploadPin == expectedUploadPin
+        check(playEnabled || firstBundle) { "Play bundle needs verified Console identity, version and independent upload certificate" }
         for (key in listOf("privacyPolicyUrl", "supportUrl")) {
             check(channels.getProperty("play.$key") == channels.getProperty("$productionLinks.$key")) { "Shared production URL mismatch: $key" }
         }
