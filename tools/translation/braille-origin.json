@@ -1,0 +1,34 @@
+{
+  "model": "WvdL12/MultilabelBrailleOCR/base_ml_model_v2",
+  "revision": "ac4141943cf026c3cba247ec40cf653e349cb995",
+  "upstream_model_card": "https://github.com/WvdL12/MultilabelBrailleOCR/tree/ac4141943cf026c3cba247ec40cf653e349cb995",
+  "declared_license": "MIT",
+  "source": {
+    "README.md": {
+      "bytes": 6005,
+      "sha256": "8957dec98c08a3d628497f6e3e56d9389081c3f5a0b14e8ce7e8676a63348950",
+      "url": "https://raw.githubusercontent.com/WvdL12/MultilabelBrailleOCR/ac4141943cf026c3cba247ec40cf653e349cb995/README.md"
+    },
+    "LICENSE": {
+      "bytes": 1077,
+      "sha256": "767ec7249b23b3049ae67bd5ce72ac101438de1362e8734e566cac99525e477f",
+      "url": "https://raw.githubusercontent.com/WvdL12/MultilabelBrailleOCR/ac4141943cf026c3cba247ec40cf653e349cb995/LICENSE"
+    },
+    "parameters.json": {
+      "bytes": 233,
+      "sha256": "d0c54a5fd364dca18206e0521cad16b866a7e495df74f33cae80e6530a1b3071",
+      "url": "https://raw.githubusercontent.com/WvdL12/MultilabelBrailleOCR/ac4141943cf026c3cba247ec40cf653e349cb995/Saved%20models/base_ml_model_v2/parameters.json"
+    },
+    "model_weights.pt": {
+      "bytes": 970133,
+      "sha256": "fe8cea73f874314499eb537eedea91ee1761497232bc519e83122c8f5bb5dd63",
+      "url": "https://raw.githubusercontent.com/WvdL12/MultilabelBrailleOCR/ac4141943cf026c3cba247ec40cf653e349cb995/Saved%20models/base_ml_model_v2/model_weights.pt"
+    }
+  },
+  "assets": {
+    "translation/braille.gam": {
+      "bytes": 966228,
+      "sha256": "2f46dc649828b878dc771c89039d23334885359526f470622b38dca8c68ebe09"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+--- a/src/SPU.cpp
++++ b/src/SPU.cpp
+@@ -227,4 +227,6 @@
+ SPU::~SPU()
+ {
++    // Modified by GooseyArc, 2026-12-13. Release the buffer allocated by InitOutput.
++    free(OutputBuffer);
+     Platform::Mutex_Free(AudioLock);
+     AudioLock = nullptr;

@@ -1,0 +1,137 @@
+GooseyArc S2 patch for melonDS 1.1 (D-133). REDACTED DIFF - documentation only, not applyable with patch(1):
+on removed ('-') lines every hexadecimal literal is shown as 0x<REDACTED>; the original values are never
+written into the GooseyArc repository. The authoritative, reproducible form is tools/import_melonds.py
+(S2_LINES), applied to the verified upstream export (UPSTREAM.sha256). Upstream: melonDS tag 1.1,
+commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8.
+
+--- a/src/DSi.cpp
++++ b/src/DSi.cpp
+@@ -15,4 +15,12 @@
+     You should have received a copy of the GNU General Public License along
+     with melonDS. If not, see http://www.gnu.org/licenses/.
++*/
++
++/*
++    Modified by GooseyArc, 2026-12-13: DSi-only key constants zeroed (D-133 S2 patch,
++    third_party/melonds/GOOSEYARC_MODIFICATIONS.md). Affected: K5 (modcrypt KeyX fixed part, DecryptModcryptArea) and K6 (boot2 key, LoadNAND).
++    Every hexadecimal literal on the marked lines ("GooseyArc S2: zeroed") was replaced by zero; nothing
++    else in this file was changed. GooseyArc runs Nintendo DS mode only (melonDS::NDS, never melonDS::DSi),
++    which never executes this code.
+ */
+ 
+@@ -337,6 +345,6 @@
+         u8 keyX[16], keyY[16];
+ 
+-        *(u32*)&keyX[0] = 0x<REDACTED>;
+-        *(u32*)&keyX[4] = 0x<REDACTED>;
++        *(u32*)&keyX[0] = 0x00000000; /* GooseyArc S2: zeroed */
++        *(u32*)&keyX[4] = 0x00000000; /* GooseyArc S2: zeroed */
+         keyX[8]  = header.GameCode[0];
+         keyX[9]  = header.GameCode[1];
+@@ -871,5 +879,5 @@
+ 
+         AES_ctx ctx;
+-        const u8 boot2key[16] = {0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>};
++        const u8 boot2key[16] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}; /* GooseyArc S2: zeroed */
+         u8 boot2iv[16];
+         u8 tmp[16];
+--- a/src/DSi_AES.cpp
++++ b/src/DSi_AES.cpp
+@@ -15,4 +15,12 @@
+     You should have received a copy of the GNU General Public License along
+     with melonDS. If not, see http://www.gnu.org/licenses/.
++*/
++
++/*
++    Modified by GooseyArc, 2026-12-13: DSi-only key constants zeroed (D-133 S2 patch,
++    third_party/melonds/GOOSEYARC_MODIFICATIONS.md). Affected: K1 (key derivation constant, DeriveNormalKey) and K2-K4 (fixed KeyX/KeyY parts of AES slots 0, 1, 3, Reset).
++    Every hexadecimal literal on the marked lines ("GooseyArc S2: zeroed") was replaced by zero; nothing
++    else in this file was changed. GooseyArc runs Nintendo DS mode only (melonDS::NDS, never melonDS::DSi),
++    which never executes this code.
+ */
+ 
+@@ -82,11 +90,11 @@
+ 
+     // slot 0: modcrypt
+-    *(u32*)&KeyX[0][0] = 0x<REDACTED>;
+-    *(u32*)&KeyX[0][4] = 0x<REDACTED>;
++    *(u32*)&KeyX[0][0] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&KeyX[0][4] = 0x00000000; /* GooseyArc S2: zeroed */
+ 
+     // slot 1: 'Tad'/dev.kp
+-    *(u32*)&KeyX[1][0] = 0x<REDACTED>;
+-    *(u32*)&KeyX[1][4] = 0x<REDACTED>;
+-    *(u32*)&KeyX[1][8] = (u32)(consoleid >> 32) ^ 0x<REDACTED>;
++    *(u32*)&KeyX[1][0] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&KeyX[1][4] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&KeyX[1][8] = (u32)(consoleid >> 32) ^ 0x00000000; /* GooseyArc S2: zeroed */
+     *(u32*)&KeyX[1][12] = (u32)consoleid;
+ 
+@@ -96,10 +104,10 @@
+     // slot 3: console-unique eMMC crypto
+     *(u32*)&KeyX[3][0] = (u32)consoleid;
+-    *(u32*)&KeyX[3][4] = (u32)consoleid ^ 0x<REDACTED>;
+-    *(u32*)&KeyX[3][8] = (u32)(consoleid >> 32) ^ 0x<REDACTED>;
++    *(u32*)&KeyX[3][4] = (u32)consoleid ^ 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&KeyX[3][8] = (u32)(consoleid >> 32) ^ 0x00000000; /* GooseyArc S2: zeroed */
+     *(u32*)&KeyX[3][12] = (u32)(consoleid >> 32);
+-    *(u32*)&KeyY[3][0] = 0x<REDACTED>;
+-    *(u32*)&KeyY[3][4] = 0x<REDACTED>;
+-    *(u32*)&KeyY[3][8] = 0x<REDACTED>;
++    *(u32*)&KeyY[3][0] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&KeyY[3][4] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&KeyY[3][8] = 0x00000000; /* GooseyArc S2: zeroed */
+ }
+ 
+@@ -528,5 +536,5 @@
+ void DSi_AES::DeriveNormalKey(u8* keyX, u8* keyY, u8* normalkey)
+ {
+-    const u8 key_const[16] = {0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>, 0x<REDACTED>};
++    const u8 key_const[16] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}; /* GooseyArc S2: zeroed */
+     u8 tmp[16];
+ 
+--- a/src/DSi_NAND.cpp
++++ b/src/DSi_NAND.cpp
+@@ -15,4 +15,12 @@
+     You should have received a copy of the GNU General Public License along
+     with melonDS. If not, see http://www.gnu.org/licenses/.
++*/
++
++/*
++    Modified by GooseyArc, 2026-12-13: DSi-only key constants zeroed (D-133 S2 patch,
++    third_party/melonds/GOOSEYARC_MODIFICATIONS.md). Affected: K7 (fixed KeyX/KeyY parts of the NAND FAT and ES keys, NANDImage constructor).
++    Every hexadecimal literal on the marked lines ("GooseyArc S2: zeroed") was replaced by zero; nothing
++    else in this file was changed. GooseyArc runs Nintendo DS mode only (melonDS::NDS, never melonDS::DSi),
++    which never executes this code.
+ */
+ 
+@@ -85,12 +93,12 @@
+ 
+     *(u32*)&keyX[0] = (u32)ConsoleID;
+-    *(u32*)&keyX[4] = (u32)ConsoleID ^ 0x<REDACTED>;
+-    *(u32*)&keyX[8] = (u32)(ConsoleID >> 32) ^ 0x<REDACTED>;
++    *(u32*)&keyX[4] = (u32)ConsoleID ^ 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&keyX[8] = (u32)(ConsoleID >> 32) ^ 0x00000000; /* GooseyArc S2: zeroed */
+     *(u32*)&keyX[12] = (u32)(ConsoleID >> 32);
+ 
+-    *(u32*)&keyY[0] = 0x<REDACTED>;
+-    *(u32*)&keyY[4] = 0x<REDACTED>;
+-    *(u32*)&keyY[8] = 0x<REDACTED>;
+-    *(u32*)&keyY[12] = 0x<REDACTED>;
++    *(u32*)&keyY[0] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&keyY[4] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&keyY[8] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&keyY[12] = 0x00000000; /* GooseyArc S2: zeroed */
+ 
+     DSi_AES::DeriveNormalKey(keyX, keyY, tmp);
+@@ -98,7 +106,7 @@
+ 
+ 
+-    *(u32*)&keyX[0] = 0x<REDACTED>;
+-    *(u32*)&keyX[4] = 0x<REDACTED>;
+-    *(u32*)&keyX[8] = (u32)(ConsoleID >> 32) ^ 0x<REDACTED>;
++    *(u32*)&keyX[0] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&keyX[4] = 0x00000000; /* GooseyArc S2: zeroed */
++    *(u32*)&keyX[8] = (u32)(ConsoleID >> 32) ^ 0x00000000; /* GooseyArc S2: zeroed */
+     *(u32*)&keyX[12] = (u32)ConsoleID;
+ 

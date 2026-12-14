@@ -1,0 +1,66 @@
+{
+  "model": "facebook/m2m100_418M",
+  "revision": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
+  "upstream_model_card": "https://huggingface.co/facebook/m2m100_418M/blob/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636/README.md",
+  "declared_license": "MIT",
+  "source": {
+    "README.md": {
+      "bytes": 4603,
+      "sha256": "1fd660f130aedc5ecf1796b47ab47d43d3c4b36541f5387b7adb3df75cb5dfdb",
+      "url": "https://huggingface.co/facebook/m2m100_418M/resolve/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636/README.md",
+      "git_blob": "98b99edb1de68441bb0c87a9645c8f2e35ea34d0"
+    },
+    "config.json": {
+      "bytes": 908,
+      "sha256": "df0ae43e4e4b0d7e3c97b7f447857a70ef6b6a2aa1f145cedbcc730d95f67134",
+      "url": "https://huggingface.co/facebook/m2m100_418M/resolve/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636/config.json",
+      "git_blob": "93359f73052bad5dc918b1d53c1c75e89fd6a257"
+    },
+    "generation_config.json": {
+      "bytes": 233,
+      "sha256": "aed76366507333ddbb8bd49960f23c82fe6446b3319a46a54befdb45324ccf61",
+      "url": "https://huggingface.co/facebook/m2m100_418M/resolve/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636/generation_config.json",
+      "git_blob": "ba941101cd3e90b113db16712f4a20372268e767"
+    },
+    "pytorch_model.bin": {
+      "bytes": 1935796948,
+      "sha256": "d907ea45e4e4b9db163382a6674f6218b3c59566fe06d77f4055c208b4e87ed1",
+      "url": "https://huggingface.co/facebook/m2m100_418M/resolve/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636/pytorch_model.bin",
+      "git_blob": "797860cda83940c2341be4a4986ff0c9684c4037"
+    },
+    "sentencepiece.bpe.model": {
+      "bytes": 2423393,
+      "sha256": "d8f7c76ed2a5e0822be39f0a4f95a55eb19c78f4593ce609e2edbc2aea4d380a",
+      "url": "https://huggingface.co/facebook/m2m100_418M/resolve/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636/sentencepiece.bpe.model",
+      "git_blob": "742688c85a5bef9e7b79b4861bf5f9e41a86dea3"
+    },
+    "special_tokens_map.json": {
+      "bytes": 1140,
+      "sha256": "c1a4f86c3874d279ae1b2a05162858db5dd6c61665d84223ed886cbcff08fda6",
+      "url": "https://huggingface.co/facebook/m2m100_418M/resolve/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636/special_tokens_map.json",
+      "git_blob": "c6c3195f9bb7856df9a3fdd0252bcf99ff209f5d"
+    },
+    "tokenizer_config.json": {
+      "bytes": 298,
+      "sha256": "a53e6aa83da0b82565ed90c3849056307a9453843322ac5b8439ec4b9497fe48",
+      "url": "https://huggingface.co/facebook/m2m100_418M/resolve/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636/tokenizer_config.json",
+      "git_blob": "c0acb40bd22d2a992d273bb6a2b1c99c37613e4f"
+    },
+    "vocab.json": {
+      "bytes": 3708092,
+      "sha256": "b6e77e474aeea8f441363aca7614317c06381f3eacfe10fb9856d5081d1074cc",
+      "url": "https://huggingface.co/facebook/m2m100_418M/resolve/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636/vocab.json",
+      "git_blob": "380e263bf4efc45fa72251fb19336a9593307bc4"
+    }
+  },
+  "assets": {
+    "translation/bpe.gam": {
+      "bytes": 1805275,
+      "sha256": "e90a2d0ec1d7824fc7e3537e862434fefab01890e44091621fdc4f9dbb0afb24"
+    },
+    "translation/weights.gam": {
+      "bytes": 486756480,
+      "sha256": "df94ff80014c801dbd53914c662d8735cdeb72f5088702944e8035856480aa9e"
+    }
+  }
+}
