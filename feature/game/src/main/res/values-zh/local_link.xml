@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="link_title">双人联机</string>
+    <string name="link_leave">退出</string>
+    <string name="link_create">1P · 创建房间</string>
+    <string name="link_join">2P · 加入房间</string>
+    <string name="link_waiting">两位玩家各选一份游戏。联机存档与单人存档分开。</string>
+    <string name="link_formats">GB / GBC · GBA · NDS</string>
+    <string name="link_unsupported">请为双方选择同平台的游戏文件。</string>
+    <string name="link_connected">已连接</string>
+    <string name="link_disconnect">断开</string>
+    <string name="link_offline">已断开</string>
+    <string name="link_reconnect">重新连接</string>
+    <string name="link_loading">正在打开游戏…</string>
+    <string name="link_saving">正在保存…</string>
+    <string name="link_failed">联机无法启动或继续，请检查双方游戏后重试。</string>
+    <string name="link_save_failed">联机存档写入失败，请重试。</string>
+    <string name="link_retry">重试</string>
+    <string name="link_discard">放弃本次更改并退出</string>
+    <string name="link_unsupported_nds">NDS 仅支持本地数据帧，部分联机模式不可用。</string>
+    <string name="link_seat">%1$dP · %2$s</string>
+    <string name="link_confirm">开始联机</string>
+    <string name="lan_join">加入局域网房间</string>
+    <string name="lan_host">邀请局域网玩家</string>
+    <string name="lan_stop">结束局域网</string>
+    <string name="lan_connect">连接</string>
+    <string name="lan_refuse">拒绝</string>
+    <string name="lan_allow">允许</string>
+    <string name="lan_share">只邀请信任的人。对方会看到第 2 个游戏的画面并操作 2P。两份存档都留在房主设备。</string>
+    <string name="lan_receive">输入同一局域网中房主提供的邀请码。你将接收 2P 游戏画面并发送操作，不传输声音。</string>
+    <string name="lan_code">邀请码</string>
+    <string name="lan_loading">正在连接…</string>
+    <string name="lan_wait">等待房主确认</string>
+    <string name="lan_error">请检查局域网直连、邀请码和房主确认状态。</string>
+    <string name="lan_ask">允许 %1$s 操作 2P 吗？</string>
+    <string name="lan_connected">2P 已接入</string>
+    <string name="lan_pending">等待 2P 加入</string>
+    <string name="lan_private">邀请码 · 请勿公开</string>
+    <string name="lan_back">返回</string>
+    <string name="lan_show">查看邀请码</string>
+</resources>

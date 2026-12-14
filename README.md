@@ -1,10 +1,18 @@
 # GooseyArc
 
-**Development materials · 开发资料**
+**Partial development source · 部分开发源码**
 
-This snapshot contains the Gradle 8.14.3 wrapper and selected license texts. It cannot build the emulator by itself. Complete corresponding source will be available here free of charge for released versions of the app.
+Copyright © 2026 Little Goosey
 
-本快照包含 Gradle 8.14.3 构建启动工具与部分许可原文，尚无完整应用源码，无法单独构建模拟器。正式发行后，可在此免费获取各版本的完整对应源码。
+This development snapshot includes 366 original source files, including the Android runtime, save management and integration code for mGBA and melonDS. The upstream cores, models, branding and parts of the UI and build configuration are omitted. This snapshot cannot build the emulator on its own. It is not a release or the complete corresponding source of a distributed binary.
+
+这份开发快照收录 366 个自主源码文件，涵盖 Android 运行时、存档管理及 mGBA、melonDS 接入代码。它不含上游核心、模型、品牌素材及部分界面与构建配置，无法单独构建模拟器。这里尚无发行版本或发行二进制文件的完整对应源码。
+
+The original files under app/, core/, cores/, engine/ and feature/ are available under [GPL-3.0-only](LICENSE) without warranty. Claude and Codex assisted development. Existing contributor notices remain in the files. Each third-party work retains its own notices and license.
+
+app/、core/、cores/、engine/ 和 feature/ 下的自主源码采用 [GPL-3.0-only](LICENSE)，不提供担保。项目使用 Claude 和 Codex 辅助研发，保留已有贡献者署名及各第三方作品的原有许可和声明。
+
+Complete corresponding source for official releases will be provided here at no charge. 正式发行版本的完整对应源码将在此免费提供。
 
 ## Licenses · 许可
 

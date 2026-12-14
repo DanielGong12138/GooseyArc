@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="live_tr_short">译</string>
+    <string name="live_tr_start">开启实时翻译</string>
+    <string name="live_tr_stop">关闭实时翻译</string>
+    <string name="live_tr_original">原始</string>
+    <string name="live_tr_translation">翻译</string>
+    <string name="live_tr_switch">切换到%1$s</string>
+    <string name="live_tr_showing_translation">正在显示译文，长按可拖动</string>
+    <string name="live_tr_showing_original">正在显示原文，长按可拖动</string>
+    <string name="model_title">离线语言包</string>
+    <string name="model_info">英、日、西、中互译 · M2M100 v1 · 486.76 MB。已内置菜单词表和盲文识别。</string>
+    <string name="model_get">从 GitHub 下载</string>
+    <string name="model_import">导入 weights.gam</string>
+    <string name="model_remove">移除语言包</string>
+    <string name="model_basic">仅使用菜单词表</string>
+    <string name="model_start">开始实时翻译</string>
+    <string name="model_close">关闭</string>
+    <string name="model_cancel">取消传输</string>
+    <string name="model_checking">正在校验文件…</string>
+    <string name="model_ready">已可离线使用</string>
+    <string name="model_failed">传输失败，请检查网络或文件并重试。</string>
+    <string name="model_invalid">版本不匹配或文件损坏，请重新选择对应的 weights.gam。</string>
+    <string name="model_space">请至少留出 504 MB 空间后重试。</string>
+    <string name="model_confirm">移除后可重新导入或下载。游戏存档将保留。</string>
+    <string name="model_keep">保留</string>
+    <string name="model_transfer">正在传输 %1$d%%</string>
+    <string name="model_privacy">GitHub 会收到文件请求及 IP 地址。不会发送游戏数据。</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Key haptics drive the vibrator directly (INPUT_SPEC §7); the app manifest declares the same permission. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+</manifest>

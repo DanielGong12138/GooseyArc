@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* libga_melonds.so exports the v1 and v2 ABI entries and the optional same-device link API. */
+{
+  global:
+    ga_core_get_api;
+    ga_core_query_api;
+    ga_query_local_link;
+  local:
+    *;
+};

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="link_title">Local multiplayer</string>
+    <string name="link_leave">Exit</string>
+    <string name="link_create">1P · Create room</string>
+    <string name="link_join">2P · Join room</string>
+    <string name="link_waiting">Choose a game for each player. Saves are separate from single-player games.</string>
+    <string name="link_formats">GB / GBC · GBA · NDS</string>
+    <string name="link_unsupported">Choose a supported game from the same platform.</string>
+    <string name="link_connected">Linked</string>
+    <string name="link_disconnect">Disconnect</string>
+    <string name="link_offline">Unlinked</string>
+    <string name="link_reconnect">Reconnect</string>
+    <string name="link_loading">Opening games…</string>
+    <string name="link_saving">Saving…</string>
+    <string name="link_failed">Cannot start or continue the link. Check both games and try again.</string>
+    <string name="link_save_failed">A multiplayer save failed. Retry before leaving.</string>
+    <string name="link_retry">Retry</string>
+    <string name="link_discard">Exit without saving</string>
+    <string name="link_unsupported_nds">NDS · Local data frames only. Some multiplayer modes are unavailable.</string>
+    <string name="link_seat">%1$dP · %2$s</string>
+    <string name="link_confirm">Start link</string>
+    <string name="lan_join">Join a LAN room</string>
+    <string name="lan_host">Invite player 2</string>
+    <string name="lan_stop">End LAN</string>
+    <string name="lan_connect">Connect</string>
+    <string name="lan_refuse">Decline</string>
+    <string name="lan_allow">Allow</string>
+    <string name="lan_share">Invite only someone you trust. The other device sees the second game screen and controls player 2. Both saves stay on the host.</string>
+    <string name="lan_receive">Enter the code from the host on the same local network. You will see the second game screen and send controls. No audio is shared.</string>
+    <string name="lan_code">Room code</string>
+    <string name="lan_loading">Connecting…</string>
+    <string name="lan_wait">Waiting for the host</string>
+    <string name="lan_error">Check Wi-Fi, room code and host approval. Use a direct local connection.</string>
+    <string name="lan_ask">Allow %1$s to control player 2?</string>
+    <string name="lan_connected">Player 2 connected</string>
+    <string name="lan_pending">Waiting for player 2</string>
+    <string name="lan_private">Room code · Keep private</string>
+    <string name="lan_back">Back</string>
+    <string name="lan_show">Show code</string>
+</resources>
