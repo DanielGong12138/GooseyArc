@@ -60,14 +60,14 @@ python -IB tools/relink/run.py "$work/apk" $device "$work/recovery" --restore-on
 
 请按根目录 README.md 与[模型说明](../translation/README.md)准备 SDK 及模型。以下使用未签名的 playProduction 变体。将 $work 指向源码目录以外的个人工作目录，密钥由本人保管。仅在未安装同包名应用的独立设备使用。
 
-在源码根目录执行。使用新的外部工作目录，并确保未设置他人的签名配置。该变体自动使用 `.internal.dual` 后缀，请选用未安装相同包名的隔离测试环境。
+在源码根目录执行。使用新的外部工作目录，并确保未设置他人的签名配置。该变体使用正式包名 `com.gooseyarc.emulator`，请选用未安装相同包名的隔离测试环境。
 
 ```powershell
 if (Test-Path -LiteralPath 'release-config/local-signing.properties') { throw 'Use a fresh source copy' }
 if (-not $env:GOOSEYARC_TRANSLATION_DIR) { throw 'Prepare translation assets first' }
 python -IB tools/translation/verify_assets.py $env:GOOSEYARC_TRANSLATION_DIR
 if ($LASTEXITCODE) { throw 'Check translation inputs' }
-.\gradlew.bat :app:assembleWebProduction
+.\gradlew.bat "-Pkotlin.project.persistent.dir=$($PWD.Path)/../ga-kotlin" :app:assembleWebProduction
 if ($LASTEXITCODE) { throw 'Build failed' }
 $unsigned = 'app/build/outputs/apk/play/production/app-play-production-unsigned.apk'
 $bt = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0'
