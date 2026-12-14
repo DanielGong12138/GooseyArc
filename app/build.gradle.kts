@@ -295,8 +295,8 @@ val verifyLocalPlayCandidate by tasks.registering {
 }
 
 // Public DER certificate digests used by the offline signing tool.
-val expectedApplicationPin = "54bc1de9a15a342941fc379e7b521b7c1290e5969ac675c3e88698839e7e3c44"
-val expectedUploadPin = "cfc1e7b22c1cf1b2cd58dec8b0da58de01e227c1f793169aed4b1c599f59b61f"
+val expectedApplicationPin = "2e615e7b0d822a071beef1dd1e2c08248ed04f6bd02f72f12604416f3dfef326"
+val expectedUploadPin = "91b70bcc898d97f6be4ad3511af7a15905ca887447f8b4e2456574e919274950"
 val applicationPin = channels.getProperty("play.applicationCertificateSha256", "")
 val uploadPin = channels.getProperty("play.uploadCertificateSha256", "")
 val playEnabled = channels.getProperty("play.status") == "enabled" &&
