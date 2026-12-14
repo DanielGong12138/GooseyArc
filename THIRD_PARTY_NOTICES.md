@@ -11,8 +11,8 @@ This package also contains the third-party components below. Full licence texts 
 and inside the app (Settings → App → Open-source licences, and About GooseyArc → Third-party open-source licences).
 Master inventory with audit status and per-component obligations: `compliance/components.json`;
 SBOM: `compliance/sbom.cdx.json` (CycloneDX 1.5); exact Maven artifacts: `compliance/runtime-artifacts.txt`.
-Source packages include `SOURCE_PACK/BUILD_INSTRUCTIONS.md` and `SOURCE_PACK/MANIFEST.sha256`.
-Core notices reviewed 2026-12-13 (D-134).
+See [build instructions](README.md) and [file digests](SHA256SUMS.txt) for this development snapshot.
+Core notices updated 2026-12-14.
 
 ## Release packages (APK / AAB delivered to users)
 
@@ -42,6 +42,7 @@ IMPLIED WARRANTIES ARE DISCLAIMED (full text in that file).
 The component inventory in the application identifies the cores included in that build.
 The dual-core build contains mGBA and melonDS. The corresponding source package includes
 `third_party/mgba` and `third_party/melonds` for those cores. No commercial game ROM or proprietary firmware is supplied.
+The melonDS [file inventory](licenses/MELONDS-FILES.csv) and [notices](licenses/MELONDS-NOTICES.md) identify the selected source files, notices and dated changes, including the read-only load fix in `src/Savestate.cpp`.
 The GooseyArc adapter entry points `mgba_core.c` and `melonds_core.cpp` are GPL-3.0-only.
 The generated `cores/mgba/src/main/cpp/version.c` retains the upstream template's MPL-2.0
 notice, Copyright (c) 2013-2016 Jeffrey Pfau.
@@ -54,7 +55,7 @@ notice, Copyright (c) 2013-2016 Jeffrey Pfau.
 | CRC-32 table (in mGBA `src/util/crc32.c`) | as bundled | LicenseRef-Gary-Brown-CRC32 ("use ... as desired without restriction") | Copyright (C) 1986 Gary S. Brown | — |
 | MurmurHash3 (in mGBA `src/util/hash.c`) | as bundled | public domain (LicenseRef-PublicDomain) | Austin Appleby | — |
 | mingw-w64 getopt.h (mGBA source only, excluded from Android compilation) | as bundled | public domain declaration in `licenses/PublicDomain-declarations.txt` | mingw-w64 contributors | — |
-| melonDS (modified by GooseyArc on 2026-12-13, DSi key constants zeroed and SPU output buffer released on teardown, SPU coefficients independently implemented on 2026-12-14, see `third_party/melonds/GOOSEYARC_MODIFICATIONS.md`) | 1.1 (b86390e4428bf38ce4c1ce0e9ca446d6d25955e8) | GPL-3.0-or-later | Copyright 2016-2025 melonDS team (Arisotura and contributors) | https://melonds.kuribo64.net |
+| melonDS (modified by GooseyArc on 2026-12-13, DSi key constants zeroed and SPU output buffer released on teardown, SPU coefficients independently implemented and read-only state loads protected on 2026-12-14, see `third_party/melonds/GOOSEYARC_MODIFICATIONS.md`) | 1.1 (b86390e4428bf38ce4c1ce0e9ca446d6d25955e8) | GPL-3.0-or-later | Copyright 2016-2025 melonDS team (Arisotura and contributors) | https://melonds.kuribo64.net |
 | FreeBIOS (in melonDS) | as bundled in melonDS 1.1 | BSD-2-Clause | Copyright (c) 2013, Gilead Kutnick | — |
 | FatFs (in melonDS) | R0.14b | LicenseRef-FatFs (`licenses/FatFs-ChaN.txt`) | Copyright (C) 2014, 2018, 2019, 2021, ChaN (see below) | http://elm-chan.org/fsw/ff/ |
 | xxHash (in melonDS) | 0.8.3 | BSD-2-Clause | Copyright (C) 2012-2023 Yann Collet (xxhash.c and xxhash.h), Copyright (C) 2019-2021 Yann Collet (xxh3.h) | https://github.com/Cyan4973/xxHash |
@@ -88,11 +89,15 @@ xxHash and Teakra notices: `licenses/BSD-2-Clause-xxhash.txt`, `licenses/MIT-tea
   `licenses/BSD-3-Clause-inih.txt`.
 - To rebuild with a modified blip_buf, unpack the corresponding dual-core source package and follow its
   toolchain instructions, including tools/translation/README.md for the model assets.
-  For a separate local build, create your own test signer (tools/relink/README.md). Modify `third_party/mgba/src/third-party/blip_buf/` or
-  `third_party/melonds/src/blip-buf/` as appropriate. Run `./gradlew -Pgooseyarc.localPlayCandidate=true :app:assemblePlayProduction`
-  from the source root to recompile and relink the native libraries and package the app.
+  Modify `third_party/mgba/src/third-party/blip_buf/` or `third_party/melonds/src/blip-buf/` as appropriate.
+  From the source root, use `./gradlew :app:assembleWebProduction` for an enabled website channel
+  or `./gradlew :app:assemblePlayProduction` for an enabled Play channel. Either target rebuilds
+  the shared APK. No Play bundle or developer signing key is required for local installation.
+  Only for a development snapshot with both channels pending, run
+  `./gradlew -Pgooseyarc.localPlayCandidate=true :app:assemblePlayProduction`.
   The CMake source lists are in `cores/{mgba,melonds}/src/main/cpp/CMakeLists.txt`.
-  Use your own test signing key and an isolated test device or emulator.
+  Follow [the relinking guide](tools/relink/README.md) to sign the APK with your own key and install
+  on an isolated test device or emulator with no existing copy of the same package.
 
 ## M2M100 418M · offline language data
 

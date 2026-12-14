@@ -5,6 +5,7 @@
 | S2 | 2026-12-13 | `src/DSi_AES.cpp`, `src/DSi.cpp`, `src/DSi_NAND.cpp` | Every hexadecimal literal on 23 marked lines (53 literals for DSi-only key constants K1–K7) replaced by zero. Each changed line ends with `/* GooseyArc S2: zeroed */`; each file carries a "Modified by GooseyArc, 2026-12-13" notice after the upstream licence comment. Nothing else changed. | The production core excludes DSi secrets. The Android integration runs Nintendo DS mode only (`melonDS::NDS`, never `melonDS::DSi`); these constants are reached only from `melonDS::DSi` and `DSi_NAND::NANDImage`. |
 | D-135 | 2026-12-13 | `src/SPU.cpp` | Release the last output buffer in the SPU destructor. | InitOutput allocates a buffer with malloc and releases it only on resize. The final allocation was lost on core teardown. |
 | Release review | 2026-12-14 | `src/SPU.cpp` | Replace the power, factorial and recursive cosine helpers with an independently written term recurrence for the 256 fixed-point interpolation coefficients. | Avoid distributing code of uncertain provenance. |
+| Save states | 2026-12-14 | `src/Savestate.cpp` | Only write section and state lengths when saving. Loading still marks the state as finished. | A caller may supply a read-only input buffer. |
 
 ## Reproducing
 
@@ -20,6 +21,8 @@ into this repository, its commits, documents or logs.
 
 D-135 is recorded as a separate unified diff in `GOOSEYARC_PATCHES/0002-spu-output-release.patch`.
 The SHA-256 of the original `src/SPU.cpp` remains in `UPSTREAM.sha256`. The 2026-12-14 change is reproduced by the importer from the pinned source using a SHA-256 check on the replaced span. Its deleted text is deliberately omitted from patch materials. Applying the importer twice to the same text fails.
+
+`patch_savestate` checks the original SHA-256 for `src/Savestate.cpp` before changing `Savestate::Finish()`. The same edit is provided as `GOOSEYARC_PATCHES/0003-savestate-read-only.patch`. Use either the importer or the patch on the original file. The source index is [MELONDS-FILES.csv](../../licenses/MELONDS-FILES.csv).
 
 ## Checking
 

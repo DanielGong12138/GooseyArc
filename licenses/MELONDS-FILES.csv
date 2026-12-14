@@ -119,7 +119,7 @@ src/SPI_Firmware.cpp,melonDS,GPL-3.0-or-later,NDS,454a2623d85f95bfafaf59b48d44a5
 src/SPI_Firmware.h,melonDS,GPL-3.0-or-later,,70306296f34ce7c84a0d91696bb76a53f6eb9fe5ba4f7b470e7efbc9f0f50394,621079a656c2e06c2bc53cf0b692864823b29125,,,,
 src/SPU.cpp,melonDS,GPL-3.0-or-later,NDS,5641c184bd845f3eb3869148e4b21605d76b0c76e1e655de072f88ca0120b7f0,3c4aca77ad8588be2ff4deba3b77a14e035d611c,,,,2026-12-13 and 2026-12-14
 src/SPU.h,melonDS,GPL-3.0-or-later,,95ef937c8dae7a909f0aebf6fc2d88dd56ae85731ca16fcb3b1ce7b54707aa0e,ef7f895bca7004952014a92b34a02e1dba7f3ea7,,,,
-src/Savestate.cpp,melonDS,GPL-3.0-or-later,NDS,8658f10320006f5a0925cadfd131262507fe652fb4a9c9ab3648867786891c6c,61261e6a3c9970ad6401be84582e1f76476b8e6e,,,,
+src/Savestate.cpp,melonDS,GPL-3.0-or-later,NDS,a34bf82ff131add154e3bf3df84179192f9ef6f20fcb9f8a6216b23106c65e55,61261e6a3c9970ad6401be84582e1f76476b8e6e,,,,2026-12-14
 src/Savestate.h,melonDS,GPL-3.0-or-later,,e622cd88c06b94cc50641df3e07f21a228b48ca7d6cf07a090c8f92d1f132338,f046e43cfee34b98f2d4656848dc5a68dd9b61d1,,,,
 src/TinyVector.h,melonDS,GPL-3.0-or-later,,3f9a75ab119b92b761679bcac09ba389cdf3fcee6fee3b2e95e63ef85980478b,87b3852a64a62996c5e83b4885b4f267d841e20e,,,,
 src/Utils.cpp,melonDS,GPL-3.0-or-later,NDS,3ef1f8931d3bde1f7960247384e8bf7d4a1284170bb65d2e07f5ac594e0540a4,5eba55097c8247aba44578e4d89f52e07d943e14,,,,

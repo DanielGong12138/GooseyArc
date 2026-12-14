@@ -2,6 +2,7 @@
 package xyz.goosegba.arc
 
 import android.net.Uri
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import xyz.goosegba.arc.core.designsystem.LocalGaReduceMotion
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import xyz.goosegba.arc.core.model.Game
 import xyz.goosegba.arc.core.model.Platform
 import xyz.goosegba.arc.feature.dex.DexScreen
@@ -97,7 +99,20 @@ fun GooseyArcNavHost(container: AppContainer, showDevTools: Boolean, navControll
     })
     val libraryState by libraryVm.state.collectAsStateWithLifecycle()
     val reduceMotion by container.settings.bool(SettingKeys.reduceMotion).collectAsState(initial = false)
-    val play = BuildConfig.CHANNEL == "play"
+    // Installer attribution selects only the update hint. It never grants access or changes cores.
+    val context = LocalContext.current
+    val play = remember(context) {
+        if (BuildConfig.CHANNEL != "production") BuildConfig.CHANNEL == "play"
+        else runCatching {
+            val installer = if (Build.VERSION.SDK_INT >= 30) {
+                context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getInstallerPackageName(context.packageName)
+            }
+            installer == "com.android.vending"
+        }.getOrDefault(false)
+    }
 
     fun link(nav: GuardedNav, target: String) = when (target) {
         SettingsCatalogUi.TARGET_ABOUT -> nav.navigate(Routes.ABOUT)

@@ -48,6 +48,11 @@ val approvedPlayCoreIds = run {
 
 val playCoreIds = if (localPlayCandidate) candidates.getValue("dual") else approvedPlayCoreIds
 
+// One AGP production variant, one R8 graph. The APK and bundle are signed outside Gradle.
+// The play.* identity fields predate dual delivery and are shared by both channels.
+val webEnabled = channels.getProperty("web.status") == "enabled" && channels.getProperty("web.versionVerified") == "true"
+val productionLinks = if (webEnabled && !localPlayCandidate) "web" else "play"
+
 android {
     namespace = "xyz.goosegba.arc"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -94,7 +99,8 @@ android {
             buildConfigField("String", "CHANNEL", "\"web\"")
             buildConfigField("String", "PRIVACY_URL", "\"${channels.getProperty("web.privacyPolicyUrl", "")}\"")
             buildConfigField("String", "SUPPORT_URL", "\"${channels.getProperty("web.supportUrl", "")}\"")
-            buildConfigField("String", "CHANNEL_STATUS", "\"${channels.getProperty("web.status")}\"")
+            // These are the legacy development variants, including webDual.
+            buildConfigField("String", "CHANNEL_STATUS", "\"pending\"")
         }
         create("play") {
             dimension = "channel"
@@ -120,14 +126,18 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = null // formal signing keys are not created in this phase
+            signingConfig = null
             resValue("string", "launcher_label", "GooseyArc")
         }
-        // Unsigned Play pipeline. Production identity and core approval stay locked independently.
+        // Production registry status depends on its validation mode, never on the other store.
         create("production") {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             signingConfig = null
+            buildConfigField("String", "CHANNEL", "\"production\"")
+            buildConfigField("String", "CHANNEL_STATUS", "\"${channels.getProperty("$productionLinks.status")}\"")
+            buildConfigField("String", "PRIVACY_URL", "\"${channels.getProperty("$productionLinks.privacyPolicyUrl", "")}\"")
+            buildConfigField("String", "SUPPORT_URL", "\"${channels.getProperty("$productionLinks.supportUrl", "")}\"")
             buildConfigField("String", "PLAY_CORE_IDS", "\"${playCoreIds.joinToString(",")}\"")
             buildConfigField("boolean", "LOCAL_PLAY_VALIDATION", localPlayCandidate.toString())
             vcsInfo { include = false }
@@ -244,7 +254,7 @@ val licenceGateStrict by tasks.registering(Exec::class) {
     workingDir = rootDir; commandLine(gatePython, "-I", "tools/check_licenses.py", "--strict")
 }
 
-// Reserve the Play ID for the production variant. Existing debug and web data paths stay separate.
+// Keep both stores on the same production ID. Existing development data stays separate.
 val playId = channels.getProperty("play.applicationId")
 val playCode = channels.getProperty("play.versionCode").toInt()
 val playName = channels.getProperty("play.versionName")
@@ -263,8 +273,8 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("product
             check(!playId.contains(".internal.") && playId.matches(Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+")))
             check(output.versionCode.get() == playCode && playCode > 0)
             check(output.versionName.get() == playName && !playName.contains("dev", ignoreCase = true))
-            check(channels.getProperty("play.signing") == "play-managed-separate-upload")
-            println("Play production plan $playId $playCode $playName (Console check and key provisioning separate)")
+            check(android.buildTypes.getByName("production").signingConfig == null)
+            println("Unsigned production identity $playId $playCode $playName")
         }
     }
 }
@@ -275,7 +285,7 @@ val verifyLocalPlayCandidate by tasks.registering {
     doLast {
         check(localPlayCandidate && playId == "com.gooseyarc.emulator" && playName == "1.0.0")
         check(playCoreIds == listOf("mgba", "melonds"))
-        check(android.buildTypes.getByName("production").signingConfig == null)
+        check(channels.getProperty("play.signing") == "play-managed-separate-upload")
         listOf("play.privacyPolicyUrl", "play.supportUrl", "sourceInfoUrl", "sourceCodeUrl", "translationModelUrl").forEach {
             val uri = URI(channels.getProperty(it, ""))
             check(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null)
@@ -284,33 +294,57 @@ val verifyLocalPlayCandidate by tasks.registering {
     }
 }
 
-val playProductionGate by tasks.registering {
+// No publisher identity in this development snapshot. Use localPlayCandidate.
+val expectedApplicationPin: String? = null
+val expectedUploadPin: String? = null
+val applicationPin = channels.getProperty("play.applicationCertificateSha256", "")
+val uploadPin = channels.getProperty("play.uploadCertificateSha256", "")
+val playEnabled = channels.getProperty("play.status") == "enabled" &&
+    channels.getProperty("play.consoleIdVerified") == "true" && channels.getProperty("play.versionVerified") == "true" &&
+    channels.getProperty("play.signing") == "play-managed-separate-upload" && uploadPin == expectedUploadPin
+val productionGate by tasks.registering {
     group = "verification"
     dependsOn(licenceGateStrict, "verifyPlayIdentity")
     doLast {
-        check(channels.getProperty("play.status") == "enabled" && !allowLocalPackaging && storageTestRun.isEmpty())
+        check((webEnabled || playEnabled) && !allowLocalPackaging && storageTestRun.isEmpty()) { "No verified production channel" }
         check(playId == "com.gooseyarc.emulator" && playName == "1.0.0")
-        check(channels.getProperty("play.consoleIdVerified") == "true")
-        check(channels.getProperty("play.versionVerified") == "true")
-        check(!localPlayCandidate && approvedPlayCoreIds == candidates.getValue("dual")) { "Missing approved Play cores" }
-        listOf("play.privacyPolicyUrl", "play.supportUrl", "sourceCodeUrl", "translationModelUrl").forEach { key ->
+        check(!localPlayCandidate && approvedPlayCoreIds == candidates.getValue("dual")) { "Missing approved production cores" }
+        check(applicationPin == expectedApplicationPin && applicationPin != uploadPin) { "Independent application certificate required" }
+        listOf("$productionLinks.privacyPolicyUrl", "$productionLinks.supportUrl", "sourceInfoUrl", "sourceCodeUrl", "translationModelUrl").forEach { key ->
             val uri = URI(channels.getProperty(key, ""))
             check(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null) { "Check $key" }
         }
-        val fingerprints = listOf("play.applicationCertificateSha256", "play.uploadCertificateSha256")
-            .map { channels.getProperty(it, "") }
-        check(fingerprints.distinct().size == 2 && fingerprints.all {
-            it.matches(Regex("[0-9a-f]{64}")) && it.toSet().size > 1 &&
-                it != "3a4c8e2d22de68868a50fc9cf66aa035c4aa7f2107b3236efc1bf9abad564270"
-        }) {
-            "Independent application and upload certificate fingerprints required"
+    }
+}
+val webProductionGate by tasks.registering {
+    group = "verification"
+    dependsOn(productionGate)
+    doLast { check(webEnabled) { "Website APK requires approved web status and a verified common version" } }
+}
+val playProductionGate by tasks.registering {
+    group = "verification"
+    dependsOn(productionGate)
+    doLast {
+        check(playEnabled) { "Play bundle needs verified Console identity, version and independent upload certificate" }
+        for (key in listOf("privacyPolicyUrl", "supportUrl")) {
+            check(channels.getProperty("play.$key") == channels.getProperty("$productionLinks.$key")) { "Shared production URL mismatch: $key" }
         }
     }
 }
-// Materialise Play notices separately. Never reuse the internal profile's directory or stale outputs.
+// This alias consumes the original unsigned APK in outputs/apk/play/production. No second build or copy.
+tasks.register("assembleWebProduction") {
+    group = "build"
+    description = "Assemble the shared unsigned APK for external website application signing"
+    dependsOn(webProductionGate, "assemblePlayProduction")
+}
+tasks.matching { it.name in setOf("packagePlayProductionBundle", "signPlayProductionBundle", "bundlePlayProduction") }.configureEach {
+    dependsOn(if (localPlayCandidate) verifyLocalPlayCandidate else playProductionGate)
+}
+// Materialise production notices separately. Never reuse the internal profile's directory or stale outputs.
 val playNotices = layout.buildDirectory.dir("generated/playProductionNotices")
 val generatePlayNotices by tasks.registering(Exec::class) {
-    dependsOn(if (localPlayCandidate) verifyLocalPlayCandidate else playProductionGate)
+    dependsOn(if (localPlayCandidate) verifyLocalPlayCandidate else productionGate)
+    mustRunAfter(webProductionGate, playProductionGate)
     workingDir = rootDir
     commandLine(gatePython, "-I", "tools/candidate.py", if (localPlayCandidate) "playCandidate" else "playProduction", playNotices.get().asFile.absolutePath)
     outputs.dir(playNotices)

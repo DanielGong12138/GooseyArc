@@ -13,7 +13,7 @@
 | Export | 254 upstream paths and original hashes in `UPSTREAM.sha256` |
 | Verification | `tools/import_melonds.py` hashed all 254 files against `UPSTREAM.sha256` (this directory, unchanged copy of the N-3 manifest) before copying: 254 / 254 equal, 0 missing, 0 extra |
 | Imported | 219 files. Not imported: `freebios/*.bin` (2 prebuilt BIOS images; binaries are not allowed in the repository; `src/FreeBIOS.cpp` holds the same BIOS as C arrays and is what is built) and the JIT-only directories `src/dolphin/`, `src/ARMJIT_A64/`, `src/ARMJIT_x64/` (33 files; never compiled: interpreter-only build) |
-| Modifications | 4 files. Three files (`src/DSi_AES.cpp`, `src/DSi.cpp`, `src/DSi_NAND.cpp`): DSi-only key constants zeroed (S2). The destructor in `src/SPU.cpp` frees the output buffer (D-135). The same file uses a replacement interpolation recurrence dated 2026-12-14. See `GOOSEYARC_MODIFICATIONS.md`. Their hashes therefore differ from `UPSTREAM.sha256`; every other imported file is byte-identical to the tag. |
+| Modifications | 5 files. Three files (`src/DSi_AES.cpp`, `src/DSi.cpp`, `src/DSi_NAND.cpp`): DSi-only key constants zeroed (S2). The destructor in `src/SPU.cpp` frees the output buffer (D-135). The same file uses a replacement interpolation recurrence dated 2026-12-14. On 2026-12-14 the savestate loader in `src/Savestate.cpp` stopped writing header lengths when reading a state. See `GOOSEYARC_MODIFICATIONS.md`. Their hashes therefore differ from `UPSTREAM.sha256`; every other imported file is byte-identical to the tag. |
 
 ## How GooseyArc builds it
 

@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:e942b230-1686-5da5-87f4-4b863211df56",
+  "serialNumber": "urn:uuid:5e27e6d5-5f42-5a28-b10a-52ad94a9855f",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-12T00:00:00Z",
+    "timestamp": "2026-12-14T00:00:00Z",
     "tools": {
       "components": [
         {
@@ -4328,7 +4328,7 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "PENDING"
+          "value": "APPROVED"
         },
         {
           "name": "gooseyarc:scope",
@@ -4341,7 +4341,7 @@
       "type": "library",
       "bom-ref": "gooseyarc:ui-icons",
       "name": "Interface icons and drawn UI elements",
-      "version": "0.1.0-dev",
+      "version": "1.0.0",
       "scope": "required",
       "licenses": [
         {
@@ -4357,7 +4357,7 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "CONDITIONAL"
+          "value": "APPROVED"
         },
         {
           "name": "gooseyarc:scope",
@@ -4667,7 +4667,7 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "PENDING"
+          "value": "CONDITIONAL"
         },
         {
           "name": "gooseyarc:scope",
@@ -4702,7 +4702,7 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "PENDING"
+          "value": "CONDITIONAL"
         },
         {
           "name": "gooseyarc:scope",
@@ -4770,7 +4770,7 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "PENDING"
+          "value": "CONDITIONAL"
         },
         {
           "name": "gooseyarc:scope",
@@ -4789,7 +4789,7 @@
       "type": "library",
       "bom-ref": "gooseyarc:mgba-adapter",
       "name": "GooseyArc mGBA adapter",
-      "version": "0.1.0-dev",
+      "version": "1.0.0",
       "scope": "optional",
       "licenses": [
         {
@@ -4904,7 +4904,7 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "PENDING"
+          "value": "CONDITIONAL"
         },
         {
           "name": "gooseyarc:scope",
@@ -5005,7 +5005,7 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "PENDING"
+          "value": "CONDITIONAL"
         },
         {
           "name": "gooseyarc:scope",
@@ -5108,7 +5108,7 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "PENDING"
+          "value": "CONDITIONAL"
         },
         {
           "name": "gooseyarc:scope",
@@ -5143,7 +5143,7 @@
         },
         {
           "name": "gooseyarc:status",
-          "value": "PENDING"
+          "value": "CONDITIONAL"
         },
         {
           "name": "gooseyarc:scope",
@@ -5162,7 +5162,7 @@
       "type": "library",
       "bom-ref": "gooseyarc:melonds-adapter",
       "name": "GooseyArc melonDS adapter",
-      "version": "0.1.0-dev",
+      "version": "1.0.0",
       "scope": "optional",
       "licenses": [
         {

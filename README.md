@@ -6,6 +6,14 @@ Copyright © 2026 Little Goosey
 
 **Development snapshot.** This is the source for local Android validation with the proposed Play identity. No binary release or store approval is implied. The provisional version code is not a verified Play Console record.
 
+## 2026-12-14 · Development changes / 开发变更
+
+修正 melonDS 读取只读即时存档时写回文件头的问题，调整长译文换行，区分官网与 Play 的发行检查。此开发快照只用于本地构建。正式签名配置、私有诊断记录和渠道管理工具不在其中。
+
+This snapshot fixes a write to read-only state data in melonDS and updates long translations and distribution routing. See the [source changes](third_party/melonds/GOOSEYARC_MODIFICATIONS.md) and [file inventory](licenses/MELONDS-FILES.csv). Publisher pins are omitted. Both channels stay pending. Use your own key for local installation and relinking.
+
+The publisher-only DSi constant audit referenced in the modification notes is outside the application build. It is not required to compile or relink this DS snapshot. No DSi system materials are provided.
+
 ## Build / 构建
 
 Use a clean checkout with LF line endings (git -c core.autocrlf=false clone) or extract the ZIP into a short path. Check [SHA-256](SHA256SUMS.txt) before adding local files. Install JDK 17, Android SDK 36, NDK 28.2.13676358, CMake 3.22.1, Python 3 and the tools in [model preparation](tools/translation/README.md). Set JAVA_HOME and ANDROID_HOME. The wrapper pins Gradle 8.14.3. The SDK, public Maven dependencies, Gradle and upstream model inputs are obtained separately.
@@ -23,4 +31,4 @@ On Unix use bash gradlew with the same arguments. The unsigned APK and bundle ar
 
 Project code and original graphics are GPL-3.0-only within rights held, without warranty. No trademark permission or endorsement is implied. Claude and Codex assisted development. Third-party terms, credits and notices apply. Payment for an official build does not limit your rights to copy, modify, relink and redistribute under the applicable licences.
 
-[GPL](LICENSE) · [Third parties](THIRD_PARTY_NOTICES.md) · [Brand sources](docs/brand/BRAND_ASSETS.md) · [mGBA](MGBA-NOTICES.md) · [melonDS](MELONDS-NOTICES.md) · [Teakra](TEAKRA-NOTICE.md) · [Source information](https://danielgong12138.github.io/GooseyArc-docs/source.html) · g07849090920@gmail.com
+[GPL](LICENSE) · [Third parties](THIRD_PARTY_NOTICES.md) · [Brand sources](docs/brand/BRAND_ASSETS.md) · [mGBA](MGBA-NOTICES.md) · [melonDS](licenses/MELONDS-NOTICES.md) · [Teakra](TEAKRA-NOTICE.md) · [Source information](https://danielgong12138.github.io/GooseyArc-docs/source.html) · g07849090920@gmail.com

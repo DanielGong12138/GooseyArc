@@ -17,10 +17,10 @@ class AppContainer(app: Application) {
     val importer: RomImporter by lazy { RomImporter(app, database.games()) }
     val games: GameRepository by lazy { GameRepository(database.games(), importer, covers) }
     val settings: SettingsStore by lazy { SettingsStore(app) }
-    /** A Play build must never fall through to a test registry. */
+    /** Neither production channel may fall through to a test registry. */
     val cores: CoreRegistry = when {
         BuildConfig.BUILD_TYPE == "production" -> {
-            check(BuildConfig.CHANNEL == "play" && BuildConfig.APPLICATION_ID == "com.gooseyarc.emulator" &&
+            check(BuildConfig.CHANNEL == "production" && BuildConfig.APPLICATION_ID == "com.gooseyarc.emulator" &&
                 !BuildConfig.DEBUG && !BuildConfig.INTERNAL_CORES && !BuildConfig.DEV_TOOLS &&
                 BuildConfig.CANDIDATE.isEmpty() && BuildConfig.STORAGE_TEST_RUN.isEmpty())
             CoreRegistry.production(

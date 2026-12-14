@@ -38,6 +38,19 @@ class LiveTranslationTest {
         }
     }
 
+    @Test fun longDialogueKeepsShortMiddleRowsButResetsAtEachBreak() = runBlocking {
+        val examples = listOf(
+            Triple("en", "Look for the\nsilver\nkey.\nnorth\nsouth", "[Look for the silver key.]\n[north]\n[south]"),
+            Triple("es", "Sigue el\ncamino\nrojo.\n¡Corre!", "[Sigue el camino rojo.]\n[¡Corre!]"),
+            Triple("ja", "「君は\nまだ\n鍵を\n持っていない。」\n「待って！」", "[「君はまだ鍵を持っていない。」]\n[「待って！」]"),
+            Triple("zh-CN", "“天黑前\n请沿着\n这条路\n一直走。”\n\n地图", "[“天黑前请沿着这条路一直走。”]\n\nMap"),
+        )
+        for ((src, text, expected) in examples) {
+            val dst = if (src == "zh-CN") "en" else "zh-CN"
+            assertEquals(text, expected, translateLiveLines(text, src, dst) { "[$it]" })
+        }
+    }
+
     @Test fun rejectedParagraphFallsBackToWholeLinesAndNeverShowsPartialOutput() = runBlocking {
         val calls = mutableListOf<String>()
         val text = "Follow the\nriver home."

@@ -1,0 +1,15 @@
+--- a/src/Savestate.cpp
++++ b/src/Savestate.cpp
+@@ -254,6 +254,10 @@
+ {
+     if (Error || finished) return;
+-    CloseCurrentSection();
+-    WriteStateLength();
++    // Modified by GooseyArc, 2026-12-14: a loaded state may be read-only.
++    if (Saving)
++    {
++        CloseCurrentSection();
++        WriteStateLength();
++    }
+     finished = true;
+ }

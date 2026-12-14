@@ -111,6 +111,22 @@ constexpr double interpolationCosine(double angle)
                         "    Platform::Mutex_Free(AudioLock);")
 
 
+def patch_savestate(text):
+    # Keep the input pinned independently of the exporter's manifest.
+    if hashlib.sha256(text.encode("utf-8")).hexdigest() != "8658f10320006f5a0925cadfd131262507fe652fb4a9c9ab3648867786891c6c":
+        raise ValueError("Unexpected Savestate.cpp input")
+    old = "    CloseCurrentSection();\n    WriteStateLength();\n    finished = true;"
+    if text.count(old) != 1:
+        raise ValueError("Unexpected Savestate::Finish")
+    return text.replace(old, """    // Modified by GooseyArc, 2026-12-14: a loaded state may be read-only.
+    if (Saving)
+    {
+        CloseCurrentSection();
+        WriteStateLength();
+    }
+    finished = true;""")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -160,13 +176,15 @@ def main():
             zeroed += n
             modified += 1
             out.append("S2 %s: lines=%d literals_zeroed=%d" % (rel, len(S2_LINES[rel]), n))
-        elif rel == "src/SPU.cpp":
-            with open(os.path.join(src, rel), encoding="utf-8") as fh:
-                new = patch_spu(fh.read())
+        elif rel in ("src/SPU.cpp", "src/Savestate.cpp"):
+            spu = rel == "src/SPU.cpp"
+            with open(os.path.join(src, rel), encoding="utf-8", newline="") as fh:
+                new = (patch_spu if spu else patch_savestate)(fh.read())
             with open(dst, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(new)
             modified += 1
-            out.append("src/SPU.cpp released output buffer and replaced interpolation helpers")
+            out.append("src/SPU.cpp released output buffer and replaced interpolation helpers" if spu else
+                       "src/Savestate.cpp guarded writes while finishing a load")
         else:
             shutil.copyfile(os.path.join(src, rel), dst)
         copied += 1

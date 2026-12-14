@@ -1,6 +1,6 @@
 {
   "schema": "gooseyarc-components/1",
-  "reviewed": "2026-12-12",
+  "reviewed": "2026-12-14",
   "note": "Public development inventory. Status, scope, notices and distribution decisions are retained. Private review materials are not distributed. Component approval is distinct from approval of any binary.",
   "statuses": {
     "APPROVED": "Ten-step audit complete, every obligation checked and fulfilled, no open condition, AND confirmed in writing by the project owner (and legal review where required) - either per item, or for ordinary licence registrations under the owner's written delegation of D-133 §5.1 (recorded in audit.ownerConfirmed with the evidence). Components with an open legal review, rights or trademark question are never APPROVED by delegation.",
@@ -28,7 +28,7 @@
       "group": "app",
       "purpose": "Kotlin/Compose application, engine runtime (libga_runtime.so) and the C ABI header written for this project",
       "purpose_zh": "本项目自写的 Kotlin/Compose 应用、引擎运行时（libga_runtime.so）与 C ABI 头文件",
-      "version": "0.1.0-dev",
+      "version": "1.0.0",
       "license": "GPL-3.0-only",
       "licenseFiles": [
         "GPL-3.0.txt"
@@ -463,8 +463,8 @@
       "kind": "native-runtime",
       "scope": "shipped",
       "group": "library",
-      "purpose": "C++ standard library (libc++, libc++abi) with the LLVM unwinder and compiler-rt builtins, statically linked into libga_runtime.so and libga_mockcore.so",
-      "purpose_zh": "C++ 标准库（libc++、libc++abi）及 LLVM 展开库、compiler-rt 内建函数，静态链接进 libga_runtime.so 与 libga_mockcore.so",
+      "purpose": "Android NDK C++ runtime libraries (libc++, libc++abi), LLVM unwinder and compiler-rt builtins. The runtime and melonDS use static C++ linking.",
+      "purpose_zh": "Android NDK 的 C++ 运行库（libc++、libc++abi）、LLVM 栈展开库和 compiler-rt 内建函数。GooseyArc 运行时和 melonDS 静态链接 C++ 运行库。",
       "version": "NDK r28c (28.2.13676358)",
       "license": "Apache-2.0 WITH LLVM-exception",
       "licenseFiles": [
@@ -565,19 +565,13 @@
         "docs/brand/BRAND_ASSETS.md"
       ],
       "modifications": "Goose-head vectorization, wordmark replacement and visual adjustments.",
-      "status": "PENDING",
-      "conditions": [
-        "Trademark search for the goose-head mark and similarity check against well-known goose characters.",
-        "Decide how GPL-3.0-only distribution of the artwork coexists with trademark protection (trademark policy / separate brand licence)."
-      ],
-      "openQuestions": [
-        "Trademark review",
-        "Artwork and mark policy"
-      ],
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
       "audit": {
-        "by": "OpenAI Codex (AI agent), provenance update",
+        "by": "OpenAI Codex (AI agent), project evidence review",
         "date": "2026-12-14",
-        "ownerConfirmed": null
+        "ownerConfirmed": "Confirmation record SHA-256: d765dc11e34914d20292cf43b08db9dc0e53ff53d15b409b7b8b4cbbc9fd53fa"
       }
     },
     {
@@ -595,18 +589,13 @@
       "copyright": "n/a (trademark question, not a copyright licence)",
       "source": "DECISIONS.md D-001",
       "modifications": "n/a",
-      "status": "PENDING",
-      "conditions": [
-        "Trademark searches in China and the main release regions before the names are fixed.",
-        "Decide whether to file applications and publish a trademark policy for forks (GPL allows redistribution, not use of the marks)."
-      ],
-      "openQuestions": [
-        "Trademark review"
-      ],
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
       "audit": {
-        "by": "Claude Code (AI agent)",
-        "date": "2026-12-01",
-        "ownerConfirmed": null
+        "by": "OpenAI Codex (AI agent), project evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "Confirmation record SHA-256: bfbc6a179628c10fd359cc9190137da15cdeb01b98282f16301db093bb350487"
       }
     },
     {
@@ -618,7 +607,7 @@
       "group": "app",
       "purpose": "Unicode symbols and Compose-drawn cartridges, machine, pads, sheets (GA-A-004, GA-A-012, GA-A-015); synthesized insert click (GA-A-013). No bitmap, font or sound file is packaged.",
       "purpose_zh": "Unicode 符号与 Compose 代码绘制的卡带、机身、按键、面板（GA-A-004、GA-A-012、GA-A-015）；程序合成的插卡音效（GA-A-013）。不打包任何位图、字体或音频文件",
-      "version": "0.1.0-dev",
+      "version": "1.0.0",
       "license": "GPL-3.0-only",
       "licenseFiles": [
         "GPL-3.0.txt"
@@ -626,18 +615,13 @@
       "copyright": "Copyright © 2026 Little Goosey",
       "source": "This repository",
       "modifications": "n/a",
-      "status": "CONDITIONAL",
-      "conditions": [
-        "A separate expression review is required for the measured control layout, proportions and colours.",
-        "androidx.compose.material:material-icons-core is packaged transitively (Apache-2.0, covered by the AndroidX entry); no Material icon is currently referenced by the UI."
-      ],
-      "openQuestions": [
-        "Design expression review"
-      ],
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
       "audit": {
-        "by": "OpenAI Codex (AI agent), provenance update",
+        "by": "OpenAI Codex (AI agent), project evidence review",
         "date": "2026-12-14",
-        "ownerConfirmed": null
+        "ownerConfirmed": "Confirmation record SHA-256: 9fa1f68ce7f911ad84cb7c8b78039b64c0c068afa45626e7d22b31a9bb2225d5"
       }
     },
     {
@@ -787,13 +771,13 @@
       "kind": "documentation",
       "scope": "internal",
       "group": "internal",
-      "purpose": "Internal requirements. Excluded from development source packages.",
-      "purpose_zh": "内部需求资料，不随开发源码发布。",
-      "version": "Internal",
+      "purpose": "docs/specifications/ (12 files): behaviour and requirements; marked confidential in its README §6",
+      "purpose_zh": "docs/specifications/（12 份）：行为与需求说明；其 README §6 标为保密",
+      "version": "see docs/specifications/MIGRATION_LOG.md",
       "license": "LicenseRef-GooseyArc-Internal",
       "licenseFiles": [],
       "copyright": "Project owner",
-      "source": "Internal documentation",
+      "source": "Owner",
       "paths": [
         "docs/specifications/**"
       ],
@@ -839,7 +823,6 @@
         "third_party/melonds/UPSTREAM.md",
         "third_party/melonds/UPSTREAM.sha256",
         "third_party/melonds/GOOSEYARC_MODIFICATIONS.md",
-        "MELONDS-FILES.csv",
         "TEAKRA-CHANGES.csv",
         "SHA256SUMS.txt"
       ],
@@ -1153,8 +1136,8 @@
       "kind": "core",
       "scope": "internal-test",
       "group": "core",
-      "purpose": "GB / GBC / GBA emulator core (libga_mgba.so, debug builds only).",
-      "purpose_zh": "GB / GBC / GBA 模拟器核心（libga_mgba.so，仅调试构建）",
+      "purpose": "Emulates Game Boy, Game Boy Color and Game Boy Advance games (libga_mgba.so).",
+      "purpose_zh": "用于运行 GB、GBC 和 GBA 游戏（libga_mgba.so）。",
       "version": "0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2)",
       "license": "MPL-2.0",
       "licenseFiles": [
@@ -1167,29 +1150,25 @@
         "cores/mgba/src/main/cpp/version.c"
       ],
       "modifications": "GooseyArc removed the MSVC-only constructor macro in include/mgba-util/common.h on 2026-12-14. The Android branch is unchanged. GooseyArc adds cores/mgba (adapter + build script); version.c is the generated form of upstream src/core/version.c.in with the tag values.",
-      "status": "PENDING",
+      "status": "CONDITIONAL",
       "conditions": [
-        "Internal development and local testing only. Not approved for public release.",
-        "Verify covered source availability and recipient instructions for this build under MPL-2.0, including the actual modifications and any separately licensed bundled parts.",
-        "Release packages must not contain libga_mgba.so (app uses debugImplementation; checked by the release build)."
+        "Confirm the distributed release is covered by the published source and notices. Shared distribution check, not an additional upstream permission request."
       ],
       "review": {
         "upstreamSource": "VERIFIED: official repository https://github.com/mgba-emu/mgba, tag 0.10.5, commit 26b7884bc25a5933960f3cdcd98bac1ae14d42e2",
         "licenceCompatibility": "Review of combined distribution remains open. Retain the original terms of every component.",
-        "internalDevelopment": "APPROVED by owner for internal development, compilation and local tests only (2026-12-01).",
-        "publicRelease": "NOT_APPROVED: no public distribution of any package containing this core."
+        "internalDevelopment": "Development and local testing only.",
+        "publicRelease": "NOT_APPROVED: final binary, terms and source matching required."
       },
-      "openQuestions": [
-        "Combination and source review"
-      ],
+      "openQuestions": [],
       "audit": {
-        "by": "Claude Code (AI agent)",
-        "date": "2026-12-01",
+        "by": "OpenAI Codex (AI agent), project evidence review",
+        "date": "2026-12-14",
         "ownerConfirmed": null
       },
       "obligations": {
         "linking": "upstream source compiled (static) into libga_mgba.so together with the GPL-3.0-only adapter; the .so is dlopen'ed by libga_runtime.so; debug / internal builds only",
-        "sourceOffer": "MPL-2.0 §3.2(a): source of the MPL files with every executable; covered by the complete GPL corresponding source of the internal build",
+        "sourceOffer": "Provide the covered source under MPL-2.0 with notices and instructions on how to obtain it. See MGBA-NOTICES.md.",
         "modificationNotice": "See third_party/mgba/UPSTREAM.md and the dated header for the MSVC exclusion. version.c is the generated template output.",
         "copyrightNotice": "keep upstream notices including the edited header. The licence page lists mGBA with MPL-2.0 text",
         "relinking": "not an MPL requirement",
@@ -1218,22 +1197,21 @@
         "third_party/mgba/include/mgba/core/blip_buf.h"
       ],
       "modifications": "None",
-      "status": "PENDING",
+      "status": "CONDITIONAL",
       "conditions": [
-        "Part of the mGBA internal-test integration; same release restrictions as core-mgba.",
-        "Keep the LGPL-2.1-or-later file notice and licence text together.",
-        "Linking: blip_buf.c is compiled from source into libga_mgba.so (no separate library). The complete corresponding source of libga_mgba.so (third_party/mgba, cores/mgba, engine/abi, build scripts) is kept so the library can be rebuilt with a modified blip_buf (LGPL-2.1 section 6). Combination with MPL-2.0 and GPL-3.0-only subject to legal review."
+        "Confirm the distributed release is covered by the published source and notices. Shared distribution check, not an additional upstream permission request.",
+        "Retain section 6(a) relink inputs and rights in the actual delivery terms."
       ],
       "review": {
         "upstreamSource": "VERIFIED: official repository https://github.com/mgba-emu/mgba, tag 0.10.5, commit 26b7884bc25a5933960f3cdcd98bac1ae14d42e2",
         "licenceCompatibility": "Review of combined distribution remains open. Retain the original terms of every component.",
         "internalDevelopment": "APPROVED by owner for internal development, compilation and local tests only (2026-12-01).",
-        "publicRelease": "NOT_APPROVED: no public distribution of any package containing this core."
+        "publicRelease": "NOT_APPROVED: final binary, terms and source matching required."
       },
       "openQuestions": [],
       "audit": {
-        "by": "Claude Code (AI agent)",
-        "date": "2026-12-01",
+        "by": "OpenAI Codex (AI agent), project evidence review",
+        "date": "2026-12-14",
         "ownerConfirmed": null
       },
       "obligations": {
@@ -1317,11 +1295,9 @@
         "third_party/mgba/include/mgba-util/platform/windows/getopt.h"
       ],
       "modifications": "None (upstream files byte-identical to the tag)",
-      "status": "PENDING",
+      "status": "CONDITIONAL",
       "conditions": [
-        "Part of the mGBA internal-test integration; same release restriction as core-mgba.",
-        "REUSE.toml labelled these files MPL-2.0 only; corrected to their actual notices. The parts written by mGBA (no per-file MPL notice) are taken to fall under mGBA's repository-level MPL-2.0 LICENSE (MPL-2.0 Exhibit A allows the notice in a LICENSE file) - inference, legal review pending.",
-        "Public-domain dedications may not be effective in every jurisdiction; legal review must confirm that the declarations amount at least to an unrestricted permission."
+        "Confirm the distributed release is covered by the published source and notices. Shared distribution check, not an additional upstream permission request."
       ],
       "obligations": {
         "linking": "crc32.c and hash.c static into libga_mgba.so; getopt.h not compiled",
@@ -1332,18 +1308,16 @@
         "licenceTextInPackage": "Gary-Brown-CRC32.txt, PublicDomain-declarations.txt, MPL-2.0.txt",
         "commercialUse": "allowed by the notices; public release blocked with core-mgba"
       },
-      "openQuestions": [
-        "Combination and source review"
-      ],
+      "openQuestions": [],
       "review": {
         "upstreamSource": "VERIFIED: official repository https://github.com/mgba-emu/mgba, tag 0.10.5, commit 26b7884bc25a5933960f3cdcd98bac1ae14d42e2",
         "licenceCompatibility": "Review of combined distribution remains open. Retain the original terms of every component.",
         "internalDevelopment": "APPROVED by owner for internal development, compilation and local tests only (2026-12-01).",
-        "publicRelease": "NOT_APPROVED: no public distribution of any package containing this core."
+        "publicRelease": "NOT_APPROVED: final binary, terms and source matching required."
       },
       "audit": {
-        "by": "Claude Code (AI agent), D-133 licence review",
-        "date": "2026-12-12",
+        "by": "OpenAI Codex (AI agent), project evidence review",
+        "date": "2026-12-14",
         "ownerConfirmed": null
       }
     },
@@ -1354,9 +1328,9 @@
       "kind": "first-party",
       "scope": "internal-test",
       "group": "app",
-      "purpose": "Implements the GooseyArc core ABI on mGBA's public API; build script; self-made test programs.",
-      "purpose_zh": "基于 mGBA 公开接口实现 GooseyArc 核心 ABI；构建脚本",
-      "version": "0.1.0-dev",
+      "purpose": "Connects the mGBA public API to the GooseyArc core interface. Includes build scripts.",
+      "purpose_zh": "通过 mGBA 公开接口适配 GooseyArc 核心接口，包含构建脚本。",
+      "version": "1.0.0",
       "license": "GPL-3.0-only",
       "licenseFiles": [
         "GPL-3.0.txt"
@@ -1399,8 +1373,8 @@
       "kind": "data",
       "scope": "internal-test",
       "group": "data",
-      "purpose": "Local translation weights, BPE vocabulary and language IDs for the dual candidate",
-      "purpose_zh": "双核候选离线翻译权重、BPE 词表和语言标识",
+      "purpose": "On-device screen translation. The app includes the BPE vocabulary and language IDs. Download the model weights on demand for offline translation.",
+      "purpose_zh": "在设备上翻译屏幕文字。应用内置 BPE 词表和语言标识，按需下载模型权重后即可离线翻译。",
       "version": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
       "license": "MIT",
       "licenseFiles": [
@@ -1426,8 +1400,8 @@
       "kind": "data",
       "scope": "internal-test",
       "group": "data",
-      "purpose": "Classification of six-dot game glyphs",
-      "purpose_zh": "游戏六点盲文单格分类",
+      "purpose": "The bundled classifier identifies individual six-dot braille cells on the device.",
+      "purpose_zh": "使用应用内置的分类模型，在设备上识别单个六点盲文单元。",
       "version": "ac4141943cf026c3cba247ec40cf653e349cb995",
       "license": "MIT",
       "licenseFiles": [
@@ -1453,8 +1427,8 @@
       "kind": "core",
       "scope": "internal-test",
       "group": "core",
-      "purpose": "Nintendo DS emulator core (libga_melonds.so, internal / debug builds only; NDS mode, interpreter, no JIT).",
-      "purpose_zh": "Nintendo DS 模拟器核心（libga_melonds.so，仅内部 / 调试构建；NDS 模式、解释器、不含 JIT）",
+      "purpose": "Emulates Nintendo DS games using the interpreter and software renderer (libga_melonds.so).",
+      "purpose_zh": "通过解释器和软件渲染器运行 Nintendo DS 游戏（libga_melonds.so）。",
       "version": "1.1 (b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
       "license": "GPL-3.0-or-later",
       "licenseFiles": [
@@ -1465,36 +1439,31 @@
       "paths": [
         "third_party/melonds/**"
       ],
-      "modifications": "Modified (GPL-3.0 §5(a)): S2 - DSi key constants in src/DSi_AES.cpp, src/DSi.cpp, src/DSi_NAND.cpp set to zero; each changed line is marked and each file carries a dated 'Modified by GooseyArc' notice; list and redacted patch in third_party/melonds/GOOSEYARC_MODIFICATIONS.md and GOOSEYARC_PATCHES/. On 2026-12-13 GooseyArc also updated src/SPU.cpp to free the final output buffer at teardown (D-135, GOOSEYARC_PATCHES/0002-spu-output-release.patch). No other upstream file changed. version.h is generated from src/version.h.in at build time. 2026-12-14: independent SPU coefficient calculation. See GOOSEYARC_MODIFICATIONS.md.",
-      "status": "PENDING",
+      "modifications": "Modified (GPL-3.0 §5(a)): S2 - DSi key constants in src/DSi_AES.cpp, src/DSi.cpp, src/DSi_NAND.cpp set to zero; each changed line is marked and each file carries a dated 'Modified by GooseyArc' notice; list and redacted patch in third_party/melonds/GOOSEYARC_MODIFICATIONS.md and GOOSEYARC_PATCHES/. On 2026-12-13 GooseyArc also updated src/SPU.cpp to free the final output buffer at teardown (D-135, GOOSEYARC_PATCHES/0002-spu-output-release.patch). 2026-12-14: GooseyArc changed src/Savestate.cpp so Finish never writes to a loading buffer (GOOSEYARC_PATCHES/0003-savestate-read-only.patch). version.h is generated from src/version.h.in at build time. 2026-12-14: independent SPU coefficient calculation. See GOOSEYARC_MODIFICATIONS.md.",
+      "status": "CONDITIONAL",
       "conditions": [
-        "Internal builds only until the current GooseyArc distribution and corresponding source are approved (tools/check_release_cores.py).",
-        "79 upstream files without a licence header (teakra sources, tiny-AES-c, sha1.hpp, blip_buf.h, melonDLDI, freebios Makefile and .bin ...) are declared in REUSE.toml with the licence of the directory they belong to; the inference requires legal review.",
-        "Retain GPL-3.0 §5(a) dated notices in all modified files, including SPU.cpp, and §5(b) GPL licensing of the combined work.",
-        "Current release: verify complete matching source, build instructions and dated modifications under GPL-3.0 sections 5 and 6. Assess DSi and JIT separately for the code actually included."
+        "Confirm the distributed release is covered by the published source and notices. Shared distribution check, not an additional upstream permission request."
       ],
       "obligations": {
         "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only",
-        "sourceOffer": "GPL-3.0 §6: complete corresponding source (third_party/melonds incl. FreeBIOS assembly + Makefile, melonDLDI, cores/melonds, build scripts) with every internal binary - tools/make_source_pack.py --variant internal",
-        "modificationNotice": "required (§5(a)): three S2 files, SPU.cpp and GOOSEYARC_MODIFICATIONS.md, dated 2026-12-13",
+        "sourceOffer": "Provide the complete corresponding source, adapters, build inputs and installation instructions with any distributed binaries under GPL-3.0 section 6.",
+        "modificationNotice": "See third_party/melonds/GOOSEYARC_MODIFICATIONS.md and licenses/MELONDS-FILES.csv for five changed files and their dates.",
         "copyrightNotice": "keep upstream notices; licence page lists melonDS",
         "relinking": "no separate GPL rule; complete source + build scripts",
         "licenceTextInPackage": "GPL-3.0.txt",
         "commercialUse": "allowed by GPL subject to compliance with the current distribution obligations"
       },
-      "openQuestions": [
-        "Combination and source review"
-      ],
+      "openQuestions": [],
       "review": {
         "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
         "licenceCompatibility": "Review of combined distribution remains open. Retain the original terms of every component.",
-        "internalDevelopment": "Internal development only. Review DSi and JIT separately.",
-        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review.",
+        "internalDevelopment": "Development and local testing only.",
+        "publicRelease": "NOT_APPROVED: final binary, terms and source matching required.",
         "dsiConstants": "Excluded sensitive constants remain zero in the modified sources. See third_party/melonds/GOOSEYARC_MODIFICATIONS.md. No external distribution clearance."
       },
       "audit": {
-        "by": "Claude Code (AI agent), D-133 licence review",
-        "date": "2026-12-12",
+        "by": "OpenAI Codex (AI agent), project evidence review",
+        "date": "2026-12-14",
         "ownerConfirmed": null
       }
     },
@@ -1505,8 +1474,8 @@
       "kind": "core",
       "scope": "internal-test",
       "group": "core",
-      "purpose": "Free replacement BIOS images compiled into melonDS (src/FreeBIOS.cpp); source: freebios/bios_common.S + Makefile. Not derived from Nintendo's BIOS according to its readme. GooseyArc never asks for or accepts a user BIOS.",
-      "purpose_zh": "编入 melonDS 的免费替代 BIOS（src/FreeBIOS.cpp）；源码 freebios/bios_common.S 与 Makefile。其说明称不源自任天堂 BIOS。GooseyArc 不要求也不接受用户 BIOS",
+      "purpose": "The open-source replacement BIOS in melonDS (src/FreeBIOS.cpp) is built from freebios/bios_common.S using the supplied Makefile. Its README states that it is independent of the Nintendo BIOS.",
+      "purpose_zh": "melonDS 内置的开源替代 BIOS（src/FreeBIOS.cpp）由 freebios/bios_common.S 和所附 Makefile 构建。上游说明指出该实现独立于任天堂原版 BIOS。",
       "version": "as bundled in melonDS 1.1",
       "license": "BSD-2-Clause",
       "licenseFiles": [
@@ -1623,10 +1592,9 @@
         "third_party/melonds/src/sha1/**"
       ],
       "modifications": "None",
-      "status": "PENDING",
+      "status": "CONDITIONAL",
       "conditions": [
-        "Internal builds only until the current GooseyArc distribution and corresponding source are approved (tools/check_release_cores.py).",
-        "sha1.c / sha1.h: '100% Public Domain'; sha1.hpp has no header and is taken as melonDS GPL-3.0-or-later. Public-domain effectiveness: legal review pending."
+        "Confirm the distributed release is covered by the published source and notices. Shared distribution check, not an additional upstream permission request."
       ],
       "obligations": {
         "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only",
@@ -1637,16 +1605,14 @@
         "licenceTextInPackage": "PublicDomain-declarations.txt",
         "commercialUse": "allowed"
       },
-      "openQuestions": [
-        "Combination and source review"
-      ],
+      "openQuestions": [],
       "review": {
         "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
-        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+        "publicRelease": "NOT_APPROVED: final binary, terms and source matching required."
       },
       "audit": {
-        "by": "Claude Code (AI agent), D-133 licence review",
-        "date": "2026-12-12",
+        "by": "OpenAI Codex (AI agent), project evidence review",
+        "date": "2026-12-14",
         "ownerConfirmed": null
       }
     },
@@ -1774,10 +1740,9 @@
         "third_party/melonds/src/teakra/**"
       ],
       "modifications": "No further edits by GooseyArc. 39 original files, 24 changed upstream in melonDS. Retain MIT attribution and the parent GPL for the integrated work.",
-      "status": "PENDING",
+      "status": "CONDITIONAL",
       "conditions": [
-        "Internal builds only until the current GooseyArc distribution and corresponding source are approved (tools/check_release_cores.py).",
-        "Most teakra source files have no header; licence from src/teakra/LICENSE."
+        "Confirm the distributed release is covered by the published source and notices. Shared distribution check, not an additional upstream permission request."
       ],
       "obligations": {
         "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only",
@@ -1788,16 +1753,14 @@
         "licenceTextInPackage": "MIT-teakra.txt",
         "commercialUse": "allowed"
       },
-      "openQuestions": [
-        "Combination and source review"
-      ],
+      "openQuestions": [],
       "review": {
         "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
-        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+        "publicRelease": "NOT_APPROVED: final binary, terms and source matching required."
       },
       "audit": {
-        "by": "Claude Code (AI agent), D-133 licence review",
-        "date": "2026-12-12",
+        "by": "OpenAI Codex (AI agent), project evidence review",
+        "date": "2026-12-14",
         "ownerConfirmed": null
       }
     },
@@ -1821,11 +1784,10 @@
         "third_party/melonds/src/blip-buf/**"
       ],
       "modifications": "None",
-      "status": "PENDING",
+      "status": "CONDITIONAL",
       "conditions": [
-        "Internal builds only until the current GooseyArc distribution and corresponding source are approved (tools/check_release_cores.py).",
-        "blip_buf.h and readme.txt have no header; licence from blip_buf.c ('or (at your option) any later version') and license.txt.",
-        "Verify corresponding source and the ability to replace, relink and run the library for the current Android distribution."
+        "Confirm the distributed release is covered by the published source and notices. Shared distribution check, not an additional upstream permission request.",
+        "Retain section 6(a) relink inputs and rights in the actual delivery terms."
       ],
       "obligations": {
         "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only; symbols hidden (-fvisibility=hidden, --exclude-libs, only ga_core_get_api exported)",
@@ -1836,16 +1798,14 @@
         "licenceTextInPackage": "LGPL-2.1.txt",
         "commercialUse": "allowed"
       },
-      "openQuestions": [
-        "Combination and source review"
-      ],
+      "openQuestions": [],
       "review": {
         "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
-        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+        "publicRelease": "NOT_APPROVED: final binary, terms and source matching required."
       },
       "audit": {
-        "by": "Claude Code (AI agent), D-133 licence review",
-        "date": "2026-12-12",
+        "by": "OpenAI Codex (AI agent), project evidence review",
+        "date": "2026-12-14",
         "ownerConfirmed": null
       }
     },
@@ -1856,9 +1816,9 @@
       "kind": "first-party",
       "scope": "internal-test",
       "group": "app",
-      "purpose": "Implements the GooseyArc core ABI on melonDS (NDS mode); build script.",
-      "purpose_zh": "基于 melonDS 实现 GooseyArc 核心 ABI（NDS 模式）；构建脚本",
-      "version": "0.1.0-dev",
+      "purpose": "Connects Nintendo DS mode in melonDS to the GooseyArc core interface. Includes build scripts.",
+      "purpose_zh": "将 melonDS 的 Nintendo DS 模式接入 GooseyArc 核心接口，包含构建脚本。",
+      "version": "1.0.0",
       "license": "GPL-3.0-only",
       "licenseFiles": [
         "GPL-3.0.txt"

@@ -253,8 +253,12 @@ void Savestate::VarArray(void* data, u32 len)
 void Savestate::Finish()
 {
     if (Error || finished) return;
-    CloseCurrentSection();
-    WriteStateLength();
+    // Modified by GooseyArc, 2026-12-14: a loaded state may be read-only.
+    if (Saving)
+    {
+        CloseCurrentSection();
+        WriteStateLength();
+    }
     finished = true;
 }
 

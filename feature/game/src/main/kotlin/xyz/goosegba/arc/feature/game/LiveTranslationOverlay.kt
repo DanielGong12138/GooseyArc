@@ -144,11 +144,13 @@ private class FrameReader(
 
 // OCR lines may be soft wraps within one dialogue box. Do not cross an explicit
 // sentence break, a new speaker, a blank row, a menu term or a screen boundary.
-private fun continuesDialogue(left: String, right: String, cjk: Boolean): Boolean {
+private fun continuesDialogue(left: String, right: String, cjk: Boolean, wrapped: Boolean): Boolean {
     if (left.last() in ".!?…。！？:：;；」』”" || right.first() in "「『“¿¡•→—") return false
     if (left.last() in ",，、") return true
-    if (cjk) return left.first() in "「『“" || right.last() in "。！？!?」』”"
-    return right.first().isLowerCase() && ' ' in left
+    // Once a soft wrap is established, a short middle line need not repeat the
+    // opening quote or contain another space. Explicit breaks still win above.
+    if (cjk) return wrapped || left.first() in "「『“" || right.last() in "。！？!?」』”"
+    return right.first().isLowerCase() && (wrapped || ' ' in left)
 }
 
 internal suspend fun translateLiveLines(
@@ -171,7 +173,9 @@ internal suspend fun translateLiveLines(
             continue
         }
         var end = i + 1
-        while (end < lines.size && fixed[end] == null && continuesDialogue(lines[end - 1], lines[end], cjk)) end++
+        while (end < lines.size && fixed[end] == null &&
+            continuesDialogue(lines[end - 1], lines[end], cjk, wrapped = end > i + 1)
+        ) end++
         val group = lines.subList(i, end)
         val joined = if (group.size > 1) offline(group.joinToString(if (cjk) "" else " ")) else null
         if (!joined.isNullOrBlank()) output.add(joined)
