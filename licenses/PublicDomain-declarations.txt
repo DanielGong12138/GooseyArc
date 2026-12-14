@@ -1,0 +1,20 @@
+Public-domain declarations of files bundled with the emulator cores (LicenseRef-PublicDomain)
+
+-- melonDS 1.1, src/sha1/sha1.c and src/sha1/sha1.h -------------------------------------------
+SHA-1 in C
+By Steve Reid <steve@edmweb.com>
+100% Public Domain
+
+-- mGBA 0.10.5, src/util/hash.c -------------------------------------------------------------------
+// MurmurHash3 was written by Austin Appleby, and is placed in the public
+// domain. The author hereby disclaims copyright to this source code.
+
+-- mGBA 0.10.5, include/mgba-util/platform/windows/getopt.h (Windows only; not compiled for Android)
+ * DISCLAIMER
+ * This file has no copyright assigned and is placed in the Public Domain.
+ * This file is part of the mingw-w64 runtime package.
+ *
+ * The mingw-w64 runtime package and its code is distributed in the hope that it
+ * will be useful but WITHOUT ANY WARRANTY.  ALL WARRANTIES, EXPRESSED OR
+ * IMPLIED ARE HEREBY DISCLAIMED.  This includes but is not limited to
+ * warranties of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.

@@ -1,0 +1,7 @@
+CRC-32 table and code by Gary S. Brown (LicenseRef-Gary-Brown-CRC32)
+Verbatim quote from mGBA 0.10.5, src/util/crc32.c (lines 2-3 and 40):
+
+ *  COPYRIGHT (C) 1986 Gary S. Brown.  You may use this program, or
+ *  code or tables extracted from it, as desired without restriction.
+
+ * CRC32 code derived from work by Gary S. Brown.
