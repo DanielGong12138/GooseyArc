@@ -10,9 +10,9 @@ class CoreRegistryTest {
 
     @Test fun productionRequiresExactlyBothGrantsAndNeverEnablesTestCores() {
         for (ids in listOf(emptySet(), setOf("mgba"), setOf("melonds"), setOf("mgba", "melonds", "mock"))) {
-            assertTrue(runCatching { CoreRegistry.production(ids) }.isFailure)
+            assertTrue(runCatching { CoreRegistry.production(ids, "enabled", false) }.isFailure)
         }
-        val reg = CoreRegistry.production(setOf("mgba", "melonds"))
+        val reg = CoreRegistry.production(setOf("mgba", "melonds"), "enabled", false)
         assertEquals(null, reg.testCore())
         assertTrue(reg.select(Platform.TEST, 0) is CoreSelection.Blocked)
         for (p in listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS)) {
@@ -23,6 +23,23 @@ class CoreRegistryTest {
         assertEquals(CoreApproval.INTERNAL_DEV, CoreRegistry.MGBA.approval)
         assertEquals(CoreApproval.INTERNAL_DEV, CoreRegistry.MELONDS.approval)
         assertTrue(CoreRegistry.default().select(Platform.GBA, 1024) is CoreSelection.Blocked)
+    }
+
+    @Test fun localProductionRequiresPendingChannelAndKeepsInternalApprovals() {
+        val both = setOf("mgba", "melonds")
+        val local = CoreRegistry.production(both, "pending", true)
+        assertEquals(null, local.testCore())
+        for (p in listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS)) {
+            val core = (local.select(p, 1024) as CoreSelection.Selected).core
+            assertEquals(if (p == Platform.NDS) "melonds" else "mgba", core.id)
+            assertEquals(CoreApproval.INTERNAL_DEV, core.approval)
+        }
+        for (ids in listOf(setOf("mgba"), both + "mock")) {
+            assertTrue(runCatching { CoreRegistry.production(ids, "pending", true) }.isFailure)
+        }
+        for ((status, validation) in listOf("enabled" to true, "pending" to false, "other" to true, "other" to false)) {
+            assertTrue(runCatching { CoreRegistry.production(both, status, validation) }.isFailure)
+        }
     }
 
     @Test fun candidatesSelectOnlyPackagedCores() {

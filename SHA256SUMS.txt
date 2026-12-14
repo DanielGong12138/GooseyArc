@@ -8,7 +8,7 @@ f509cbeca709e19eebca908c60e45fd27015e6b6cf95ca051672db625b1db806  README.md
 de28b59bec3c621fbf14b9335bc909587700cebf14fd95a146d041bf93a7c3d1  TEAKRA-CHANGES.csv
 b97e80c64455f1be695dd73014545bf8384f5518cd70fd0e6ca5582ac082b423  TEAKRA-NOTICE.md
 e0b27ed80e29444844a2c7f2f4cdbe4011875ed5bc954db361503b77287876a4  THIRD_PARTY_NOTICES.md
-8240031d9701893a4f0a9bb267f107bbb742f26697c6cced72088f0052f9e221  app/build.gradle.kts
+1c59f6a605a191065164683c7352dc1db54dda5ac59727882648eb6d3ba474a6  app/build.gradle.kts
 bfbb89b95bc7d995c7d9ae91e852fe04ab760451e00f7503fda9411a1413d22b  app/proguard-androidtest.pro
 3fc42ca0a8c7a7026fdf82c0dc225c425643a4390836fb524ad6e5e3a807d575  app/proguard-rules.pro
 b4393593b4ccc246e8ca0ef7027c388f9ace93501225698d7ecafbfb7f4b7721  app/proguard-test-keep.pro
@@ -17,7 +17,7 @@ b4393593b4ccc246e8ca0ef7027c388f9ace93501225698d7ecafbfb7f4b7721  app/proguard-t
 49bc3c490e67aa9da4ec7556a586711812f9afb58212d59ae1420f3c2f1c1678  app/src/main/kotlin/xyz/goosegba/arc/BrandScreen.kt
 88c0a86543888b43853148d93f0651bd20fdb970e0b458129a43e9b4efd8a646  app/src/main/kotlin/xyz/goosegba/arc/CleanupUi.kt
 b2a9207bcc999ffbf301390befd7c81a067058d5095bc6dfa71e356f05720786  app/src/main/kotlin/xyz/goosegba/arc/DataCleaner.kt
-8a37982d27fa85be4a53658470d4eca1babf6ae18fd4787b9a888917ab138f01  app/src/main/kotlin/xyz/goosegba/arc/GooseyArcApp.kt
+cc879d9b021ee5055537be14214782b1fd4407a1870710d25308307cff5ce9ec  app/src/main/kotlin/xyz/goosegba/arc/GooseyArcApp.kt
 9ad9f0d2edbb387e1b29fc07de9619cfef3dab8066fb70877ca14fc9d22b36e1  app/src/main/kotlin/xyz/goosegba/arc/GuardedNav.kt
 d371090427eb7194a1647a4951904694c0405ae366403ef968c3e1a6a25f3473  app/src/main/kotlin/xyz/goosegba/arc/MainActivity.kt
 0091cd87690cda1f3fd755484837a34497b4f0f2aa02f379bf69bca5bc2d49e0  app/src/main/kotlin/xyz/goosegba/arc/MediaBackupUi.kt
@@ -253,8 +253,8 @@ e5f4ad1b1097760a36acc05f04f3d18ed02edfef74e6ef5a2c523a064b1c65cd  engine/abi/inc
 f1abf1601e9e780a57a1f2b89fd2277ca5f5c3c86405ddb2e3e942ff54b040bb  engine/abi/include/ga_rom_fd.h
 6e7ddd906dedddb28fdca17839fb3d9949c17d8498ff05c84d7fcf7375e8b303  engine/api/build.gradle.kts
 d0e6c54c1524b9b968e29307f937c91692fcbf3c79deebc796a50b9299b2106b  engine/api/src/main/kotlin/xyz/goosegba/arc/engine/api/CoreApi.kt
-53beb570c0d75ccbbd2214d75e6c918042b40cc13e51095295ef9a89dd29e2e4  engine/api/src/main/kotlin/xyz/goosegba/arc/engine/api/CoreRegistry.kt
-a635c048ed6525ecc66affc222f4f1f14cf621df50bc4715a636c7177053c8ec  engine/api/src/test/kotlin/xyz/goosegba/arc/engine/api/CoreRegistryTest.kt
+fdb5b3ffd6f2eea80b37aede50b262446f531bee739eb85bfbbc0f109f5779c7  engine/api/src/main/kotlin/xyz/goosegba/arc/engine/api/CoreRegistry.kt
+04a506309cd2a9fb98e6767463c2095f56bcac45f16152df16d6397e49a2d806  engine/api/src/test/kotlin/xyz/goosegba/arc/engine/api/CoreRegistryTest.kt
 62ceb9fe6038d539ece4c081451fc1804ab09399fc08ba28795bf8667269bf41  engine/runtime/build.gradle.kts
 5305c5dace6d10c6e3d60a2d544447b56e8a01112c2fa50ea081bc7aac41e6a0  engine/runtime/src/androidTest/kotlin/xyz/goosegba/arc/engine/runtime/AbiProbeTest.kt
 5aa5a1d13f1ba32d80826ee6a85943da3f3443519e0d974658aa02736a1c426a  engine/runtime/src/androidTest/kotlin/xyz/goosegba/arc/engine/runtime/CartridgeRumbleTest.kt

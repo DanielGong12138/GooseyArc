@@ -20,10 +20,14 @@ class AppContainer(app: Application) {
     /** A Play build must never fall through to a test registry. */
     val cores: CoreRegistry = when {
         BuildConfig.BUILD_TYPE == "production" -> {
-            check(BuildConfig.CHANNEL == "play" && BuildConfig.CHANNEL_STATUS == "enabled" &&
+            check(BuildConfig.CHANNEL == "play" && BuildConfig.APPLICATION_ID == "com.gooseyarc.emulator" &&
                 !BuildConfig.DEBUG && !BuildConfig.INTERNAL_CORES && !BuildConfig.DEV_TOOLS &&
                 BuildConfig.CANDIDATE.isEmpty() && BuildConfig.STORAGE_TEST_RUN.isEmpty())
-            CoreRegistry.production(BuildConfig.PLAY_CORE_IDS.split(",").toSet())
+            CoreRegistry.production(
+                BuildConfig.PLAY_CORE_IDS.split(",").toSet(),
+                BuildConfig.CHANNEL_STATUS,
+                BuildConfig.LOCAL_PLAY_VALIDATION,
+            )
         }
         BuildConfig.CANDIDATE.isNotEmpty() -> CoreRegistry.candidate(BuildConfig.CANDIDATE.split(",").toSet())
         BuildConfig.INTERNAL_CORES -> CoreRegistry.internal()

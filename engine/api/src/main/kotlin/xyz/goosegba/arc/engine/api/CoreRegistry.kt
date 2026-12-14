@@ -92,10 +92,15 @@ class CoreRegistry(private val cores: List<CoreDescriptor>, private val allowInt
         /** Release registry: no real core approved for release (DECISIONS D-010, D-078, D-133). */
         fun default(): CoreRegistry = CoreRegistry(listOf(MOCK))
 
-        /** Called only with the IDs admitted by the separate Play production build gate. */
-        fun production(approvedIds: Set<String>): CoreRegistry {
+        /** Exercise the same two-core selection locally without declaring public approval. */
+        fun production(coreIds: Set<String>, status: String, localValidation: Boolean): CoreRegistry {
             val required = listOf(MGBA, MELONDS)
-            require(approvedIds == required.map { it.id }.toSet()) { "Incomplete Play registry" }
+            require(coreIds == required.map { it.id }.toSet()) { "Incomplete Play registry" }
+            if (localValidation) {
+                require(status == "pending")
+                return CoreRegistry(required, allowInternal = true)
+            }
+            require(status == "enabled")
             return CoreRegistry(required.map { it.copy(approval = CoreApproval.APPROVED) })
         }
 

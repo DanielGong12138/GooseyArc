@@ -71,6 +71,7 @@ android {
         // D-127 §九: whether the internally approved real core is registered (CoreRegistry.internal). Debug: yes. The local
         // optimized package: only with -Pgooseyarc.optRealCore=true (which also packs the core). Release: never.
         buildConfigField("boolean", "INTERNAL_CORES", "false")
+        buildConfigField("boolean", "LOCAL_PLAY_VALIDATION", "false")
         buildConfigField("String", "PLAY_CORE_IDS", "\"\"")
     }
 
@@ -128,6 +129,7 @@ android {
             matchingFallbacks += "release"
             signingConfig = null
             buildConfigField("String", "PLAY_CORE_IDS", "\"${playCoreIds.joinToString(",")}\"")
+            buildConfigField("boolean", "LOCAL_PLAY_VALIDATION", localPlayCandidate.toString())
             vcsInfo { include = false }
         }
         candidates.forEach { (profile, cores) ->
