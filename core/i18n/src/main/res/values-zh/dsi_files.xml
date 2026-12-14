@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="dsi_files">DSi 系统文件</string>
+    <string name="dsi_preflight">请选择合法自备转储。仅只读检查结构，在本机保留系统文件引用。当前无法启动 DSi。</string>
+    <string name="dsi_select">选择文件</string>
+    <string name="dsi_invalid">请检查大小和格式</string>
+    <string name="dsi_duplicate">每项需使用不同文件</string>
+    <string name="dsi_inaccessible">请重新选择可读取且可定位的文件</string>
+    <string name="dsi_checked">结构已检查</string>
+    <string name="dsi_ds">DS 卡带</string>
+    <string name="dsi_enhanced">DSi 增强卡带</string>
+    <string name="dsi_only">DSi 专用，暂无法启动</string>
+    <string name="dsi_firmware">固件</string>
+    <string name="dsi_cartridge">检查卡带类型</string>
+    <string name="dsi_profile">系统文件组合</string>
+    <string name="dsi_profile_check">同时检查已保存的六项配置</string>
+    <string name="dsi_missing">请先选齐六项系统文件</string>
+    <string name="dsi_profile_ready">六项结构已检查，尚未验证启动</string>
+</resources>

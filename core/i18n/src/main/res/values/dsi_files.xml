@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="dsi_files">DSi system files</string>
+    <string name="dsi_preflight">Use only your own lawful dumps. Read-only structural checks keep system file links locally. DSi boot is unavailable.</string>
+    <string name="dsi_select">Select file</string>
+    <string name="dsi_invalid">Check file size and format</string>
+    <string name="dsi_duplicate">Use a different file for each slot</string>
+    <string name="dsi_inaccessible">Select a readable, seekable file again</string>
+    <string name="dsi_checked">Structure checked</string>
+    <string name="dsi_ds">DS cartridge</string>
+    <string name="dsi_enhanced">DSi enhanced cartridge</string>
+    <string name="dsi_only">DSi only • boot unavailable</string>
+    <string name="dsi_firmware">Firmware</string>
+    <string name="dsi_cartridge">Check cartridge unit code</string>
+    <string name="dsi_profile">System file set</string>
+    <string name="dsi_profile_check">Check all six saved files together</string>
+    <string name="dsi_missing">Choose all six system files first</string>
+    <string name="dsi_profile_ready">All six structures checked · boot unverified</string>
+</resources>

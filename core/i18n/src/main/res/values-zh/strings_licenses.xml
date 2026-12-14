@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- “开源许可证”页面的字符串（设置 → 应用 → 开源许可证）。 -->
+<resources>
+    <string name="oss_lang">zh</string>
+    <string name="oss_title">开源许可证</string>
+    <string name="oss_intro">GooseyArc 是自由软件，采用 GNU 通用公共许可证第 3 版（仅第 3 版，GPL-3.0-only）。本页列出本安装包包含的全部组件、各自的许可证和许可证原文。 可按许可修改和再分发。在适用法律允许的范围内，不提供担保。</string>
+    <string name="oss_count">本安装包共 %1$d 个组件</string>
+    <string name="oss_group_app">GooseyArc</string>
+    <string name="oss_group_library">第三方库</string>
+    <string name="oss_group_brand">品牌、字体与美术素材</string>
+    <string name="oss_group_data">数据</string>
+    <string name="oss_no_licence">不属于版权许可（名称 / 商标）</string>
+    <string name="oss_source_note">本版本对应源码获取方式见“关于”中的“本版本对应源码”。</string>
+    <string name="oss_trademark_note">GPL 覆盖标注该许可的软件及图形，允许按许可复制、修改和再分发。它不额外授予商标权，也不表示官方背书。</string>
+    <string name="oss_group_core">模拟器核心</string>
+</resources>

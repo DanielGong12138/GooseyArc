@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="nds_mic_enable">Enable mic</string>
+    <string name="nds_mic_disable">Disable mic</string>
+    <string name="nds_mic_armed">Mic enabled during play</string>
+    <string name="nds_mic_active">Microphone active</string>
+    <string name="nds_mic_failed">Mic unavailable. You can still simulate blowing.</string>
+    <string name="nds_mic_privacy">While playing, microphone input goes to the emulated game on this device. GooseyArc does not upload it or add a microphone track to recordings. Capture stops in the background. You can simulate blowing without permission.</string>
+</resources>

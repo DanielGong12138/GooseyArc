@@ -1,0 +1,129 @@
+{
+  "reference_sha256": "9409e49a522669723110054c9f5f3fd14de340b63e523d4c576b08c43a3ad50c",
+  "font": "NotoSansSC-VF.ttf",
+  "font_sha256": "763146584cf0710223441356b4395e279021b0806c196614377a7a0174ae074a",
+  "wordmark": {
+    "size_px": 54.5,
+    "tracking_px": 7.27,
+    "iou": 0.7269,
+    "ref_box": [
+      307,
+      467,
+      654,
+      520
+    ]
+  },
+  "goose": {
+    "iou_light_shapes": 0.9908,
+    "box": [
+      405.65,
+      129.5,
+      553.66,
+      383.75
+    ],
+    "eye": {
+      "cx": 452.99,
+      "cy": 166.94,
+      "ring_r": 16.21,
+      "pupil_r": 12.25
+    },
+    "body_segments": 47,
+    "beak_segments": 46
+  },
+  "colours_measured": {
+    "cream": "#F7F1E5",
+    "orange": "#F2A33A"
+  },
+  "colours_used": {
+    "cream": "#F3EFE4",
+    "orange": "#F2A33A",
+    "navy": "#16263C"
+  },
+  "background_stops": [
+    [
+      0.125,
+      [
+        25,
+        33,
+        44
+      ]
+    ],
+    [
+      0.25,
+      [
+        24,
+        33,
+        43
+      ]
+    ],
+    [
+      0.375,
+      [
+        23,
+        31,
+        41
+      ]
+    ],
+    [
+      0.5,
+      [
+        21,
+        28,
+        38
+      ]
+    ],
+    [
+      0.625,
+      [
+        17,
+        24,
+        32
+      ]
+    ],
+    [
+      0.75,
+      [
+        15,
+        20,
+        28
+      ]
+    ],
+    [
+      0.875,
+      [
+        12,
+        17,
+        23
+      ]
+    ],
+    [
+      1.0,
+      [
+        10,
+        13,
+        19
+      ]
+    ],
+    [
+      1.125,
+      [
+        9,
+        12,
+        17
+      ]
+    ]
+  ],
+  "mean_abs_diff_per_channel": 1.67,
+  "winding": {
+    "body": -1,
+    "beak": -1,
+    "beak_same": -1,
+    "ext": -1,
+    "pupil_hole": 1
+  },
+  "launcher": {
+    "goose_height_dp": 50.0,
+    "head_max_radius_dp": 28.66,
+    "safe_radius_dp": 33.0
+  }
+}

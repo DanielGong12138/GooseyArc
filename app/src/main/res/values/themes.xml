@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.GooseyArc" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/ga_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <color name="ga_bg">#0E141C</color>
+    <color name="ga_navy">#17243A</color>
+    <!-- brand background centre (BrandGeometry.BG_STOPS, generated) -->
+    <color name="ga_splash">#151C26</color>
+</resources>

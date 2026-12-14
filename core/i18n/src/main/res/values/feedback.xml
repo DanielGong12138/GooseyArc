@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="button_animations">Button animations</string>
+    <string name="cart_rumble">Cartridge rumble (supported games)</string>
+    <string name="feedback_test">Test vibration</string>
+    <string name="button_keywords">按键动态 按压 动画 button animations key press</string>
+    <string name="rumble_keywords">卡带 震动 振动 vibration rumble haptics</string>
+    <string name="menu_translate">Screen translation</string>
+    <string name="menu_reader_scope">Scans the full game image. High-contrast text with space between characters works best.</string>
+    <string name="term_hint">Menu terms are checked first, then the built-in offline translator.</string>
+    <string name="menu_no_match">No text recognized. You can type it instead.</string>
+    <string name="tr_device_unavailable">No glossary match or on-device translation available for this text.</string>
+</resources>

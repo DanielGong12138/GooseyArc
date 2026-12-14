@@ -1,13 +1,26 @@
-# GooseyArc
+# GooseyArc · Android development source
 
 Copyright © 2026 Little Goosey
 
-Partial development source. This snapshot adds Android core sources, licence texts, model conversion scripts, attribution and relinking instructions. It omits parts of the UI, branding and build configuration. It cannot build the entire application. This is not a product release or complete corresponding source for a released binary.
+**开发快照，未发布正式版。** 本仓库包含 Android 应用、双核心、构建文件、修改和重链说明。此版本使用暂定版本号与正式包名进行本地验证。没有附带签名密钥、游戏、商业系统文件或私人开发历史。这里没有可供销售或提交审核的安装包。
 
-部分开发源码，含两个核心的 Android 源文件、模型转换工具、署名与重链说明。部分界面、品牌及构建配置未收入，无法独立构建整个应用。尚未发布正式版或正式版完整对应源码。
+**Development snapshot.** This is the source for local Android validation with the proposed Play identity. No binary release or store approval is implied. The provisional version code is not a verified Play Console record.
 
-Original code is GPL-3.0-only, supplied without warranty. You may modify and redistribute under the licence. Claude and Codex assisted development. Third-party terms and credits are preserved.
+## Build / 构建
 
-[GPL](LICENSE) · [Third parties](THIRD_PARTY_NOTICES.md) · [mGBA](MGBA-NOTICES.md) · [melonDS](MELONDS-NOTICES.md) · [Models](tools/translation/README.md) · [Relinking](tools/relink/README.md) · [SHA-256](SHA256SUMS.txt)
+Use a clean checkout with LF line endings (git -c core.autocrlf=false clone) or extract the ZIP into a short path. Check [SHA-256](SHA256SUMS.txt) before adding local files. Install JDK 17, Android SDK 36, NDK 28.2.13676358, CMake 3.22.1, Python 3 and the tools in [model preparation](tools/translation/README.md). Set JAVA_HOME and ANDROID_HOME. The wrapper pins Gradle 8.14.3. The SDK, public Maven dependencies, Gradle and upstream model inputs are obtained separately.
 
-[Source information](https://danielgong12138.github.io/GooseyArc-docs/source.html) · g07849090920@gmail.com
+先按[模型准备步骤](tools/translation/README.md)生成并核验 bpe.gam、braille.gam 与 weights.gam，将 GOOSEYARC_TRANSLATION_DIR 指向包含 translation 子目录的资源根目录。构建时会校验三个文件。大型权重不打进安装包，用户可在应用内按需[下载固定版本](https://github.com/DanielGong12138/GooseyArc/releases/download/model-m2m100-418m-df94ff80014c/weights.gam)。转换和使用模型请保留 [M2M100](licenses/MIT-M2M100.txt) 及 [盲文模型](licenses/MIT-Braille.txt) 声明。
+
+Point GOOSEYARC_TRANSLATION_DIR to the verified assets root containing the translation directory. In PowerShell, run from the checkout root.
+
+    python -IB tools/translation/verify_assets.py $env:GOOSEYARC_TRANSLATION_DIR
+    .\gradlew.bat "-Pgooseyarc.localPlayCandidate=true" :app:assemblePlayProduction :app:bundlePlayProduction :app:exportPlayRuntime
+
+On Unix use bash gradlew with the same arguments. The unsigned APK and bundle are under app/build/outputs. Rebuild either static audio library from its own sources using [relinking](tools/relink/README.md). Use your own signing key with apksigner and a clean test profile. Never remove an installed app to resolve a signature mismatch. No vendor signing key or paid service is required to rebuild. The development option authorizes no distribution or store submission.
+
+## Rights / 权利
+
+Project code and original graphics are GPL-3.0-only within rights held, without warranty. No trademark permission or endorsement is implied. Claude and Codex assisted development. Third-party terms, credits and notices apply. Payment for an official build does not limit your rights to copy, modify, relink and redistribute under the applicable licences.
+
+[GPL](LICENSE) · [Third parties](THIRD_PARTY_NOTICES.md) · [Brand sources](docs/brand/BRAND_ASSETS.md) · [mGBA](MGBA-NOTICES.md) · [melonDS](MELONDS-NOTICES.md) · [Teakra](TEAKRA-NOTICE.md) · [Source information](https://danielgong12138.github.io/GooseyArc-docs/source.html) · g07849090920@gmail.com

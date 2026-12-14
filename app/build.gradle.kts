@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import java.util.Properties
+import java.net.URI
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// ---- Release configuration (F-DIST-03): single source in release-config/channels.properties ----
+val channels = Properties().apply { rootProject.file("release-config/channels.properties").inputStream().use { load(it) } }
+val modelUrl = channels.getProperty("translationModelUrl", "")
+require(modelUrl.isEmpty() || modelUrl.matches(
+    Regex("https://github[.]com/DanielGong12138/GooseyArc/releases/download/[A-Za-z0-9_-][A-Za-z0-9._-]*/weights[.]gam")))
+val allowLocalPackaging = (findProperty("gooseyarc.allowLocalPackaging") as String?) == "true"
+
+// ---- E0-S full recovery test (UNIFIED_STORAGE §12.5): a SEPARATE test app (applicationId …storagetest) that only ever
+// uses Download/GooseyArc/_Dev/_Test/<run>/. Set -Pgooseyarc.storageTestRun=<run>; normal builds leave it empty.
+val storageTestRun = ((findProperty("gooseyarc.storageTestRun") as String?) ?: "").also {
+    require(it.matches(Regex("[A-Za-z0-9_-]{0,40}"))) { "gooseyarc.storageTestRun: letters, digits, _ and - only" }
+}
+
+// ---- Test signing: independent key generated outside the repo (BUILDING.md). Never ~/.android/debug.keystore. ----
+val signingProps = Properties().apply {
+    val f = rootProject.file("release-config/local-signing.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+val candidates = mapOf("mgba" to listOf("mgba"), "melonds" to listOf("melonds"), "dual" to listOf("mgba", "melonds"))
+
+// Separate local production-identity validation from binary distribution.
+val localPlayCandidate = providers.gradleProperty("gooseyarc.localPlayCandidate").orNull == "true"
+require(!localPlayCandidate || (channels.getProperty("play.status") == "pending" &&
+    storageTestRun.isEmpty() && !allowLocalPackaging)) { "Local Play validation requires a pending channel" }
+@Suppress("UNCHECKED_CAST")
+val approvedPlayCoreIds = run {
+    val registry = groovy.json.JsonSlurper().parse(rootProject.file("compliance/components.json")) as Map<String, Any?>
+    val rows = registry["components"] as List<Map<String, Any?>>
+    candidates.getValue("dual").filter { id ->
+        val c = rows.single { it["id"] == "core-$id" }
+        val audit = c["audit"] as? Map<*, *>
+        val review = c["review"] as? Map<*, *>
+        c["scope"] == "shipped" && c["status"] == "APPROVED" && review?.get("publicRelease") == "APPROVED" &&
+            (audit?.get("ownerConfirmed") as? String)?.isNotBlank() == true
+    }
+}
+
+val playCoreIds = if (localPlayCandidate) candidates.getValue("dual") else approvedPlayCoreIds
+
+android {
+    namespace = "xyz.goosegba.arc"
+    compileSdk = libs.versions.compileSdk.get().toInt()
+    ndkVersion = libs.versions.ndk.get()
+
+    defaultConfig {
+        applicationId = channels.getProperty("applicationId")
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
+        versionCode = (property("gooseyarc.versionCode") as String).toInt()
+        versionName = property("gooseyarc.versionName") as String
+        testInstrumentationRunner = "xyz.goosegba.arc.GaTestRunner"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        buildConfigField("String", "MODEL_URL", "\"$modelUrl\"")
+        buildConfigField("String", "SOURCE_URL", "\"${channels.getProperty("sourceCodeUrl", "")}\"")
+        buildConfigField("String", "SOURCE_INFO_URL", "\"${channels.getProperty("sourceInfoUrl", "")}\"")
+        buildConfigField("String", "STORAGE_TEST_RUN", "\"$storageTestRun\"")
+        // Development tools (MockCore launch, demo tools). Debug and the local "optimized" test build only; never release.
+        buildConfigField("String", "CANDIDATE", "\"\"")
+        buildConfigField("boolean", "DEV_TOOLS", "false")
+        // D-127 §九: whether the internally approved real core is registered (CoreRegistry.internal). Debug: yes. The local
+        // optimized package: only with -Pgooseyarc.optRealCore=true (which also packs the core). Release: never.
+        buildConfigField("boolean", "INTERNAL_CORES", "false")
+        buildConfigField("String", "PLAY_CORE_IDS", "\"\"")
+    }
+
+    signingConfigs {
+        create("gooseyarcTest") {
+            val path = signingProps.getProperty("storeFile")
+            if (path != null) {
+                storeFile = file(path)
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    flavorDimensions += "channel"
+    productFlavors {
+        create("web") {
+            dimension = "channel"
+            buildConfigField("String", "CHANNEL", "\"web\"")
+            buildConfigField("String", "PRIVACY_URL", "\"${channels.getProperty("web.privacyPolicyUrl", "")}\"")
+            buildConfigField("String", "SUPPORT_URL", "\"${channels.getProperty("web.supportUrl", "")}\"")
+            buildConfigField("String", "CHANNEL_STATUS", "\"${channels.getProperty("web.status")}\"")
+        }
+        create("play") {
+            dimension = "channel"
+            buildConfigField("String", "CHANNEL", "\"play\"")
+            buildConfigField("String", "PRIVACY_URL", "\"${channels.getProperty("play.privacyPolicyUrl", "")}\"")
+            buildConfigField("String", "SUPPORT_URL", "\"${channels.getProperty("play.supportUrl", "")}\"")
+            buildConfigField("String", "CHANNEL_STATUS", "\"${channels.getProperty("play.status")}\"")
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = if (storageTestRun.isNotEmpty()) ".storagetest" else channels.getProperty("debugApplicationIdSuffix")
+            versionNameSuffix = "+debug"
+            buildConfigField("boolean", "DEV_TOOLS", "true")
+            buildConfigField("boolean", "INTERNAL_CORES", "true")
+            signingConfig = signingConfigs.getByName("gooseyarcTest")
+            resValue("string", "launcher_label", if (storageTestRun.isNotEmpty()) "GooseyArc StorageTest" else "GooseyArc Dev")
+        }
+        release {
+            // X-GPQ-04 (D-120): R8 code optimisation, shrinking and obfuscation, plus resource shrinking.
+            // Keep rules: proguard-rules.pro (only what is reached by name). Diagnostics: build/outputs/mapping/.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = null // formal signing keys are not created in this phase
+            resValue("string", "launcher_label", "GooseyArc")
+        }
+        // Unsigned Play pipeline. Production identity and core approval stay locked independently.
+        create("production") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            signingConfig = null
+            buildConfigField("String", "PLAY_CORE_IDS", "\"${playCoreIds.joinToString(",")}\"")
+            vcsInfo { include = false }
+        }
+        candidates.forEach { (profile, cores) ->
+            create(profile) {
+                initWith(getByName("release"))
+                matchingFallbacks += "release"
+                // Candidate identity is bound externally in candidates.json, including source-only rebuilds.
+                vcsInfo { include = false }
+                applicationIdSuffix = ".internal.$profile"
+                versionNameSuffix = "-internal-$profile"
+                signingConfig = signingConfigs.getByName("gooseyarcTest")
+                buildConfigField("String", "CANDIDATE", "\"" + cores.joinToString(",") + "\"")
+                resValue("string", "launcher_label", "GooseyArc Internal $profile")
+            }
+        }
+        // Local test build of the release configuration (X-GPQ-05): the same R8 rules, signed with the test key, its own
+        // package (.opt) so it never replaces a debug install. Never distributed.
+        //  - built normally: exactly the release rules (black-box smoke test on a device);
+        //  - with -Pgooseyarc.testOptimized=true (instrumentation): proguard-test-keep.pro is added so that what the
+        //    test APK calls is not removed (it may still be renamed).
+        create("optimized") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".opt"
+            versionNameSuffix = "+opt"
+            signingConfig = signingConfigs.getByName("gooseyarcTest")
+            if (findProperty("gooseyarc.testOptimized") == "true") proguardFiles("proguard-test-keep.pro")
+            buildConfigField("boolean", "DEV_TOOLS", "true") // same release gate otherwise; lets tests open MockCore games
+            // D-127: the first opt real-core run packed libga_mgba.so but registered only MockCore (the app keyed it on
+            // BuildConfig.DEBUG), so every real-core test fell back to MockCore (mgba-opt rd-*-12111311)
+            buildConfigField("boolean", "INTERNAL_CORES", (findProperty("gooseyarc.optRealCore") == "true").toString())
+            testProguardFiles("proguard-androidtest.pro")
+            resValue("string", "launcher_label", "GooseyArc Opt")
+        }
+    }
+
+    // instrumentation tests run against debug, or against the R8-optimised local build when asked (X-GPQ-05)
+    testBuildType = if (findProperty("gooseyarc.testOptimized") == "true") "optimized" else "debug"
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        // Native libraries stay uncompressed and 16 KB-aligned in the APK (FUNCTIONAL_SPEC §22.1).
+        jniLibs { useLegacyPackaging = false }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        @Suppress("UnstableApiUsage")
+        generateLocaleConfig = false
+    }
+}
+
+kotlin { jvmToolchain(17) }
+
+// ---- Bundle the audited component list and licence texts as assets (F-ABT-02) ----
+val noticesDir = layout.buildDirectory.dir("generated/notices")
+val generateNotices by tasks.registering(Copy::class) {
+    from(rootProject.file("compliance/dependencies.json")) { rename { "components.json" } ; into("notices") }
+    from(rootProject.file("compliance/components.json")) { rename { "inventory.json" } ; into("notices") } // open-source licences page
+    from(rootProject.file("licenses")) { into("notices/licenses") }
+    into(noticesDir)
+}
+// D-133: the release package carries only the licence texts of what is in it - every component of scope "shipped" in
+// compliance/components.json and every about-page dependency (compliance/dependencies.json). Texts of components that
+// only internal builds pack (mGBA, melonDS and their parts) stay in debug / optimized, whose licences page lists them.
+@Suppress("UNCHECKED_CAST")
+val releaseLicenceTexts: List<String> = run {
+    val inv = groovy.json.JsonSlurper().parse(rootProject.file("compliance/components.json")) as Map<String, Any?>
+    val deps = groovy.json.JsonSlurper().parse(rootProject.file("compliance/dependencies.json")) as Map<String, Any?>
+    val shipped = (inv["components"] as List<Map<String, Any?>>).filter { it["scope"] == "shipped" }
+        .flatMap { (it["licenseFiles"] as? List<String>).orEmpty() }
+    val about = (deps["components"] as List<Map<String, Any?>>).mapNotNull { it["licenseFile"] as? String }
+    (shipped + about).toSortedSet().toList().onEach { require(rootProject.file("licenses/$it").isFile) { "licenses/$it is missing" } }
+}
+val noticesReleaseDir = layout.buildDirectory.dir("generated/notices-release")
+val generateReleaseNotices by tasks.registering(Copy::class) {
+    inputs.property("texts", releaseLicenceTexts)
+    from(rootProject.file("compliance/dependencies.json")) { rename { "components.json" } ; into("notices") }
+    from(rootProject.file("compliance/components.json")) { rename { "inventory.json" } ; into("notices") }
+    from(rootProject.file("licenses")) { include(releaseLicenceTexts); into("notices/licenses") }
+    into(noticesReleaseDir)
+}
+// Keep the fictional Dex and long-run test options out of both production and the internal real-core pair.
+listOf("debug", "optimized").forEach { android.sourceSets.getByName(it).java.srcDir("src/internalFixtures/kotlin") }
+(candidates.keys + listOf("production", "release")).forEach {
+    android.sourceSets.getByName(it).java.srcDir("src/product/kotlin")
+}
+android.sourceSets.getByName("debug").assets.srcDir(noticesDir)
+android.sourceSets.getByName("optimized").assets.srcDir(noticesDir)
+android.sourceSets.getByName("release").assets.srcDir(noticesReleaseDir)
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(generateNotices, generateReleaseNotices) }
+tasks.matching { it.name.contains("Lint") || it.name.startsWith("lint") }.configureEach { dependsOn(generateNotices, generateReleaseNotices) }
+
+// ---- Licence gate (compliance/RELEASE_GATES.md): every release-type package runs tools/check_licenses.py ----
+// A channel that is "enabled" (formal release) needs --strict, where only owner-APPROVED components pass.
+// Local unsigned trial builds run the dev gate (BLOCKED / UNKNOWN fail). Missing Python fails closed.
+val gatePython = (findProperty("gooseyarc.python") as String?) ?: System.getenv("GOOSEYARC_PYTHON") ?: "python"
+val licenceGateDev by tasks.registering(Exec::class) {
+    group = "verification"; description = "Licence gate, development mode (BLOCKED / UNKNOWN fail)"
+    workingDir = rootDir; commandLine(gatePython, "-I", "tools/check_licenses.py")
+}
+val licenceGateStrict by tasks.registering(Exec::class) {
+    group = "verification"; description = "Licence gate, formal release (only APPROVED components pass)"
+    workingDir = rootDir; commandLine(gatePython, "-I", "tools/check_licenses.py", "--strict")
+}
+
+// Reserve the Play ID for the production variant. Existing debug and web data paths stay separate.
+val playId = channels.getProperty("play.applicationId")
+val playCode = channels.getProperty("play.versionCode").toInt()
+val playName = channels.getProperty("play.versionName")
+androidComponents.onVariants(androidComponents.selector().withBuildType("production")) { variant ->
+    variant.applicationId.set(playId)
+    variant.outputs.forEach {
+        it.versionCode.set(playCode)
+        it.versionName.set(playName)
+    }
+    tasks.register("verifyPlayIdentity") {
+        group = "verification"
+        val actualId = variant.applicationId
+        val output = variant.outputs.single()
+        doLast {
+            check(actualId.get() == playId && playId != channels.getProperty("applicationId"))
+            check(!playId.contains(".internal.") && playId.matches(Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+")))
+            check(output.versionCode.get() == playCode && playCode > 0)
+            check(output.versionName.get() == playName && !playName.contains("dev", ignoreCase = true))
+            check(channels.getProperty("play.signing") == "play-managed-separate-upload")
+            println("Play production plan $playId $playCode $playName (Console check and key provisioning separate)")
+        }
+    }
+}
+
+val verifyLocalPlayCandidate by tasks.registering {
+    group = "verification"
+    dependsOn(licenceGateDev, "verifyPlayIdentity")
+    doLast {
+        check(localPlayCandidate && playId == "com.gooseyarc.emulator" && playName == "1.0.0")
+        check(playCoreIds == listOf("mgba", "melonds"))
+        check(android.buildTypes.getByName("production").signingConfig == null)
+        listOf("play.privacyPolicyUrl", "play.supportUrl", "sourceInfoUrl", "sourceCodeUrl", "translationModelUrl").forEach {
+            val uri = URI(channels.getProperty(it, ""))
+            check(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null)
+        }
+        logger.warn("UNSIGNED LOCAL PLAY CANDIDATE. No distribution or Play submission authorization.")
+    }
+}
+
+val playProductionGate by tasks.registering {
+    group = "verification"
+    dependsOn(licenceGateStrict, "verifyPlayIdentity")
+    doLast {
+        check(channels.getProperty("play.status") == "enabled" && !allowLocalPackaging && storageTestRun.isEmpty())
+        check(playId == "com.gooseyarc.emulator" && playName == "1.0.0")
+        check(channels.getProperty("play.consoleIdVerified") == "true")
+        check(channels.getProperty("play.versionVerified") == "true")
+        check(!localPlayCandidate && approvedPlayCoreIds == candidates.getValue("dual")) { "Missing approved Play cores" }
+        listOf("play.privacyPolicyUrl", "play.supportUrl", "sourceCodeUrl", "translationModelUrl").forEach { key ->
+            val uri = URI(channels.getProperty(key, ""))
+            check(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null) { "Check $key" }
+        }
+        val fingerprints = listOf("play.applicationCertificateSha256", "play.uploadCertificateSha256")
+            .map { channels.getProperty(it, "") }
+        check(fingerprints.distinct().size == 2 && fingerprints.all {
+            it.matches(Regex("[0-9a-f]{64}")) && it.toSet().size > 1 &&
+                it != "3a4c8e2d22de68868a50fc9cf66aa035c4aa7f2107b3236efc1bf9abad564270"
+        }) {
+            "Independent application and upload certificate fingerprints required"
+        }
+    }
+}
+// Materialise Play notices separately. Never reuse the internal profile's directory or stale outputs.
+val playNotices = layout.buildDirectory.dir("generated/playProductionNotices")
+val generatePlayNotices by tasks.registering(Exec::class) {
+    dependsOn(if (localPlayCandidate) verifyLocalPlayCandidate else playProductionGate)
+    workingDir = rootDir
+    commandLine(gatePython, "-I", "tools/candidate.py", if (localPlayCandidate) "playCandidate" else "playProduction", playNotices.get().asFile.absolutePath)
+    outputs.dir(playNotices)
+    outputs.upToDateWhen { false }
+}
+android.sourceSets.getByName("production").assets.srcDir(playNotices)
+tasks.matching { it.name == "prePlayProductionBuild" || it.name == "mergePlayProductionAssets" ||
+    (it.name.contains("Lint") && it.name.contains("PlayProduction")) }.configureEach { dependsOn(generatePlayNotices) }
+
+androidComponents.beforeVariants { v ->
+    if (v.buildType == "production" && v.productFlavors.none { it.second == "play" }) v.enable = false
+    if (v.buildType in candidates.keys && v.productFlavors.any { it.second == "play" }) v.enable = false
+}
+// Keep OCR and tokenization local. Only a signed digest for the optional weights travels in the base.
+android.androidResources.noCompress += "gam"
+val localPack = providers.environmentVariable("GOOSEYARC_TRANSLATION_DIR").orElse("missing-translation-assets")
+val packDir = layout.buildDirectory.dir("generated/translationAssets")
+val checkTranslationPack = tasks.register<Exec>("checkTranslationPack") {
+    workingDir = rootDir
+    commandLine(gatePython, "-I", "tools/translation/verify_assets.py", localPack.get())
+}
+val prepareTranslationPack = tasks.register<Sync>("prepareTranslationPack") {
+    dependsOn(checkTranslationPack)
+    from(localPack)
+    include("translation/bpe.gam", "translation/braille.gam")
+    into(packDir)
+    val digest = "df94ff80014c801dbd53914c662d8735cdeb72f5088702944e8035856480aa9e"
+    inputs.property("expectedWeights", digest)
+    doLast {
+        packDir.get().file("translation/weights.sha256").asFile.writeText("$digest\n", Charsets.US_ASCII)
+    }
+}
+val packProfiles = listOf("dual", "production") + if (providers.environmentVariable("GOOSEYARC_TRANSLATION_DIR").isPresent) listOf("debug") else emptyList()
+packProfiles.forEach { profile ->
+    android.sourceSets.getByName(profile).assets.srcDir(packDir)
+    val suffix = profile.replaceFirstChar { it.uppercaseChar() }
+    tasks.matching {
+        (it.name.startsWith("merge") && it.name.endsWith(suffix + "Assets")) ||
+            (it.name.contains("Lint", ignoreCase = true) && it.name.contains(suffix))
+    }.configureEach { dependsOn(prepareTranslationPack) }
+}
+fun writeRuntimeGraph(graph: org.gradle.api.artifacts.Configuration, deps: File) {
+    deps.parentFile.mkdirs()
+    val ids = graph.incoming.resolutionResult.allComponents.map { component ->
+        when (val id = component.id) {
+            is org.gradle.api.artifacts.component.ProjectComponentIdentifier -> id.projectPath
+            is org.gradle.api.artifacts.component.ModuleComponentIdentifier -> id.displayName
+            else -> error("Unregistered runtime dependency: $id")
+        }
+    }
+    deps.writeText(ids.sorted().joinToString("\n", postfix = "\n"))
+}
+
+tasks.register("exportPlayRuntime") {
+    dependsOn(generatePlayNotices, ":engine:runtime:stripReleaseDebugSymbols")
+    candidates.getValue("dual").forEach { dependsOn(":cores:$it:stripReleaseDebugSymbols") }
+    val graph = provider { configurations.getByName("playProductionRuntimeClasspath") }
+    val destination = layout.buildDirectory.file("outputs/playProduction/production.runtime.txt")
+    doLast { writeRuntimeGraph(graph.get(), destination.get().asFile) }
+}
+
+candidates.keys.forEach { profile ->
+    val suffix = profile.replaceFirstChar { it.uppercaseChar() }
+    val assets = layout.buildDirectory.dir("generated/candidate/$profile")
+    val notices = tasks.register<Exec>("generate${suffix}Notices") {
+        workingDir = rootDir
+        commandLine(gatePython, "-I", "tools/candidate.py", profile, assets.get().asFile.absolutePath)
+        inputs.files(rootProject.fileTree("licenses"), rootProject.file("tools/candidate.py"),
+            rootProject.file("compliance/components.json"), rootProject.file("compliance/dependencies.json"))
+        outputs.dir(assets)
+    }
+    android.sourceSets.getByName(profile).assets.srcDir(assets)
+    val graph = provider { configurations.getByName("web${suffix}RuntimeClasspath") }
+    tasks.matching { it.name == "assembleWeb$suffix" }.configureEach {
+        dependsOn(":engine:runtime:stripReleaseDebugSymbols")
+        candidates.getValue(profile).forEach { dependsOn(":cores:$it:stripReleaseDebugSymbols") }
+        doLast {
+            val dir = layout.buildDirectory.dir("outputs/apk/web/$profile").get().asFile
+            val deps = dir.resolve("runtime.txt")
+            writeRuntimeGraph(graph.get(), deps)
+            val audit = providers.exec {
+                workingDir = rootDir
+                commandLine(gatePython, "-I", "tools/audit_candidate.py", profile,
+                    dir.resolve("app-web-$profile.apk"), deps, dir.resolve("sbom.cdx.json"))
+            }
+            logger.lifecycle(audit.standardOutput.asText.get().trim())
+        }
+    }
+    tasks.matching { it.name == "preWeb${suffix}Build" }.configureEach { dependsOn(notices, licenceGateDev) }
+}
+tasks.matching { it.name == "preWebReleaseBuild" || it.name == "prePlayReleaseBuild" }.configureEach {
+    val channel = if (name.contains("Web")) "web" else "play"
+    doFirst {
+        check(allowLocalPackaging && channels.getProperty("$channel.status") == "pending") {
+            "Only explicitly requested local MockCore trials are available"
+        }
+    }
+}
+
+// ---- Refuse release packaging while a channel is "pending" (F-DIST-03) ----
+tasks.configureEach {
+    val n = name
+    if ((n.startsWith("assemble") || n.startsWith("bundle")) && n.endsWith("Release")) {
+        val ch0 = if (n.contains("Web")) "web" else if (n.contains("Play")) "play" else null
+        dependsOn(if (ch0 != null && channels.getProperty("$ch0.status") == "enabled") licenceGateStrict else licenceGateDev)
+        // D-078: after packaging, no internal-only core (mGBA, melonDS) may be inside a release package.
+        if (ch0 != null) doLast {
+            val outs = fileTree(layout.buildDirectory.dir("outputs")) {
+                include(if (n.startsWith("bundle")) "bundle/${ch0}Release/*.aab" else "apk/$ch0/release/*.apk")
+            }.files.map { it.absolutePath }
+            if (outs.isEmpty()) throw GradleException("No release artifact to verify")
+            val r = providers.exec { commandLine(listOf(gatePython, "-I", rootProject.file("tools/check_release_cores.py").absolutePath) + outs); isIgnoreExitValue = true }
+            logger.lifecycle(r.standardOutput.asText.get().trim())
+            if (r.result.get().exitValue != 0) throw GradleException("Release core or notice verification failed")
+        }
+        doFirst {
+            val ch = if (n.contains("Web")) "web" else if (n.contains("Play")) "play" else null
+            if (ch != null && channels.getProperty("$ch.status") == "enabled") {
+                throw GradleException("No approved production registry yet. MockCore is restricted to local trials.")
+            }
+            if (ch != null && !allowLocalPackaging) {
+                throw GradleException("Release configuration '$ch' is pending owner confirmation (release-config/channels.properties). Use -Pgooseyarc.allowLocalPackaging=true for a local unsigned trial build only.")
+            }
+        }
+    }
+    if (n.startsWith("package") && n.endsWith("Debug")) {
+        doFirst {
+            if (signingProps.getProperty("storeFile") == null) {
+                throw GradleException("Missing release-config/local-signing.properties. Run tools/make_test_keystore.ps1 (see BUILDING.md). The shared ~/.android/debug.keystore is intentionally not used.")
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:data"))
+    implementation(project(":engine:runtime"))
+    implementation(project(":feature:library"))
+    implementation(project(":feature:game"))
+    implementation(project(":feature:saves"))
+    implementation(project(":feature:dex"))
+    implementation(project(":core:gamedata"))
+    implementation(project(":feature:settings"))
+    implementation(project(":feature:about"))
+    listOf("debug", "optimized", "release").forEach { add(it + "Implementation", project(":cores:mock")) }
+    candidates.forEach { (profile, cores) ->
+        cores.forEach { add(profile + "Implementation", project(":cores:$it")) }
+    }
+    candidates.getValue("dual").forEach { add("productionImplementation", project(":cores:$it")) }
+    // Core Phase 1/2 (D-078): the real mGBA core is packaged in debug builds only - never in a release package.
+    debugImplementation(project(":cores:mgba"))
+    // D-125: the local R8 test build (optimized, own .opt package, test key, never distributed) carries the real core
+    // only when asked with -Pgooseyarc.optRealCore=true; release never does (tools/check_release_cores.py).
+    if (findProperty("gooseyarc.optRealCore") == "true") add("optimizedImplementation", project(":cores:mgba"))
+    // The local debug and optimized variants use the same core selection for melonDS and mGBA.
+    debugImplementation(project(":cores:melonds"))
+    if (findProperty("gooseyarc.optRealCore") == "true") add("optimizedImplementation", project(":cores:melonds"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.coroutines.android)
+    debugImplementation(libs.compose.ui.tooling)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    debugImplementation(libs.compose.ui.test.manifest)
+    "optimizedImplementation"(libs.compose.ui.test.manifest) // local test build only (createComposeRule activity)
+}
+
+// ---- Core Phase 2 test programs: generated at build time by tools/make_code_test_roms.py (self-made, no game data).
+// ROM-type files are never committed (tools/check_independence.py), so the androidTest assets come from here.
+val codeTestRoms = layout.buildDirectory.dir("generated/testroms")
+val generateCodeTestRoms by tasks.registering(Exec::class) {
+    val py = (findProperty("gooseyarc.python") as String?) ?: System.getenv("GOOSEYARC_PYTHON") ?: "python"
+    val script = rootProject.file("tools/make_code_test_roms.py")
+    inputs.file(script)
+    outputs.dir(codeTestRoms)
+    commandLine(py, "-I", script.absolutePath, codeTestRoms.get().asFile.absolutePath)
+}
+// D-133: the self-made NDS test program (tools/make_nds_test_rom.py, built with the project NDK's clang / lld).
+val ndsTestRoms = layout.buildDirectory.dir("generated/ndstestroms")
+val generateNdsTestRoms by tasks.registering(Exec::class) {
+    val py = (findProperty("gooseyarc.python") as String?) ?: System.getenv("GOOSEYARC_PYTHON") ?: "python"
+    val script = rootProject.file("tools/make_nds_test_rom.py")
+    inputs.file(script)
+    outputs.dir(ndsTestRoms)
+    commandLine(py, "-I", script.absolutePath, ndsTestRoms.get().asFile.absolutePath, "--ndk", android.ndkDirectory.absolutePath)
+}
+android.sourceSets.getByName("androidTest").assets.srcDir(codeTestRoms)
+android.sourceSets.getByName("androidTest").assets.srcDir(ndsTestRoms)
+tasks.matching { it.name.startsWith("merge") && it.name.contains("AndroidTest") && it.name.endsWith("Assets") }.configureEach { dependsOn(generateCodeTestRoms, generateNdsTestRoms) }

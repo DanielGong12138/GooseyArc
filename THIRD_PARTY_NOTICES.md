@@ -4,7 +4,7 @@ Copyright © 2026 Little Goosey · Original GooseyArc work. Codex and Claude ass
 Existing authors retain their own attribution and third-party materials retain their individual licences.
 
 GooseyArc is free software licensed under the GNU General Public License version 3 only
-(SPDX: GPL-3.0-only, see LICENSE). The GPL covers the software; it grants no right to use the
+(SPDX: GPL-3.0-only, see LICENSE). The GPL covers the software and artwork identified under it. It does not grant separate rights to use the
 names "GooseyArc", "小鹅酱模拟器", "Little Goosey" or the goose-head logo as trademarks.
 
 This package also contains the third-party components below. Full licence texts are in `licenses/`
@@ -48,7 +48,7 @@ notice, Copyright (c) 2013-2016 Jeffrey Pfau.
 
 | Component | Version | Licence | Copyright | Project |
 |---|---|---|---|---|
-| mGBA | 0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2) | MPL-2.0 | Copyright (c) 2013-2022 Jeffrey Pfau and contributors | https://github.com/mgba-emu/mgba |
+| mGBA (GooseyArc removed a Windows-only macro on 2026-12-14, see `third_party/mgba/UPSTREAM.md`) | 0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2) | MPL-2.0 | Copyright (c) 2013-2022 Jeffrey Pfau and contributors | https://github.com/mgba-emu/mgba |
 | blip_buf (in mGBA) | 1.1.0 | LGPL-2.1-or-later | Copyright (C) 2003-2009 Shay Green | https://code.google.com/archive/p/blip-buf |
 | inih (in mGBA) | as bundled in mGBA 0.10.5 | BSD-3-Clause | Copyright (c) 2009, Ben Hoyt (LICENSE.txt), Copyright (C) 2009-2020, Ben Hoyt (ini.c and ini.h) | https://github.com/benhoyt/inih |
 | CRC-32 table (in mGBA `src/util/crc32.c`) | as bundled | LicenseRef-Gary-Brown-CRC32 ("use ... as desired without restriction") | Copyright (C) 1986 Gary S. Brown | — |
@@ -58,7 +58,7 @@ notice, Copyright (c) 2013-2016 Jeffrey Pfau.
 | FreeBIOS (in melonDS) | as bundled in melonDS 1.1 | BSD-2-Clause | Copyright (c) 2013, Gilead Kutnick | — |
 | FatFs (in melonDS) | R0.14b | LicenseRef-FatFs (`licenses/FatFs-ChaN.txt`) | Copyright (C) 2014, 2018, 2019, 2021, ChaN (see below) | http://elm-chan.org/fsw/ff/ |
 | xxHash (in melonDS) | 0.8.3 | BSD-2-Clause | Copyright (C) 2012-2023 Yann Collet (xxhash.c and xxhash.h), Copyright (C) 2019-2021 Yann Collet (xxh3.h) | https://github.com/Cyan4973/xxHash |
-| Teakra (in melonDS) | as bundled in melonDS 1.1 | MIT | Copyright (c) 2018 Weiyi Wang | https://github.com/wwylele/teakra |
+| Teakra (original MIT source, integrated with later melonDS changes under the parent GPL terms) | as bundled in melonDS 1.1 | MIT AND GPL-3.0-or-later | Copyright (c) 2018 Weiyi Wang. Integrated changes by Arisotura and Nadia Holmquist Pedersen | https://github.com/wwylele/teakra |
 | tiny-AES-c (in melonDS) | as bundled in melonDS 1.1 | Unlicense | kokke and contributors | https://github.com/kokke/tiny-AES-c |
 | SHA-1 in C (sha1.c and sha1.h in melonDS) | as bundled in melonDS 1.1 | public domain (LicenseRef-PublicDomain) | Steve Reid | — |
 | blip_buf (in melonDS) | as bundled in melonDS 1.1 | LGPL-2.1-or-later | Copyright (C) 2003-2009 Shay Green | https://code.google.com/archive/p/blip-buf |
@@ -76,13 +76,20 @@ xxHash and Teakra notices: `licenses/BSD-2-Clause-xxhash.txt`, `licenses/MIT-tea
   redistribution condition and disclaimer in the source files.
 - The public-domain declarations for SHA-1 apply to the C implementation and C header.
   The C++ wrapper `sha1.hpp` is handled under the parent melonDS licence.
+- mGBA covered source remains available under MPL-2.0. For this larger work, under
+  MPL section 3.3, covered files are also available under GPLv3 in combination with
+  the GPL code. This does not change the terms of other third-party files.
+- For each blip_buf copy we provide the library and complete application build sources
+  for replacement and relinking under LGPL 2.1 section 6(a). Users may modify for
+  their own use and reverse engineer to debug such changes. No original signing key
+  is needed. A purchase covers delivery and imposes no extra licence restrictions.
 - The static blip_buf copies have separate source trees and use the LGPL version 2.1 or later.
   The licence text is in `licenses/LGPL-2.1.txt`. The inih licence and disclaimer are in
   `licenses/BSD-3-Clause-inih.txt`.
 - To rebuild with a modified blip_buf, unpack the corresponding dual-core source package and follow its
   toolchain instructions, including tools/translation/README.md for the model assets.
   For a separate local build, create your own test signer (tools/relink/README.md). Modify `third_party/mgba/src/third-party/blip_buf/` or
-  `third_party/melonds/src/blip-buf/` as appropriate. Run `./gradlew :app:assembleWebDual`
+  `third_party/melonds/src/blip-buf/` as appropriate. Run `./gradlew -Pgooseyarc.localPlayCandidate=true :app:assemblePlayProduction`
   from the source root to recompile and relink the native libraries and package the app.
   The CMake source lists are in `cores/{mgba,melonds}/src/main/cpp/CMakeLists.txt`.
   Use your own test signing key and an isolated test device or emulator.

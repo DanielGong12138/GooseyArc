@@ -1,0 +1,5341 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:e942b230-1686-5da5-87f4-4b863211df56",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-12T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "tools/gen_sbom.py",
+          "version": "1"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "gooseyarc:app",
+      "name": "GooseyArc",
+      "version": "0.1.0-dev",
+      "purl": "pkg:generic/gooseyarc@0.1.0-dev",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-only"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "gooseyarc"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "gooseyarc:artifactSource",
+        "value": "compliance/runtime-artifacts.txt"
+      },
+      {
+        "name": "gooseyarc:inventory",
+        "value": "compliance/components.json"
+      },
+      {
+        "name": "gooseyarc:note",
+        "value": "Candidate cores and not-shipped data sources are tracked in the inventory but are not part of this product."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.activity/activity-compose@1.10.1",
+      "group": "androidx.activity",
+      "name": "activity-compose",
+      "version": "1.10.1",
+      "purl": "pkg:maven/androidx.activity/activity-compose@1.10.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.activity/activity-ktx@1.10.1",
+      "group": "androidx.activity",
+      "name": "activity-ktx",
+      "version": "1.10.1",
+      "purl": "pkg:maven/androidx.activity/activity-ktx@1.10.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.activity/activity@1.10.1",
+      "group": "androidx.activity",
+      "name": "activity",
+      "version": "1.10.1",
+      "purl": "pkg:maven/androidx.activity/activity@1.10.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.annotation/annotation-experimental@1.4.1",
+      "group": "androidx.annotation",
+      "name": "annotation-experimental",
+      "version": "1.4.1",
+      "purl": "pkg:maven/androidx.annotation/annotation-experimental@1.4.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.annotation/annotation-jvm@1.9.1",
+      "group": "androidx.annotation",
+      "name": "annotation-jvm",
+      "version": "1.9.1",
+      "purl": "pkg:maven/androidx.annotation/annotation-jvm@1.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.annotation/annotation@1.9.1",
+      "group": "androidx.annotation",
+      "name": "annotation",
+      "version": "1.9.1",
+      "purl": "pkg:maven/androidx.annotation/annotation@1.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.appcompat/appcompat-resources@1.7.1",
+      "group": "androidx.appcompat",
+      "name": "appcompat-resources",
+      "version": "1.7.1",
+      "purl": "pkg:maven/androidx.appcompat/appcompat-resources@1.7.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.appcompat/appcompat@1.7.1",
+      "group": "androidx.appcompat",
+      "name": "appcompat",
+      "version": "1.7.1",
+      "purl": "pkg:maven/androidx.appcompat/appcompat@1.7.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.arch.core/core-common@2.2.0",
+      "group": "androidx.arch.core",
+      "name": "core-common",
+      "version": "2.2.0",
+      "purl": "pkg:maven/androidx.arch.core/core-common@2.2.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.arch.core/core-runtime@2.2.0",
+      "group": "androidx.arch.core",
+      "name": "core-runtime",
+      "version": "2.2.0",
+      "purl": "pkg:maven/androidx.arch.core/core-runtime@2.2.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.autofill/autofill@1.0.0",
+      "group": "androidx.autofill",
+      "name": "autofill",
+      "version": "1.0.0",
+      "purl": "pkg:maven/androidx.autofill/autofill@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.collection/collection-jvm@1.5.0",
+      "group": "androidx.collection",
+      "name": "collection-jvm",
+      "version": "1.5.0",
+      "purl": "pkg:maven/androidx.collection/collection-jvm@1.5.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.collection/collection-ktx@1.5.0",
+      "group": "androidx.collection",
+      "name": "collection-ktx",
+      "version": "1.5.0",
+      "purl": "pkg:maven/androidx.collection/collection-ktx@1.5.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.collection/collection@1.5.0",
+      "group": "androidx.collection",
+      "name": "collection",
+      "version": "1.5.0",
+      "purl": "pkg:maven/androidx.collection/collection@1.5.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.animation/animation-android@1.8.3",
+      "group": "androidx.compose.animation",
+      "name": "animation-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.animation/animation-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.animation/animation-core-android@1.8.3",
+      "group": "androidx.compose.animation",
+      "name": "animation-core-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.animation/animation-core-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.animation/animation-core@1.8.3",
+      "group": "androidx.compose.animation",
+      "name": "animation-core",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.animation/animation-core@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.animation/animation@1.8.3",
+      "group": "androidx.compose.animation",
+      "name": "animation",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.animation/animation@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.foundation/foundation-android@1.8.3",
+      "group": "androidx.compose.foundation",
+      "name": "foundation-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.foundation/foundation-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.foundation/foundation-layout-android@1.8.3",
+      "group": "androidx.compose.foundation",
+      "name": "foundation-layout-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.foundation/foundation-layout-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.foundation/foundation-layout@1.8.3",
+      "group": "androidx.compose.foundation",
+      "name": "foundation-layout",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.foundation/foundation-layout@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.foundation/foundation@1.8.3",
+      "group": "androidx.compose.foundation",
+      "name": "foundation",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.foundation/foundation@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.material3/material3-android@1.3.2",
+      "group": "androidx.compose.material3",
+      "name": "material3-android",
+      "version": "1.3.2",
+      "purl": "pkg:maven/androidx.compose.material3/material3-android@1.3.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.material3/material3@1.3.2",
+      "group": "androidx.compose.material3",
+      "name": "material3",
+      "version": "1.3.2",
+      "purl": "pkg:maven/androidx.compose.material3/material3@1.3.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.material/material-icons-core-android@1.7.8",
+      "group": "androidx.compose.material",
+      "name": "material-icons-core-android",
+      "version": "1.7.8",
+      "purl": "pkg:maven/androidx.compose.material/material-icons-core-android@1.7.8",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.material/material-icons-core@1.7.8",
+      "group": "androidx.compose.material",
+      "name": "material-icons-core",
+      "version": "1.7.8",
+      "purl": "pkg:maven/androidx.compose.material/material-icons-core@1.7.8",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.material/material-ripple-android@1.8.3",
+      "group": "androidx.compose.material",
+      "name": "material-ripple-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.material/material-ripple-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.material/material-ripple@1.8.3",
+      "group": "androidx.compose.material",
+      "name": "material-ripple",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.material/material-ripple@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.runtime/runtime-android@1.8.3",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.runtime/runtime-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.runtime/runtime-saveable-android@1.8.3",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-saveable-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.runtime/runtime-saveable-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.runtime/runtime-saveable@1.8.3",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-saveable",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.runtime/runtime-saveable@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.runtime/runtime@1.8.3",
+      "group": "androidx.compose.runtime",
+      "name": "runtime",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.runtime/runtime@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-android@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-geometry-android@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-geometry-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-geometry-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-geometry@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-geometry",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-geometry@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-graphics-android@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-graphics-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-graphics-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-graphics@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-graphics",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-graphics@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-text-android@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-text-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-text-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-text@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-text",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-text@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-tooling-preview-android@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-tooling-preview-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-tooling-preview-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-tooling-preview@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-tooling-preview",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-tooling-preview@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-unit-android@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-unit-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-unit-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-unit@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-unit",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-unit@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-util-android@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-util-android",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-util-android@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui-util@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui-util",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui-util@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose.ui/ui@1.8.3",
+      "group": "androidx.compose.ui",
+      "name": "ui",
+      "version": "1.8.3",
+      "purl": "pkg:maven/androidx.compose.ui/ui@1.8.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.compose/compose-bom@2025.07.00",
+      "group": "androidx.compose",
+      "name": "compose-bom",
+      "version": "2025.07.00",
+      "purl": "pkg:maven/androidx.compose/compose-bom@2025.07.00",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        },
+        {
+          "name": "gooseyarc:bom",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.concurrent/concurrent-futures@1.1.0",
+      "group": "androidx.concurrent",
+      "name": "concurrent-futures",
+      "version": "1.1.0",
+      "purl": "pkg:maven/androidx.concurrent/concurrent-futures@1.1.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.core/core-ktx@1.16.0",
+      "group": "androidx.core",
+      "name": "core-ktx",
+      "version": "1.16.0",
+      "purl": "pkg:maven/androidx.core/core-ktx@1.16.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.core/core-viewtree@1.0.0",
+      "group": "androidx.core",
+      "name": "core-viewtree",
+      "version": "1.0.0",
+      "purl": "pkg:maven/androidx.core/core-viewtree@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.core/core@1.16.0",
+      "group": "androidx.core",
+      "name": "core",
+      "version": "1.16.0",
+      "purl": "pkg:maven/androidx.core/core@1.16.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.cursoradapter/cursoradapter@1.0.0",
+      "group": "androidx.cursoradapter",
+      "name": "cursoradapter",
+      "version": "1.0.0",
+      "purl": "pkg:maven/androidx.cursoradapter/cursoradapter@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.customview/customview-poolingcontainer@1.0.0",
+      "group": "androidx.customview",
+      "name": "customview-poolingcontainer",
+      "version": "1.0.0",
+      "purl": "pkg:maven/androidx.customview/customview-poolingcontainer@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.customview/customview@1.0.0",
+      "group": "androidx.customview",
+      "name": "customview",
+      "version": "1.0.0",
+      "purl": "pkg:maven/androidx.customview/customview@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-android@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-android",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-android@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-core-android@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-core-android",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-core-android@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-core-okio-jvm@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-core-okio-jvm",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-core-okio-jvm@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-core-okio@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-core-okio",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-core-okio@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-core@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-core",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-core@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-preferences-android@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-preferences-android",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-preferences-android@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-preferences-core-android@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-preferences-core-android",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-preferences-core-android@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-preferences-core@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-preferences-core",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-preferences-core@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-preferences-external-protobuf@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-preferences-external-protobuf",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-preferences-external-protobuf@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "protobuf-lite-androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-preferences-proto@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-preferences-proto",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-preferences-proto@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore-preferences@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore-preferences",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore-preferences@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.datastore/datastore@1.1.7",
+      "group": "androidx.datastore",
+      "name": "datastore",
+      "version": "1.1.7",
+      "purl": "pkg:maven/androidx.datastore/datastore@1.1.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.drawerlayout/drawerlayout@1.0.0",
+      "group": "androidx.drawerlayout",
+      "name": "drawerlayout",
+      "version": "1.0.0",
+      "purl": "pkg:maven/androidx.drawerlayout/drawerlayout@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.emoji2/emoji2-views-helper@1.4.0",
+      "group": "androidx.emoji2",
+      "name": "emoji2-views-helper",
+      "version": "1.4.0",
+      "purl": "pkg:maven/androidx.emoji2/emoji2-views-helper@1.4.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.emoji2/emoji2@1.4.0",
+      "group": "androidx.emoji2",
+      "name": "emoji2",
+      "version": "1.4.0",
+      "purl": "pkg:maven/androidx.emoji2/emoji2@1.4.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.fragment/fragment@1.5.4",
+      "group": "androidx.fragment",
+      "name": "fragment",
+      "version": "1.5.4",
+      "purl": "pkg:maven/androidx.fragment/fragment@1.5.4",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.graphics/graphics-path@1.0.1",
+      "group": "androidx.graphics",
+      "name": "graphics-path",
+      "version": "1.0.1",
+      "purl": "pkg:maven/androidx.graphics/graphics-path@1.0.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.interpolator/interpolator@1.0.0",
+      "group": "androidx.interpolator",
+      "name": "interpolator",
+      "version": "1.0.0",
+      "purl": "pkg:maven/androidx.interpolator/interpolator@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-common-java8@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-common-java8",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-common-java8@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-common-jvm@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-common-jvm",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-common-jvm@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-common@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-common",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-common@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-livedata-core-ktx@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-livedata-core-ktx",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-livedata-core-ktx@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-livedata-core@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-livedata-core",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-livedata-core@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-livedata@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-livedata",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-livedata@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-process@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-process",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-process@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-runtime-android@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-android",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-runtime-android@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-runtime-compose-android@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-compose-android",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-runtime-compose-android@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-runtime-compose@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-compose",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-runtime-compose@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-runtime-ktx-android@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-ktx-android",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-runtime-ktx-android@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-runtime-ktx@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-ktx",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-runtime-ktx@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-runtime@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-runtime@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-android@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-android",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-android@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-compose-android@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-compose-android",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-compose-android@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-compose@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-compose",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-compose@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-ktx@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-ktx",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-ktx@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-savedstate-android@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-savedstate-android",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-savedstate-android@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-savedstate@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-savedstate",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-savedstate@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel@2.9.1",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.loader/loader@1.0.0",
+      "group": "androidx.loader",
+      "name": "loader",
+      "version": "1.0.0",
+      "purl": "pkg:maven/androidx.loader/loader@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.navigation/navigation-common-android@2.9.1",
+      "group": "androidx.navigation",
+      "name": "navigation-common-android",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.navigation/navigation-common-android@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.navigation/navigation-common@2.9.1",
+      "group": "androidx.navigation",
+      "name": "navigation-common",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.navigation/navigation-common@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.navigation/navigation-compose-android@2.9.1",
+      "group": "androidx.navigation",
+      "name": "navigation-compose-android",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.navigation/navigation-compose-android@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.navigation/navigation-compose@2.9.1",
+      "group": "androidx.navigation",
+      "name": "navigation-compose",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.navigation/navigation-compose@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.navigation/navigation-runtime-android@2.9.1",
+      "group": "androidx.navigation",
+      "name": "navigation-runtime-android",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.navigation/navigation-runtime-android@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.navigation/navigation-runtime@2.9.1",
+      "group": "androidx.navigation",
+      "name": "navigation-runtime",
+      "version": "2.9.1",
+      "purl": "pkg:maven/androidx.navigation/navigation-runtime@2.9.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.profileinstaller/profileinstaller@1.4.0",
+      "group": "androidx.profileinstaller",
+      "name": "profileinstaller",
+      "version": "1.4.0",
+      "purl": "pkg:maven/androidx.profileinstaller/profileinstaller@1.4.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.resourceinspection/resourceinspection-annotation@1.0.1",
+      "group": "androidx.resourceinspection",
+      "name": "resourceinspection-annotation",
+      "version": "1.0.1",
+      "purl": "pkg:maven/androidx.resourceinspection/resourceinspection-annotation@1.0.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.room/room-common-jvm@2.7.2",
+      "group": "androidx.room",
+      "name": "room-common-jvm",
+      "version": "2.7.2",
+      "purl": "pkg:maven/androidx.room/room-common-jvm@2.7.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.room/room-common@2.7.2",
+      "group": "androidx.room",
+      "name": "room-common",
+      "version": "2.7.2",
+      "purl": "pkg:maven/androidx.room/room-common@2.7.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.room/room-ktx@2.7.2",
+      "group": "androidx.room",
+      "name": "room-ktx",
+      "version": "2.7.2",
+      "purl": "pkg:maven/androidx.room/room-ktx@2.7.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.room/room-runtime-android@2.7.2",
+      "group": "androidx.room",
+      "name": "room-runtime-android",
+      "version": "2.7.2",
+      "purl": "pkg:maven/androidx.room/room-runtime-android@2.7.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.room/room-runtime@2.7.2",
+      "group": "androidx.room",
+      "name": "room-runtime",
+      "version": "2.7.2",
+      "purl": "pkg:maven/androidx.room/room-runtime@2.7.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.savedstate/savedstate-android@1.3.0",
+      "group": "androidx.savedstate",
+      "name": "savedstate-android",
+      "version": "1.3.0",
+      "purl": "pkg:maven/androidx.savedstate/savedstate-android@1.3.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.savedstate/savedstate-compose-android@1.3.0",
+      "group": "androidx.savedstate",
+      "name": "savedstate-compose-android",
+      "version": "1.3.0",
+      "purl": "pkg:maven/androidx.savedstate/savedstate-compose-android@1.3.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.savedstate/savedstate-compose@1.3.0",
+      "group": "androidx.savedstate",
+      "name": "savedstate-compose",
+      "version": "1.3.0",
+      "purl": "pkg:maven/androidx.savedstate/savedstate-compose@1.3.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.savedstate/savedstate-ktx@1.3.0",
+      "group": "androidx.savedstate",
+      "name": "savedstate-ktx",
+      "version": "1.3.0",
+      "purl": "pkg:maven/androidx.savedstate/savedstate-ktx@1.3.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.savedstate/savedstate@1.3.0",
+      "group": "androidx.savedstate",
+      "name": "savedstate",
+      "version": "1.3.0",
+      "purl": "pkg:maven/androidx.savedstate/savedstate@1.3.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.sqlite/sqlite-android@2.5.1",
+      "group": "androidx.sqlite",
+      "name": "sqlite-android",
+      "version": "2.5.1",
+      "purl": "pkg:maven/androidx.sqlite/sqlite-android@2.5.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.sqlite/sqlite-framework-android@2.5.1",
+      "group": "androidx.sqlite",
+      "name": "sqlite-framework-android",
+      "version": "2.5.1",
+      "purl": "pkg:maven/androidx.sqlite/sqlite-framework-android@2.5.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.sqlite/sqlite-framework@2.5.1",
+      "group": "androidx.sqlite",
+      "name": "sqlite-framework",
+      "version": "2.5.1",
+      "purl": "pkg:maven/androidx.sqlite/sqlite-framework@2.5.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.sqlite/sqlite@2.5.1",
+      "group": "androidx.sqlite",
+      "name": "sqlite",
+      "version": "2.5.1",
+      "purl": "pkg:maven/androidx.sqlite/sqlite@2.5.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.startup/startup-runtime@1.1.1",
+      "group": "androidx.startup",
+      "name": "startup-runtime",
+      "version": "1.1.1",
+      "purl": "pkg:maven/androidx.startup/startup-runtime@1.1.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.tracing/tracing@1.2.0",
+      "group": "androidx.tracing",
+      "name": "tracing",
+      "version": "1.2.0",
+      "purl": "pkg:maven/androidx.tracing/tracing@1.2.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.vectordrawable/vectordrawable-animated@1.1.0",
+      "group": "androidx.vectordrawable",
+      "name": "vectordrawable-animated",
+      "version": "1.1.0",
+      "purl": "pkg:maven/androidx.vectordrawable/vectordrawable-animated@1.1.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.vectordrawable/vectordrawable@1.1.0",
+      "group": "androidx.vectordrawable",
+      "name": "vectordrawable",
+      "version": "1.1.0",
+      "purl": "pkg:maven/androidx.vectordrawable/vectordrawable@1.1.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.versionedparcelable/versionedparcelable@1.1.1",
+      "group": "androidx.versionedparcelable",
+      "name": "versionedparcelable",
+      "version": "1.1.1",
+      "purl": "pkg:maven/androidx.versionedparcelable/versionedparcelable@1.1.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/androidx.viewpager/viewpager@1.0.0",
+      "group": "androidx.viewpager",
+      "name": "viewpager",
+      "version": "1.0.0",
+      "purl": "pkg:maven/androidx.viewpager/viewpager@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "androidx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/com.google.guava/listenablefuture@1.0",
+      "group": "com.google.guava",
+      "name": "listenablefuture",
+      "version": "1.0",
+      "purl": "pkg:maven/com.google.guava/listenablefuture@1.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "guava-listenablefuture"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/com.squareup.okio/okio-jvm@3.4.0",
+      "group": "com.squareup.okio",
+      "name": "okio-jvm",
+      "version": "3.4.0",
+      "purl": "pkg:maven/com.squareup.okio/okio-jvm@3.4.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "okio"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/com.squareup.okio/okio@3.4.0",
+      "group": "com.squareup.okio",
+      "name": "okio",
+      "version": "3.4.0",
+      "purl": "pkg:maven/com.squareup.okio/okio@3.4.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "okio"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlin/kotlin-android-extensions-runtime@1.9.22",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-android-extensions-runtime",
+      "version": "1.9.22",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-android-extensions-runtime@1.9.22",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlin-stdlib"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlin/kotlin-parcelize-runtime@1.9.22",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-parcelize-runtime",
+      "version": "1.9.22",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-parcelize-runtime@1.9.22",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlin-stdlib"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-common@2.2.0",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-stdlib-common",
+      "version": "2.2.0",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-common@2.2.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlin-stdlib"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk7@1.8.0",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-stdlib-jdk7",
+      "version": "1.8.0",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk7@1.8.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlin-stdlib"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk8@1.8.0",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-stdlib-jdk8",
+      "version": "1.8.0",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk8@1.8.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlin-stdlib"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.2.0",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-stdlib",
+      "version": "2.2.0",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.2.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlin-stdlib"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-android@1.10.2",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-android",
+      "version": "1.10.2",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-android@1.10.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlinx-coroutines"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-bom@1.10.2",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-bom",
+      "version": "1.10.2",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-bom@1.10.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlinx-coroutines"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        },
+        {
+          "name": "gooseyarc:bom",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm@1.10.2",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core-jvm",
+      "version": "1.10.2",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm@1.10.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlinx-coroutines"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core@1.10.2",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core",
+      "version": "1.10.2",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core@1.10.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlinx-coroutines"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-bom@1.7.3",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-bom",
+      "version": "1.7.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-bom@1.7.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlinx-serialization"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        },
+        {
+          "name": "gooseyarc:bom",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core-jvm@1.7.3",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-core-jvm",
+      "version": "1.7.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core-jvm@1.7.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlinx-serialization"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core@1.7.3",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-core",
+      "version": "1.7.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core@1.7.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "kotlinx-serialization"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jetbrains/annotations@23.0.0",
+      "group": "org.jetbrains",
+      "name": "annotations",
+      "version": "23.0.0",
+      "purl": "pkg:maven/org.jetbrains/annotations@23.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "jetbrains-annotations"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.jspecify/jspecify@1.0.0",
+      "group": "org.jspecify",
+      "name": "jspecify",
+      "version": "1.0.0",
+      "purl": "pkg:maven/org.jspecify/jspecify@1.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "jspecify"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "gooseyarc:llvm-libcxx",
+      "name": "LLVM libc++ (Android NDK)",
+      "version": "NDK r28c (28.2.13676358)",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 WITH LLVM-exception"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "llvm-libcxx"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ],
+      "copyright": "LLVM Project contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://android.googlesource.com/toolchain/llvm-project"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:wordmark-noto-sans-sc",
+      "name": "Noto Sans SC glyph outlines (GooseyArc wordmark)",
+      "version": "Noto Sans SC, weight 900 (wordmark outlines matching Noto Sans CJK Sans2.004)",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "wordmark-noto-sans-sc"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ],
+      "copyright": "Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/notofonts/noto-cjk"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:brand-artwork",
+      "name": "Goose-head logo, launcher icon and splash artwork",
+      "version": "D-036 (2026-11-30)",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-only"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "brand-artwork"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "PENDING"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ],
+      "copyright": "Copyright © 2026 Little Goosey"
+    },
+    {
+      "type": "library",
+      "bom-ref": "gooseyarc:ui-icons",
+      "name": "Interface icons and drawn UI elements",
+      "version": "0.1.0-dev",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-only"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "ui-icons"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "CONDITIONAL"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ],
+      "copyright": "Copyright © 2026 Little Goosey"
+    },
+    {
+      "type": "application",
+      "bom-ref": "gooseyarc:gradle-wrapper",
+      "name": "Gradle Wrapper",
+      "version": "8.14.3",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "gradle-wrapper"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "source"
+        }
+      ],
+      "copyright": "Gradle Inc. and the original author or authors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/gradle/gradle"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:licence-texts",
+      "name": "Licence texts",
+      "version": "see licenses/README.md (GPL-3.0 text = gnu.org gpl-3.0.txt since D-133)",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "expression": "LicenseRef-Licence-Text"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "licence-texts"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "source"
+        }
+      ],
+      "copyright": "The respective licence stewards (FSF, ASF, LLVM, SIL, Google)"
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:project-docs",
+      "name": "Project documentation",
+      "version": "0.1.0-dev",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-only"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "project-docs"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "source"
+        }
+      ],
+      "copyright": "Copyright © 2026 Little Goosey"
+    },
+    {
+      "type": "application",
+      "bom-ref": "gooseyarc:build-android-gradle-plugin",
+      "name": "Android Gradle Plugin, Kotlin Gradle Plugin, Compose compiler, KSP, Room compiler",
+      "version": "AGP 8.11.1; Kotlin 2.2.0; KSP 2.2.0-2.0.2; Room 2.7.2",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "build-android-gradle-plugin"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "build"
+        }
+      ],
+      "copyright": "Google LLC; JetBrains s.r.o."
+    },
+    {
+      "type": "application",
+      "bom-ref": "gooseyarc:build-gradle",
+      "name": "Gradle",
+      "version": "8.14.3",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "build-gradle"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "build"
+        }
+      ],
+      "copyright": "Gradle Inc.",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://services.gradle.org"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "gooseyarc:build-jdk",
+      "name": "Eclipse Temurin JDK",
+      "version": "17.0.21.1+2",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-only WITH Classpath-exception-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "build-jdk"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "build"
+        }
+      ],
+      "copyright": "Oracle and/or its affiliates; Eclipse Adoptium contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://adoptium.net"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "gooseyarc:build-android-sdk",
+      "name": "Android SDK, build-tools, platform-tools, NDK r28c, CMake 3.22.1",
+      "version": "platform 36; build-tools 36.0.0; NDK 28.2.13676358; CMake 3.22.1",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "expression": "LicenseRef-Android-SDK-License"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "build-android-sdk"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "build"
+        }
+      ],
+      "copyright": "Google LLC; Kitware (CMake, BSD-3-Clause)",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://dl.google.com"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "gooseyarc:build-test-libs",
+      "name": "JUnit 4, AndroidX Test, Compose UI Test",
+      "version": "JUnit 4.13.2; Hamcrest 1.3; androidx.test runner 1.6.2, core 1.6.1, ext-junit 1.2.1; espresso 3.5.0 (resolved; the catalog pins 3.6.1 but it is not on the resolved classpath); compose ui-test 1.8.3; kotlinx-coroutines-test 1.10.2",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "expression": "EPL-1.0 AND BSD-3-Clause AND Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "build-test-libs"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "build"
+        }
+      ],
+      "copyright": "JUnit contributors; The Android Open Source Project"
+    },
+    {
+      "type": "application",
+      "bom-ref": "gooseyarc:build-python",
+      "name": "Python (standard library only)",
+      "version": "Python 3.8.9; fontTools 4.57.0; numpy 1.24.4; opencv-python-headless 4.10.0.84; Pillow 10.4.0",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "expression": "PSF-2.0 AND MIT AND BSD-3-Clause AND Apache-2.0 AND HPND"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "build-python"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "build"
+        }
+      ],
+      "copyright": "Python Software Foundation",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://www.python.org"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:core-mgba",
+      "name": "mGBA",
+      "version": "0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2)",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "core-mgba"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "PENDING"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (c) 2013-2022 Jeffrey Pfau and contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/mgba-emu/mgba"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:mgba-blip-buf",
+      "name": "blip_buf 1.1.0 (bundled in mGBA)",
+      "version": "as bundled in mGBA 0.10.5",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "mgba-blip-buf"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "PENDING"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (C) 2003-2009 Shay Green",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/mgba-emu/mgba (src/third-party)"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:mgba-inih",
+      "name": "inih (bundled in mGBA)",
+      "version": "as bundled in mGBA 0.10.5",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "mgba-inih"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (c) 2009, Ben Hoyt (LICENSE.txt), Copyright (C) 2009-2020, Ben Hoyt (ini.c and ini.h)",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/mgba-emu/mgba (src/third-party)"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:mgba-hash-crc32",
+      "name": "CRC-32 (Gary S. Brown) and MurmurHash3 / mingw getopt.h (public domain) in mGBA",
+      "version": "as bundled in mGBA 0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2)",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "MPL-2.0 AND LicenseRef-Gary-Brown-CRC32 AND LicenseRef-PublicDomain"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "mgba-hash-crc32"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "PENDING"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "CRC table: Copyright (C) 1986 Gary S. Brown; MurmurHash3: Austin Appleby (public domain); getopt.h: mingw-w64 (public domain); mGBA changes: Jeffrey Pfau and contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/mgba-emu/mgba (tag 0.10.5)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "gooseyarc:mgba-adapter",
+      "name": "GooseyArc mGBA adapter",
+      "version": "0.1.0-dev",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-only"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "mgba-adapter"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright © 2026 Little Goosey"
+    },
+    {
+      "type": "data",
+      "bom-ref": "gooseyarc:m2m100-418m",
+      "name": "M2M100 418M",
+      "version": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "m2m100-418m"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (c) Facebook, Inc. and its affiliates.",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://huggingface.co/facebook/m2m100_418M/tree/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "gooseyarc:braille-ml-v2",
+      "name": "MultilabelBrailleOCR base_ml_model_v2",
+      "version": "ac4141943cf026c3cba247ec40cf653e349cb995",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "braille-ml-v2"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (c) 2025 Wicus van der Linden",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/WvdL12/MultilabelBrailleOCR/tree/ac4141943cf026c3cba247ec40cf653e349cb995"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:core-melonds",
+      "name": "melonDS",
+      "version": "1.1 (b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "core-melonds"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "PENDING"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright 2016-2025 melonDS team (Arisotura and contributors); GBACart Flash routines derived from DeSmuME: Copyright (C) 2009 CrazyMax and Copyright (C) 2009-2016 DeSmuME team (GPL-2.0-or-later, used under GPLv3).",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:melonds-freebios",
+      "name": "FreeBIOS (DS ARM7/ARM9 BIOS replacement, in melonDS)",
+      "version": "as bundled in melonDS 1.1",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "melonds-freebios"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (c) 2013, Gilead Kutnick",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:melonds-fatfs",
+      "name": "FatFs (in melonDS)",
+      "version": "R0.14b (src/fatfs/00history.txt)",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "LicenseRef-FatFs"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "melonds-fatfs"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (C) ChaN, 2014 (ffunicode.c), 2018 (ffsystem.c), 2019 (diskio.h), 2021 (ff.c and ff.h)",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:melonds-sha1",
+      "name": "SHA-1 in C (Steve Reid, in melonDS)",
+      "version": "as bundled in melonDS 1.1",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "LicenseRef-PublicDomain AND GPL-3.0-or-later"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "melonds-sha1"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "PENDING"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Steve Reid (public domain); sha1.hpp: melonDS team",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:melonds-tiny-aes-c",
+      "name": "tiny-AES-c (in melonDS)",
+      "version": "as bundled in melonDS 1.1",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "Unlicense"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "melonds-tiny-aes-c"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "kokke and contributors (released under the Unlicense)",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:melonds-xxhash",
+      "name": "xxHash (in melonDS)",
+      "version": "0.8.3 (melonDS 1.1)",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "melonds-xxhash"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (C) 2012-2023 Yann Collet (xxhash.c and xxhash.h), Copyright (C) 2019-2021 Yann Collet (xxh3.h)",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:melonds-teakra",
+      "name": "Teakra (in melonDS)",
+      "version": "as bundled in melonDS 1.1",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "MIT AND GPL-3.0-or-later"
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "melonds-teakra"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "PENDING"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (c) 2018 Weiyi Wang. Integrated changes by Arisotura and Nadia Holmquist Pedersen",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "gooseyarc:melonds-blip-buf",
+      "name": "blip_buf (in melonDS)",
+      "version": "melonDS 1.1 snapshot b86390e4 (upstream blip_buf version unspecified)",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "melonds-blip-buf"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "PENDING"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright (C) 2003-2009 Shay Green",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "gooseyarc:melonds-adapter",
+      "name": "GooseyArc melonDS adapter",
+      "version": "0.1.0-dev",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-only"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "melonds-adapter"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "internal-test"
+        }
+      ],
+      "copyright": "Copyright © 2026 Little Goosey"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "gooseyarc:app",
+      "dependsOn": [
+        "gooseyarc:brand-artwork",
+        "gooseyarc:llvm-libcxx",
+        "gooseyarc:ui-icons",
+        "gooseyarc:wordmark-noto-sans-sc",
+        "pkg:maven/androidx.activity/activity-compose@1.10.1",
+        "pkg:maven/androidx.activity/activity-ktx@1.10.1",
+        "pkg:maven/androidx.activity/activity@1.10.1",
+        "pkg:maven/androidx.annotation/annotation-experimental@1.4.1",
+        "pkg:maven/androidx.annotation/annotation-jvm@1.9.1",
+        "pkg:maven/androidx.annotation/annotation@1.9.1",
+        "pkg:maven/androidx.appcompat/appcompat-resources@1.7.1",
+        "pkg:maven/androidx.appcompat/appcompat@1.7.1",
+        "pkg:maven/androidx.arch.core/core-common@2.2.0",
+        "pkg:maven/androidx.arch.core/core-runtime@2.2.0",
+        "pkg:maven/androidx.autofill/autofill@1.0.0",
+        "pkg:maven/androidx.collection/collection-jvm@1.5.0",
+        "pkg:maven/androidx.collection/collection-ktx@1.5.0",
+        "pkg:maven/androidx.collection/collection@1.5.0",
+        "pkg:maven/androidx.compose.animation/animation-android@1.8.3",
+        "pkg:maven/androidx.compose.animation/animation-core-android@1.8.3",
+        "pkg:maven/androidx.compose.animation/animation-core@1.8.3",
+        "pkg:maven/androidx.compose.animation/animation@1.8.3",
+        "pkg:maven/androidx.compose.foundation/foundation-android@1.8.3",
+        "pkg:maven/androidx.compose.foundation/foundation-layout-android@1.8.3",
+        "pkg:maven/androidx.compose.foundation/foundation-layout@1.8.3",
+        "pkg:maven/androidx.compose.foundation/foundation@1.8.3",
+        "pkg:maven/androidx.compose.material/material-icons-core-android@1.7.8",
+        "pkg:maven/androidx.compose.material/material-icons-core@1.7.8",
+        "pkg:maven/androidx.compose.material/material-ripple-android@1.8.3",
+        "pkg:maven/androidx.compose.material/material-ripple@1.8.3",
+        "pkg:maven/androidx.compose.material3/material3-android@1.3.2",
+        "pkg:maven/androidx.compose.material3/material3@1.3.2",
+        "pkg:maven/androidx.compose.runtime/runtime-android@1.8.3",
+        "pkg:maven/androidx.compose.runtime/runtime-saveable-android@1.8.3",
+        "pkg:maven/androidx.compose.runtime/runtime-saveable@1.8.3",
+        "pkg:maven/androidx.compose.runtime/runtime@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-android@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-geometry-android@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-geometry@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-graphics-android@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-graphics@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-text-android@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-text@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-tooling-preview-android@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-tooling-preview@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-unit-android@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-unit@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-util-android@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui-util@1.8.3",
+        "pkg:maven/androidx.compose.ui/ui@1.8.3",
+        "pkg:maven/androidx.compose/compose-bom@2025.07.00",
+        "pkg:maven/androidx.concurrent/concurrent-futures@1.1.0",
+        "pkg:maven/androidx.core/core-ktx@1.16.0",
+        "pkg:maven/androidx.core/core-viewtree@1.0.0",
+        "pkg:maven/androidx.core/core@1.16.0",
+        "pkg:maven/androidx.cursoradapter/cursoradapter@1.0.0",
+        "pkg:maven/androidx.customview/customview-poolingcontainer@1.0.0",
+        "pkg:maven/androidx.customview/customview@1.0.0",
+        "pkg:maven/androidx.datastore/datastore-android@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-core-android@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-core-okio-jvm@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-core-okio@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-core@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-preferences-android@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-preferences-core-android@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-preferences-core@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-preferences-external-protobuf@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-preferences-proto@1.1.7",
+        "pkg:maven/androidx.datastore/datastore-preferences@1.1.7",
+        "pkg:maven/androidx.datastore/datastore@1.1.7",
+        "pkg:maven/androidx.drawerlayout/drawerlayout@1.0.0",
+        "pkg:maven/androidx.emoji2/emoji2-views-helper@1.4.0",
+        "pkg:maven/androidx.emoji2/emoji2@1.4.0",
+        "pkg:maven/androidx.fragment/fragment@1.5.4",
+        "pkg:maven/androidx.graphics/graphics-path@1.0.1",
+        "pkg:maven/androidx.interpolator/interpolator@1.0.0",
+        "pkg:maven/androidx.lifecycle/lifecycle-common-java8@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-common-jvm@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-common@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-livedata-core-ktx@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-livedata-core@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-livedata@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-process@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-runtime-android@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-runtime-compose-android@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-runtime-compose@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-runtime-ktx-android@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-runtime-ktx@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-runtime@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-android@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-compose-android@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-compose@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-ktx@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-savedstate-android@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-savedstate@2.9.1",
+        "pkg:maven/androidx.lifecycle/lifecycle-viewmodel@2.9.1",
+        "pkg:maven/androidx.loader/loader@1.0.0",
+        "pkg:maven/androidx.navigation/navigation-common-android@2.9.1",
+        "pkg:maven/androidx.navigation/navigation-common@2.9.1",
+        "pkg:maven/androidx.navigation/navigation-compose-android@2.9.1",
+        "pkg:maven/androidx.navigation/navigation-compose@2.9.1",
+        "pkg:maven/androidx.navigation/navigation-runtime-android@2.9.1",
+        "pkg:maven/androidx.navigation/navigation-runtime@2.9.1",
+        "pkg:maven/androidx.profileinstaller/profileinstaller@1.4.0",
+        "pkg:maven/androidx.resourceinspection/resourceinspection-annotation@1.0.1",
+        "pkg:maven/androidx.room/room-common-jvm@2.7.2",
+        "pkg:maven/androidx.room/room-common@2.7.2",
+        "pkg:maven/androidx.room/room-ktx@2.7.2",
+        "pkg:maven/androidx.room/room-runtime-android@2.7.2",
+        "pkg:maven/androidx.room/room-runtime@2.7.2",
+        "pkg:maven/androidx.savedstate/savedstate-android@1.3.0",
+        "pkg:maven/androidx.savedstate/savedstate-compose-android@1.3.0",
+        "pkg:maven/androidx.savedstate/savedstate-compose@1.3.0",
+        "pkg:maven/androidx.savedstate/savedstate-ktx@1.3.0",
+        "pkg:maven/androidx.savedstate/savedstate@1.3.0",
+        "pkg:maven/androidx.sqlite/sqlite-android@2.5.1",
+        "pkg:maven/androidx.sqlite/sqlite-framework-android@2.5.1",
+        "pkg:maven/androidx.sqlite/sqlite-framework@2.5.1",
+        "pkg:maven/androidx.sqlite/sqlite@2.5.1",
+        "pkg:maven/androidx.startup/startup-runtime@1.1.1",
+        "pkg:maven/androidx.tracing/tracing@1.2.0",
+        "pkg:maven/androidx.vectordrawable/vectordrawable-animated@1.1.0",
+        "pkg:maven/androidx.vectordrawable/vectordrawable@1.1.0",
+        "pkg:maven/androidx.versionedparcelable/versionedparcelable@1.1.1",
+        "pkg:maven/androidx.viewpager/viewpager@1.0.0",
+        "pkg:maven/com.google.guava/listenablefuture@1.0",
+        "pkg:maven/com.squareup.okio/okio-jvm@3.4.0",
+        "pkg:maven/com.squareup.okio/okio@3.4.0",
+        "pkg:maven/org.jetbrains.kotlin/kotlin-android-extensions-runtime@1.9.22",
+        "pkg:maven/org.jetbrains.kotlin/kotlin-parcelize-runtime@1.9.22",
+        "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-common@2.2.0",
+        "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk7@1.8.0",
+        "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk8@1.8.0",
+        "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.2.0",
+        "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-android@1.10.2",
+        "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-bom@1.10.2",
+        "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm@1.10.2",
+        "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core@1.10.2",
+        "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-bom@1.7.3",
+        "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core-jvm@1.7.3",
+        "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core@1.7.3",
+        "pkg:maven/org.jetbrains/annotations@23.0.0",
+        "pkg:maven/org.jspecify/jspecify@1.0.0"
+      ]
+    }
+  ]
+}

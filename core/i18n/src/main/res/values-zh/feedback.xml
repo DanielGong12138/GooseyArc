@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="button_animations">按键动态</string>
+    <string name="cart_rumble">卡带震动（仅支持的游戏）</string>
+    <string name="feedback_test">测试震动</string>
+    <string name="button_keywords">按键动态 按压 动画 button animations key press</string>
+    <string name="rumble_keywords">卡带 震动 振动 vibration rumble haptics</string>
+    <string name="menu_translate">屏幕翻译</string>
+    <string name="menu_reader_scope">自动识别完整游戏画面。高对比度、字间有空隙的文字更易识别。</string>
+    <string name="term_hint">优先匹配菜单词条，再尝试内置离线翻译。</string>
+    <string name="menu_no_match">未识别到文字，可手动输入。</string>
+    <string name="tr_device_unavailable">词表未命中，设备端也未返回译文。</string>
+</resources>

@@ -13,8 +13,8 @@
 | Copyright | Copyright © 2013 – 2022 Jeffrey Pfau (per upstream README) and contributors |
 | Local clone used | `origin` = https://github.com/mgba-emu/mgba.git, working tree clean, tag present |
 | Export command | `git -c core.autocrlf=false archive --format=tar --prefix=mgba/ 0.10.5 LICENSE README.md CHANGES CMakeLists.txt version.cmake include src/core src/gb src/gba src/sm83 src/arm src/util src/feature src/third-party/inih src/third-party/blip_buf res/licenses src/platform/posix` |
-| Files | 350, each byte-identical to the tag (`UPSTREAM.sha256`, checked against `git show 0.10.5:<path>` on 2026-12-01) |
-| Modifications | **None.** No upstream file is changed. |
+| Files | 350 original inputs, 349 still byte-identical to the tag (`UPSTREAM.sha256`, checked against `git show 0.10.5:<path>` on 2026-12-01) |
+| Modifications | GooseyArc, 2026-12-14. In `include/mgba-util/common.h` the Windows-only constructor macro adapted from a third-party example was replaced with an explicit unsupported-target diagnostic. Android uses the unchanged Clang branch. The upstream manifest retains the original hash. The Android header SHA-256 is `b8275709d02b6c5f8da5dc14159c5660b22a332dc263391f6addb1b5be9400d2`. |
 
 ## What is not exported, and why
 

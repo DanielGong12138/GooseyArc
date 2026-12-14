@@ -1,0 +1,15 @@
+.gradle/
+**/build/
+**/.cxx/
+.kotlin/
+.idea/
+__pycache__/
+*.pyc
+local.properties
+release-config/local-signing.properties
+*.jks
+*.p12
+*.keystore
+*.pem
+*.apk
+*.aab

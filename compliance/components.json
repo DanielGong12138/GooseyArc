@@ -1,0 +1,1985 @@
+{
+  "schema": "gooseyarc-components/1",
+  "reviewed": "2026-12-12",
+  "note": "Public development inventory. Status, scope, notices and distribution decisions are retained. Private review materials are not distributed. Component approval is distinct from approval of any binary.",
+  "statuses": {
+    "APPROVED": "Ten-step audit complete, every obligation checked and fulfilled, no open condition, AND confirmed in writing by the project owner (and legal review where required) - either per item, or for ordinary licence registrations under the owner's written delegation of D-133 §5.1 (recorded in audit.ownerConfirmed with the evidence). Components with an open legal review, rights or trademark question are never APPROVED by delegation.",
+    "CONDITIONAL": "Licence is on the whitelist and the audit found no blocking problem, but listed conditions (owner confirmation, notice check, wording) must be closed before a public release.",
+    "PENDING": "Audit or rights clearance not finished, or waiting for an answer from the owner, legal review or a rights holder. Must not be the basis of a public release.",
+    "BLOCKED": "A known problem forbids distribution (blacklisted licence, legal hold, owner decision). Gate fails if such a component is in the release scope or present in the repository.",
+    "UNKNOWN": "Origin or licence not established. Gate fails. The checker also assigns this to anything it finds that is not registered here."
+  },
+  "scopes": {
+    "shipped": "Contained in the APK/AAB delivered to users.",
+    "source": "Contained in the corresponding-source release package, not in the APK/AAB.",
+    "build": "Used only to build or test; not redistributed.",
+    "internal": "Kept in the repository for development only; excluded from the source release package unless the owner decides otherwise.",
+    "candidate": "Not in the repository and not integrated. Listed so that the gate can detect accidental integration.",
+    "not-shipped": "Considered for a feature but deliberately not integrated (data or service).",
+    "internal-test": "Packaged only in internal debug / test builds (owner-approved internal development); never in a release package."
+  },
+  "components": [
+    {
+      "id": "gooseyarc",
+      "name": "GooseyArc (application code)",
+      "name_zh": "GooseyArc 主程序（自有代码）",
+      "kind": "first-party",
+      "scope": "shipped",
+      "group": "app",
+      "purpose": "Kotlin/Compose application, engine runtime (libga_runtime.so) and the C ABI header written for this project",
+      "purpose_zh": "本项目自写的 Kotlin/Compose 应用、引擎运行时（libga_runtime.so）与 C ABI 头文件",
+      "version": "0.1.0-dev",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Copyright © 2026 Little Goosey",
+      "source": "This repository (corresponding source: see SOURCE_RELEASE.md)",
+      "paths": [
+        "app/**",
+        "cores/mock/build.gradle.kts",
+        "core/**",
+        "feature/**",
+        "engine/**",
+        "build.gradle.kts",
+        "settings.gradle.kts",
+        "gradle.properties",
+        "gradle/libs.versions.toml",
+        "release-config/channels.properties",
+        "tools/**"
+      ],
+      "modifications": "n/a (original work)",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. Owner confirmed authorship and contribution scope for the original program, both original adapters and project build documentation, authorized commercial use, modification, compilation and GPL-3.0-only source distribution within the rights held, and selected Copyright © 2026 Little Goosey. Third-party materials, trademarks, artwork, visual-design review and binary release are separate.",
+        "releaseChecks": [
+          "Verify the exact distribution files, source mapping, notices and source retrieval for the release. No permission to distribute an application binary is implied.",
+          "Confirm the owner-selected credit in the final application and notice inventory. Reassess third-party material and corresponding source for every release."
+        ]
+      },
+      "obligations": {
+        "linking": "own code; libga_runtime.so statically links libc++ (llvm-libcxx)",
+        "sourceOffer": "GPL-3.0 §6: complete corresponding source with every binary (tools/make_source_pack.py, SOURCE_RELEASE.md)",
+        "modificationNotice": "n/a (original work)",
+        "copyrightNotice": "Copyright © 2026 Little Goosey for the original work. Retain third-party credits.",
+        "relinking": "n/a",
+        "licenceTextInPackage": "GPL-3.0.txt in assets",
+        "commercialUse": "allowed under GPL-3.0; no further restrictions may be added (§10)"
+      }
+    },
+    {
+      "id": "mockcore",
+      "name": "MockCore (test-pattern core)",
+      "name_zh": "MockCore（测试图案核心）",
+      "kind": "first-party",
+      "scope": "internal",
+      "group": "app",
+      "purpose": "Self-written placeholder core (libga_mockcore.so). Draws test patterns only and cannot run any game.",
+      "purpose_zh": "本项目自写的占位核心（libga_mockcore.so），只绘制测试图案，不能运行任何游戏",
+      "version": "0.1.0-dev",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "GooseyArc contributors",
+      "source": "cores/mock/src/ in this repository",
+      "paths": [
+        "cores/mock/src/**"
+      ],
+      "modifications": "n/a (original work)",
+      "status": "CONDITIONAL",
+      "conditions": [
+        "Local debug, optimized or explicitly isolated trial builds only. Never include the implementation or its native library in real-core delivery. Review again before any external use."
+      ],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "androidx",
+      "name": "AndroidX (Jetpack)",
+      "name_zh": "AndroidX（Jetpack）",
+      "kind": "library",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "Compose UI/Foundation/Material 3 (incl. material-icons-core), Activity, AppCompat, Core, Lifecycle, Navigation, Room/SQLite, DataStore and their androidx.* transitive artifacts; includes the prebuilt native libraries libandroidx.graphics.path.so (graphics-path) and libdatastore_shared_counter.so (datastore-core)",
+      "purpose_zh": "Compose UI / Foundation / Material 3（含 material-icons-core）、Activity、AppCompat、Core、Lifecycle、Navigation、Room/SQLite、DataStore 及其 androidx.* 传递依赖；含随 AAR 提供的原生库 libandroidx.graphics.path.so（graphics-path）与 libdatastore_shared_counter.so（datastore-core）",
+      "version": "Compose BOM 2025.07.00; activity 1.10.1; appcompat 1.7.1; core 1.16.0; lifecycle 2.9.1; navigation 2.9.1; room 2.7.2; datastore 1.1.7 (full list: compliance/runtime-artifacts.txt)",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "The Android Open Source Project",
+      "source": "https://android.googlesource.com/platform/frameworks/support",
+      "maven": [
+        "androidx.*:*"
+      ],
+      "mavenExclude": [
+        "androidx.datastore:datastore-preferences-external-protobuf"
+      ],
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Google Maven"
+      },
+      "obligations": {
+        "linking": "bytecode in classes.dex plus two prebuilt native libraries shipped unchanged inside their AARs",
+        "sourceOffer": "not required by Apache-2.0",
+        "modificationNotice": "not applicable (no modification by GooseyArc)",
+        "copyrightNotice": "retain notices: none beyond the licence (no NOTICE file in any packaged artifact)",
+        "relinking": "not required",
+        "licenceTextInPackage": "required (Apache-2.0 §4(a)): licenses/Apache-2.0.txt is copied into assets/notices/licenses/ and shown on both licence pages",
+        "commercialUse": "allowed; trademark use not granted (§6)"
+      }
+    },
+    {
+      "id": "protobuf-lite-androidx",
+      "name": "Protocol Buffers (repackaged in AndroidX DataStore)",
+      "name_zh": "Protocol Buffers（AndroidX DataStore 内重新打包）",
+      "kind": "library",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "protobuf-javalite runtime repackaged as androidx.datastore.preferences.protobuf (transitive dependency of DataStore Preferences)",
+      "purpose_zh": "protobuf-javalite 运行库，被重新打包为 androidx.datastore.preferences.protobuf（DataStore Preferences 的传递依赖）",
+      "version": "androidx.datastore:datastore-preferences-external-protobuf:1.1.7 (repackages protobuf-javalite 4.28.2 = protobuf v28.2)",
+      "license": "BSD-3-Clause",
+      "licenseFiles": [
+        "BSD-3-Clause-protobuf.txt"
+      ],
+      "copyright": "Copyright 2008 Google Inc.",
+      "source": "https://github.com/protocolbuffers/protobuf (repackaging: https://android.googlesource.com/platform/frameworks/support)",
+      "maven": [
+        "androidx.datastore:datastore-preferences-external-protobuf"
+      ],
+      "modifications": "none by GooseyArc (package renamed by AndroidX)",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Google Maven"
+      },
+      "obligations": {
+        "linking": "bytecode in classes.dex (package renamed by AndroidX); unmodified by GooseyArc",
+        "sourceOffer": "not required by BSD-3-Clause",
+        "modificationNotice": "not applicable",
+        "copyrightNotice": "required for binary redistribution (clause 2): reproduced in THIRD_PARTY_NOTICES.md, the About page and the licence page (licenses/BSD-3-Clause-protobuf.txt)",
+        "relinking": "not required",
+        "licenceTextInPackage": "required (clause 2): licenses/BSD-3-Clause-protobuf.txt in assets",
+        "commercialUse": "allowed; no endorsement with the Google name (clause 3)"
+      }
+    },
+    {
+      "id": "kotlin-stdlib",
+      "name": "Kotlin Standard Library",
+      "name_zh": "Kotlin 标准库",
+      "kind": "library",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "Kotlin language runtime (stdlib; transitive stdlib-jdk7/jdk8 1.8.0 shims, parcelize / android-extensions runtime 1.9.22)",
+      "purpose_zh": "Kotlin 语言运行库（stdlib；传递依赖 stdlib-jdk7/jdk8 1.8.0、parcelize / android-extensions 运行库 1.9.22）",
+      "version": "2.2.0",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "JetBrains s.r.o. and Kotlin Programming Language contributors",
+      "source": "https://github.com/JetBrains/kotlin",
+      "maven": [
+        "org.jetbrains.kotlin:*"
+      ],
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Maven Central"
+      },
+      "obligations": {
+        "linking": "Java/Kotlin bytecode compiled into classes.dex (R8 in release); unmodified",
+        "sourceOffer": "not required by Apache-2.0",
+        "modificationNotice": "not applicable (no modification by GooseyArc)",
+        "copyrightNotice": "retain notices: none beyond the licence (no NOTICE file in any packaged artifact)",
+        "relinking": "not required",
+        "licenceTextInPackage": "required (Apache-2.0 §4(a)): licenses/Apache-2.0.txt is copied into assets/notices/licenses/ and shown on both licence pages",
+        "commercialUse": "allowed; trademark use not granted (§6)"
+      }
+    },
+    {
+      "id": "kotlinx-coroutines",
+      "name": "kotlinx.coroutines",
+      "name_zh": "kotlinx.coroutines",
+      "kind": "library",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "Asynchronous programming (coroutines, Flow)",
+      "purpose_zh": "异步编程（协程、Flow）",
+      "version": "1.10.2",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "JetBrains s.r.o. and Kotlin Programming Language contributors",
+      "source": "https://github.com/Kotlin/kotlinx.coroutines",
+      "maven": [
+        "org.jetbrains.kotlinx:kotlinx-coroutines-*"
+      ],
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Maven Central"
+      },
+      "obligations": {
+        "linking": "Java/Kotlin bytecode compiled into classes.dex (R8 in release); unmodified",
+        "sourceOffer": "not required by Apache-2.0",
+        "modificationNotice": "not applicable (no modification by GooseyArc)",
+        "copyrightNotice": "retain notices: none beyond the licence (no NOTICE file in any packaged artifact)",
+        "relinking": "not required",
+        "licenceTextInPackage": "required (Apache-2.0 §4(a)): licenses/Apache-2.0.txt is copied into assets/notices/licenses/ and shown on both licence pages",
+        "commercialUse": "allowed; trademark use not granted (§6)"
+      }
+    },
+    {
+      "id": "kotlinx-serialization",
+      "name": "kotlinx.serialization",
+      "name_zh": "kotlinx.serialization",
+      "kind": "library",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "Serialization core (transitive dependency of AndroidX Navigation)",
+      "purpose_zh": "序列化核心（AndroidX Navigation 的传递依赖）",
+      "version": "1.7.3",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "JetBrains s.r.o. and Kotlin Programming Language contributors",
+      "source": "https://github.com/Kotlin/kotlinx.serialization",
+      "maven": [
+        "org.jetbrains.kotlinx:kotlinx-serialization-*"
+      ],
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Maven Central"
+      },
+      "obligations": {
+        "linking": "Java/Kotlin bytecode compiled into classes.dex (R8 in release); unmodified",
+        "sourceOffer": "not required by Apache-2.0",
+        "modificationNotice": "not applicable (no modification by GooseyArc)",
+        "copyrightNotice": "retain notices: none beyond the licence (no NOTICE file in any packaged artifact)",
+        "relinking": "not required",
+        "licenceTextInPackage": "required (Apache-2.0 §4(a)): licenses/Apache-2.0.txt is copied into assets/notices/licenses/ and shown on both licence pages",
+        "commercialUse": "allowed; trademark use not granted (§6)"
+      }
+    },
+    {
+      "id": "okio",
+      "name": "Okio",
+      "name_zh": "Okio",
+      "kind": "library",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "I/O library (transitive dependency of AndroidX DataStore)",
+      "purpose_zh": "I/O 库（AndroidX DataStore 的传递依赖）",
+      "version": "3.4.0",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "Square, Inc.",
+      "source": "https://github.com/square/okio",
+      "maven": [
+        "com.squareup.okio:*"
+      ],
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Maven Central"
+      },
+      "obligations": {
+        "linking": "Java/Kotlin bytecode compiled into classes.dex (R8 in release); unmodified",
+        "sourceOffer": "not required by Apache-2.0",
+        "modificationNotice": "not applicable (no modification by GooseyArc)",
+        "copyrightNotice": "retain notices: none beyond the licence (no NOTICE file in any packaged artifact)",
+        "relinking": "not required",
+        "licenceTextInPackage": "required (Apache-2.0 §4(a)): licenses/Apache-2.0.txt is copied into assets/notices/licenses/ and shown on both licence pages",
+        "commercialUse": "allowed; trademark use not granted (§6)"
+      }
+    },
+    {
+      "id": "jspecify",
+      "name": "JSpecify",
+      "name_zh": "JSpecify",
+      "kind": "library",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "Nullness annotations (transitive dependency of AndroidX)",
+      "purpose_zh": "空值注解（AndroidX 的传递依赖）",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "The JSpecify Authors",
+      "source": "https://github.com/jspecify/jspecify",
+      "maven": [
+        "org.jspecify:*"
+      ],
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Maven Central"
+      },
+      "obligations": {
+        "linking": "Java/Kotlin bytecode compiled into classes.dex (R8 in release); unmodified",
+        "sourceOffer": "not required by Apache-2.0",
+        "modificationNotice": "not applicable (no modification by GooseyArc)",
+        "copyrightNotice": "retain notices: none beyond the licence (no NOTICE file in any packaged artifact)",
+        "relinking": "not required",
+        "licenceTextInPackage": "required (Apache-2.0 §4(a)): licenses/Apache-2.0.txt is copied into assets/notices/licenses/ and shown on both licence pages",
+        "commercialUse": "allowed; trademark use not granted (§6)"
+      }
+    },
+    {
+      "id": "jetbrains-annotations",
+      "name": "JetBrains Java Annotations",
+      "name_zh": "JetBrains Java 注解",
+      "kind": "library",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "Nullability annotations (transitive dependency of Kotlin)",
+      "purpose_zh": "空值注解（Kotlin 的传递依赖）",
+      "version": "23.0.0",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "JetBrains s.r.o.",
+      "source": "https://github.com/JetBrains/java-annotations",
+      "maven": [
+        "org.jetbrains:annotations"
+      ],
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Maven Central"
+      },
+      "obligations": {
+        "linking": "Java/Kotlin bytecode compiled into classes.dex (R8 in release); unmodified",
+        "sourceOffer": "not required by Apache-2.0",
+        "modificationNotice": "not applicable (no modification by GooseyArc)",
+        "copyrightNotice": "retain notices: none beyond the licence (no NOTICE file in any packaged artifact)",
+        "relinking": "not required",
+        "licenceTextInPackage": "required (Apache-2.0 §4(a)): licenses/Apache-2.0.txt is copied into assets/notices/licenses/ and shown on both licence pages",
+        "commercialUse": "allowed; trademark use not granted (§6)"
+      }
+    },
+    {
+      "id": "guava-listenablefuture",
+      "name": "Guava ListenableFuture",
+      "name_zh": "Guava ListenableFuture",
+      "kind": "library",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "Single-interface artifact pulled in transitively by AndroidX",
+      "purpose_zh": "AndroidX 传递引入的单接口构件",
+      "version": "1.0",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "The Guava Authors",
+      "source": "https://github.com/google/guava",
+      "maven": [
+        "com.google.guava:listenablefuture"
+      ],
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Google Maven / Maven Central"
+      },
+      "obligations": {
+        "linking": "Java/Kotlin bytecode compiled into classes.dex (R8 in release); unmodified",
+        "sourceOffer": "not required by Apache-2.0",
+        "modificationNotice": "not applicable (no modification by GooseyArc)",
+        "copyrightNotice": "retain notices: none beyond the licence (no NOTICE file in any packaged artifact)",
+        "relinking": "not required",
+        "licenceTextInPackage": "required (Apache-2.0 §4(a)): licenses/Apache-2.0.txt is copied into assets/notices/licenses/ and shown on both licence pages",
+        "commercialUse": "allowed; trademark use not granted (§6)"
+      }
+    },
+    {
+      "id": "llvm-libcxx",
+      "name": "LLVM libc++ (Android NDK)",
+      "name_zh": "LLVM libc++（Android NDK）",
+      "kind": "native-runtime",
+      "scope": "shipped",
+      "group": "library",
+      "purpose": "C++ standard library (libc++, libc++abi) with the LLVM unwinder and compiler-rt builtins, statically linked into libga_runtime.so and libga_mockcore.so",
+      "purpose_zh": "C++ 标准库（libc++、libc++abi）及 LLVM 展开库、compiler-rt 内建函数，静态链接进 libga_runtime.so 与 libga_mockcore.so",
+      "version": "NDK r28c (28.2.13676358)",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "licenseFiles": [
+        "Apache-2.0-WITH-LLVM-exception.txt",
+        "LLVM-runtimes-NOTICE-NDK-r28c.txt"
+      ],
+      "copyright": "LLVM Project contributors",
+      "source": "https://android.googlesource.com/toolchain/llvm-project",
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion.",
+        "obtainedFrom": "Android SDK Manager"
+      },
+      "obligations": {
+        "linking": "static (c++_static) into libga_runtime.so and libga_mockcore.so; unmodified",
+        "sourceOffer": "not required by Apache-2.0 WITH LLVM-exception",
+        "modificationNotice": "not applicable",
+        "copyrightNotice": "LLVM exception waives §4(a)(b)(d) for portions embedded in object code; the legacy NCSA/MIT parts ask to reproduce the copyright notice in documentation for binary distribution - done (both licence files in assets and on the licence page)",
+        "relinking": "not required",
+        "licenceTextInPackage": "licenses/Apache-2.0-WITH-LLVM-exception.txt and licenses/LLVM-runtimes-NOTICE-NDK-r28c.txt in assets",
+        "commercialUse": "allowed"
+      }
+    },
+    {
+      "id": "wordmark-noto-sans-sc",
+      "name": "Noto Sans SC glyph outlines (GooseyArc wordmark)",
+      "name_zh": "Noto Sans SC 字形轮廓（GooseyArc 字标）",
+      "kind": "font",
+      "scope": "shipped",
+      "group": "brand",
+      "purpose": "Outlines of the letters 'GooseyArc' (weight 900) converted to vector artwork; the font file itself is not distributed",
+      "purpose_zh": "“GooseyArc”字母（字重 900）的轮廓转换成矢量图形；不分发字体文件本身",
+      "version": "Noto Sans SC, weight 900 (wordmark outlines matching Noto Sans CJK Sans2.004)",
+      "license": "OFL-1.1",
+      "licenseFiles": [
+        "OFL-1.1-NotoSansSC.txt"
+      ],
+      "copyright": "Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'",
+      "source": "https://github.com/notofonts/noto-cjk",
+      "paths": [
+        "brand/svg/wordmark.svg",
+        "brand/android/ga_wordmark.xml",
+        "docs/brand/OFL-NotoSansSC.txt"
+      ],
+      "modifications": "Glyph outlines extracted and converted to SVG / Android vector paths (GA-A-010)",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), component evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. The owner explicitly confirmed the limited scope of Noto Sans SC wordmark outlines, inih, FatFs and xxHash. Existing artwork and component revisions only, with notices retained. Recheck the final build. No parent-core, brand, legal or application release approval.",
+        "releaseChecks": [
+          "Check that final packages still contain outlines only and retain the OFL notice. Reassess any embedded, modified or redistributed font."
+        ],
+        "separateReview": {
+          "questions": [
+            "Trademark review"
+          ],
+          "scope": "Combined brand and trademarks"
+        }
+      },
+      "obligations": {
+        "linking": "Wordmark outlines only, no font software distributed.",
+        "sourceOffer": "Keep the artwork source with the corresponding source.",
+        "modificationNotice": "No modified font included. Reassess if the font itself is shipped.",
+        "copyrightNotice": "Preserve Adobe attribution and OFL notice. No claim to reserved font names.",
+        "relinking": "n/a",
+        "licenceTextInPackage": "OFL-1.1-NotoSansSC.txt",
+        "commercialUse": "Existing artwork only. The logo and trademark require separate clearance."
+      }
+    },
+    {
+      "id": "brand-artwork",
+      "name": "Goose-head logo, launcher icon and splash artwork",
+      "name_zh": "鹅头 Logo、启动器图标与启动画面",
+      "kind": "brand",
+      "scope": "shipped",
+      "group": "brand",
+      "purpose": "Brand artwork GA-A-009, re-vectorised from the owner's reference image GA-A-008 by tools/brand/build_brand.py",
+      "purpose_zh": "品牌素材 GA-A-009，由 tools/brand/build_brand.py 依据负责人提供的参考图 GA-A-008 重新矢量化",
+      "version": "D-036 (2026-11-30)",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Copyright © 2026 Little Goosey",
+      "source": "Owner-generated reference GA-A-008 and project vector artwork GA-A-009. See ASSET_LICENSES.md.",
+      "paths": [
+        "brand/**",
+        "app/src/main/res/drawable/ic_launcher_*.xml",
+        "app/src/main/res/mipmap-anydpi-v26/*.xml",
+        "docs/brand/BRAND_ASSETS.md"
+      ],
+      "modifications": "Goose-head vectorization, wordmark replacement and visual adjustments.",
+      "status": "PENDING",
+      "conditions": [
+        "Trademark search for the goose-head mark and similarity check against well-known goose characters.",
+        "Decide how GPL-3.0-only distribution of the artwork coexists with trademark protection (trademark policy / separate brand licence)."
+      ],
+      "openQuestions": [
+        "Trademark review",
+        "Artwork and mark policy"
+      ],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), provenance update",
+        "date": "2026-12-14",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "brand-names",
+      "name": "Names 'GooseyArc', '小鹅酱模拟器', 'Little Goosey'",
+      "name_zh": "名称“GooseyArc”“小鹅酱模拟器”“Little Goosey”",
+      "kind": "trademark",
+      "scope": "shipped",
+      "group": "brand",
+      "purpose": "Product and developer names shown in the app, store listings and website",
+      "purpose_zh": "应用、商店与官网中显示的产品名和开发者名",
+      "version": "D-001",
+      "license": null,
+      "licenseFiles": [],
+      "copyright": "n/a (trademark question, not a copyright licence)",
+      "source": "DECISIONS.md D-001",
+      "modifications": "n/a",
+      "status": "PENDING",
+      "conditions": [
+        "Trademark searches in China and the main release regions before the names are fixed.",
+        "Decide whether to file applications and publish a trademark policy for forks (GPL allows redistribution, not use of the marks)."
+      ],
+      "openQuestions": [
+        "Trademark review"
+      ],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "ui-icons",
+      "name": "Interface icons and drawn UI elements",
+      "name_zh": "界面图标与代码绘制的界面元素",
+      "kind": "first-party",
+      "scope": "shipped",
+      "group": "app",
+      "purpose": "Unicode symbols and Compose-drawn cartridges, machine, pads, sheets (GA-A-004, GA-A-012, GA-A-015); synthesized insert click (GA-A-013). No bitmap, font or sound file is packaged.",
+      "purpose_zh": "Unicode 符号与 Compose 代码绘制的卡带、机身、按键、面板（GA-A-004、GA-A-012、GA-A-015）；程序合成的插卡音效（GA-A-013）。不打包任何位图、字体或音频文件",
+      "version": "0.1.0-dev",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Copyright © 2026 Little Goosey",
+      "source": "This repository",
+      "modifications": "n/a",
+      "status": "CONDITIONAL",
+      "conditions": [
+        "A separate expression review is required for the measured control layout, proportions and colours.",
+        "androidx.compose.material:material-icons-core is packaged transitively (Apache-2.0, covered by the AndroidX entry); no Material icon is currently referenced by the UI."
+      ],
+      "openQuestions": [
+        "Design expression review"
+      ],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), provenance update",
+        "date": "2026-12-14",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "dex-fictional-data",
+      "name": "Dex fictional test data",
+      "name_zh": "图鉴虚构测试数据",
+      "kind": "data",
+      "scope": "internal",
+      "group": "data",
+      "purpose": "Six invented entries used to develop the Dex screen (GA-A-016); contains no official data, names or images",
+      "purpose_zh": "用于开发图鉴页面的 6 条虚构条目（GA-A-016），不含任何官方数据、名称或图片",
+      "version": "0.1.0-dev",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "GooseyArc contributors",
+      "source": "app/src/internalFixtures/kotlin/xyz/goosegba/arc/FictionalDexSource.kt",
+      "paths": [
+        "app/src/internalFixtures/kotlin/xyz/goosegba/arc/FictionalDexSource.kt",
+        "docs/dex/**"
+      ],
+      "modifications": "n/a",
+      "status": "CONDITIONAL",
+      "conditions": [
+        "Debug and local optimized tests only. Recheck rights and approval before any distribution of the sample data."
+      ],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "test-evidence",
+      "name": "Test screenshots, recordings and generated test files",
+      "name_zh": "测试截图、录像与生成的测试文件",
+      "kind": "test-asset",
+      "scope": "internal",
+      "group": "test",
+      "purpose": "Evidence captured from debug builds (MockCore patterns, demo entries); test ROM-like files are generated by tools/make_test_roms.py and are not committed",
+      "purpose_zh": "debug 构建上截取的证据（MockCore 图案、演示条目）；类 ROM 测试文件由 tools/make_test_roms.py 生成，不入库",
+      "version": "phase1 .. ui-batch4",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "GooseyArc contributors",
+      "source": "docs/test-evidence/ in this repository",
+      "paths": [
+        "docs/test-evidence/**"
+      ],
+      "modifications": "n/a",
+      "status": "CONDITIONAL",
+      "conditions": [
+        "Raw evidence stays internal. Separate rights and privacy review is required for any selected store images."
+      ],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "gradle-wrapper",
+      "name": "Gradle Wrapper",
+      "name_zh": "Gradle Wrapper",
+      "kind": "build-tool",
+      "scope": "source",
+      "group": "build",
+      "purpose": "gradlew, gradlew.bat and gradle-wrapper.jar generated by 'gradle wrapper --gradle-version 8.14.3'",
+      "purpose_zh": "由 gradle wrapper --gradle-version 8.14.3 生成的 gradlew、gradlew.bat、gradle-wrapper.jar",
+      "version": "8.14.3",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "Gradle Inc. and the original author or authors",
+      "source": "https://github.com/gradle/gradle",
+      "paths": [
+        "gradlew",
+        "gradlew.bat",
+        "gradle/wrapper/**"
+      ],
+      "modifications": "none (jar SHA-256 equals the official checksum, enforced by tools/check_independence.py)",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion."
+      },
+      "obligations": {
+        "linking": "not linked; build script in the source package",
+        "sourceOffer": "not required",
+        "modificationNotice": "not applicable (unmodified)",
+        "copyrightNotice": "kept in the files",
+        "relinking": "not applicable",
+        "licenceTextInPackage": "source package contains licenses/Apache-2.0.txt",
+        "commercialUse": "allowed"
+      }
+    },
+    {
+      "id": "licence-texts",
+      "name": "Licence texts",
+      "name_zh": "许可证原文",
+      "kind": "documentation",
+      "scope": "source",
+      "group": "build",
+      "purpose": "Verbatim licence texts in licenses/ and LICENSE (also bundled in the app)",
+      "purpose_zh": "licenses/ 与 LICENSE 中的许可证原文（也随应用打包）",
+      "version": "see licenses/README.md (GPL-3.0 text = gnu.org gpl-3.0.txt since D-133)",
+      "license": "LicenseRef-Licence-Text",
+      "licenseFiles": [],
+      "copyright": "The respective licence stewards (FSF, ASF, LLVM, SIL, Google)",
+      "source": "see licenses/README.md",
+      "paths": [
+        "LICENSE",
+        "licenses/**"
+      ],
+      "modifications": "none (verbatim)",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion."
+      },
+      "obligations": {
+        "linking": "not code",
+        "sourceOffer": "n/a",
+        "modificationNotice": "n/a (verbatim; the two quote collections PublicDomain-declarations.txt and Gary-Brown-CRC32.txt say which file each quote comes from)",
+        "copyrightNotice": "n/a",
+        "relinking": "n/a",
+        "licenceTextInPackage": "these ARE the texts; copied into assets/notices/licenses/",
+        "commercialUse": "n/a"
+      }
+    },
+    {
+      "id": "specifications",
+      "name": "Owner-supplied specification package",
+      "name_zh": "负责人提供的规格文件包",
+      "kind": "documentation",
+      "scope": "internal",
+      "group": "internal",
+      "purpose": "Internal requirements. Excluded from development source packages.",
+      "purpose_zh": "内部需求资料，不随开发源码发布。",
+      "version": "Internal",
+      "license": "LicenseRef-GooseyArc-Internal",
+      "licenseFiles": [],
+      "copyright": "Project owner",
+      "source": "Internal documentation",
+      "paths": [
+        "docs/specifications/**"
+      ],
+      "modifications": "none (read-only)",
+      "status": "PENDING",
+      "conditions": [
+        "Owner decides whether these files are excluded from the public source package (they are not needed to build). Until then SOURCE_RELEASE.md excludes them."
+      ],
+      "openQuestions": [
+        "Design expression review"
+      ],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "project-docs",
+      "name": "Project documentation",
+      "name_zh": "项目文档",
+      "kind": "documentation",
+      "scope": "source",
+      "group": "build",
+      "purpose": "Markdown documents written for this project (rules, decisions, audit, reports)",
+      "purpose_zh": "本项目编写的 Markdown 文档（规则、决策、审计、报告）",
+      "version": "0.1.0-dev",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Copyright © 2026 Little Goosey",
+      "source": "This repository",
+      "paths": [
+        "*.md",
+        "docs/**",
+        "compliance/**",
+        "REUSE.toml",
+        ".github/**",
+        ".claude/**",
+        ".gitattributes",
+        ".gitignore",
+        "third_party/melonds/UPSTREAM.md",
+        "third_party/melonds/UPSTREAM.sha256",
+        "third_party/melonds/GOOSEYARC_MODIFICATIONS.md",
+        "MELONDS-FILES.csv",
+        "TEAKRA-CHANGES.csv",
+        "SHA256SUMS.txt"
+      ],
+      "modifications": "n/a",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. Owner confirmed authorship and contribution scope for the original program, both original adapters and project build documentation, authorized commercial use, modification, compilation and GPL-3.0-only source distribution within the rights held, and selected Copyright © 2026 Little Goosey. Third-party materials, trademarks, artwork, visual-design review and binary release are separate.",
+        "releaseChecks": [
+          "Verify the exact distribution files, source mapping, notices and source retrieval for the release. No permission to distribute an application binary is implied.",
+          "Review the selected documents and metadata for private data before publishing any source archive."
+        ]
+      },
+      "obligations": {
+        "linking": "Not linked",
+        "sourceOffer": "Keep the corresponding source and required build inputs available under GPL-3.0-only.",
+        "modificationNotice": "Keep licence and attribution. Identify changes and their dates on modified versions.",
+        "copyrightNotice": "Use the owner-selected credit for original portions and retain upstream author notices.",
+        "relinking": "n/a",
+        "licenceTextInPackage": "GPL-3.0.txt",
+        "commercialUse": "Original parts under GPL-3.0-only, without further restrictions."
+      }
+    },
+    {
+      "id": "build-android-gradle-plugin",
+      "name": "Android Gradle Plugin, Kotlin Gradle Plugin, Compose compiler, KSP, Room compiler",
+      "name_zh": "Android Gradle 插件、Kotlin Gradle 插件、Compose 编译器、KSP、Room 编译器",
+      "kind": "build-tool",
+      "scope": "build",
+      "group": "build",
+      "purpose": "Build toolchain (not redistributed)",
+      "purpose_zh": "构建工具链（不再分发）",
+      "version": "AGP 8.11.1; Kotlin 2.2.0; KSP 2.2.0-2.0.2; Room 2.7.2",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "Google LLC; JetBrains s.r.o.",
+      "source": "Google Maven / Maven Central / Gradle Plugin Portal",
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion."
+      },
+      "obligations": {
+        "linking": "build / test tool only; not linked into and not redistributed with any package",
+        "sourceOffer": "not applicable (not distributed)",
+        "modificationNotice": "not applicable",
+        "copyrightNotice": "not applicable (not distributed)",
+        "relinking": "not applicable",
+        "licenceTextInPackage": "not required",
+        "commercialUse": "use of the tool is allowed; the tool's licence does not reach the APK"
+      }
+    },
+    {
+      "id": "build-gradle",
+      "name": "Gradle",
+      "name_zh": "Gradle",
+      "kind": "build-tool",
+      "scope": "build",
+      "group": "build",
+      "purpose": "Build system",
+      "purpose_zh": "构建系统",
+      "version": "8.14.3",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "Apache-2.0.txt"
+      ],
+      "copyright": "Gradle Inc.",
+      "source": "https://services.gradle.org",
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion."
+      },
+      "obligations": {
+        "linking": "build / test tool only; not linked into and not redistributed with any package",
+        "sourceOffer": "not applicable (not distributed)",
+        "modificationNotice": "not applicable",
+        "copyrightNotice": "not applicable (not distributed)",
+        "relinking": "not applicable",
+        "licenceTextInPackage": "not required",
+        "commercialUse": "use of the tool is allowed; the tool's licence does not reach the APK"
+      }
+    },
+    {
+      "id": "build-jdk",
+      "name": "Eclipse Temurin JDK",
+      "name_zh": "Eclipse Temurin JDK",
+      "kind": "build-tool",
+      "scope": "build",
+      "group": "build",
+      "purpose": "Java toolchain for Gradle and Kotlin compilation (not redistributed)",
+      "purpose_zh": "Gradle 与 Kotlin 编译用的 Java 工具链（不再分发）",
+      "version": "17.0.21.1+2",
+      "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+      "licenseFiles": [],
+      "copyright": "Oracle and/or its affiliates; Eclipse Adoptium contributors",
+      "source": "https://adoptium.net",
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion."
+      },
+      "obligations": {
+        "linking": "build / test tool only; not linked into and not redistributed with any package",
+        "sourceOffer": "not applicable (not distributed)",
+        "modificationNotice": "not applicable",
+        "copyrightNotice": "not applicable (not distributed)",
+        "relinking": "not applicable",
+        "licenceTextInPackage": "not required",
+        "commercialUse": "use of the tool is allowed; the tool's licence does not reach the APK"
+      }
+    },
+    {
+      "id": "build-android-sdk",
+      "name": "Android SDK, build-tools, platform-tools, NDK r28c, CMake 3.22.1",
+      "name_zh": "Android SDK、build-tools、platform-tools、NDK r28c、CMake 3.22.1",
+      "kind": "build-tool",
+      "scope": "build",
+      "group": "build",
+      "purpose": "Platform SDK and native toolchain (libc++ from the NDK is listed separately because it is linked into the app)",
+      "purpose_zh": "平台 SDK 与原生工具链（NDK 中的 libc++ 会链接进应用，单独列出）",
+      "version": "platform 36; build-tools 36.0.0; NDK 28.2.13676358; CMake 3.22.1",
+      "license": "LicenseRef-Android-SDK-License",
+      "licenseFiles": [],
+      "copyright": "Google LLC; Kitware (CMake, BSD-3-Clause)",
+      "source": "https://dl.google.com",
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion."
+      },
+      "obligations": {
+        "linking": "build / test tool only; not linked into and not redistributed with any package",
+        "sourceOffer": "not applicable (not distributed)",
+        "modificationNotice": "not applicable",
+        "copyrightNotice": "not applicable (not distributed)",
+        "relinking": "not applicable",
+        "licenceTextInPackage": "not required",
+        "commercialUse": "use of the tool is allowed; the tool's licence does not reach the APK"
+      }
+    },
+    {
+      "id": "build-test-libs",
+      "name": "JUnit 4, AndroidX Test, Compose UI Test",
+      "name_zh": "JUnit 4、AndroidX Test、Compose UI Test",
+      "kind": "build-tool",
+      "scope": "build",
+      "group": "build",
+      "purpose": "Unit and instrumented tests only (test APKs are never distributed)",
+      "purpose_zh": "仅用于单元测试与仪器测试（测试 APK 不对外分发）",
+      "version": "JUnit 4.13.2; Hamcrest 1.3; androidx.test runner 1.6.2, core 1.6.1, ext-junit 1.2.1; espresso 3.5.0 (resolved; the catalog pins 3.6.1 but it is not on the resolved classpath); compose ui-test 1.8.3; kotlinx-coroutines-test 1.10.2",
+      "license": "EPL-1.0 AND BSD-3-Clause AND Apache-2.0",
+      "licenseFiles": [],
+      "copyright": "JUnit contributors; The Android Open Source Project",
+      "source": "Maven Central / Google Maven",
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion."
+      },
+      "obligations": {
+        "linking": "build / test tool only; not linked into and not redistributed with any package",
+        "sourceOffer": "not applicable (not distributed)",
+        "modificationNotice": "not applicable",
+        "copyrightNotice": "not applicable (not distributed)",
+        "relinking": "not applicable",
+        "licenceTextInPackage": "not required",
+        "commercialUse": "use of the tool is allowed; the tool's licence does not reach the APK"
+      }
+    },
+    {
+      "id": "build-python",
+      "name": "Python (standard library only)",
+      "name_zh": "Python（仅标准库）",
+      "kind": "build-tool",
+      "scope": "build",
+      "group": "build",
+      "purpose": "Runs tools/*.py; scripts use the standard library only",
+      "purpose_zh": "运行 tools/*.py；脚本只用标准库",
+      "version": "Python 3.8.9; fontTools 4.57.0; numpy 1.24.4; opencv-python-headless 4.10.0.84; Pillow 10.4.0",
+      "license": "PSF-2.0 AND MIT AND BSD-3-Clause AND Apache-2.0 AND HPND",
+      "licenseFiles": [],
+      "copyright": "Python Software Foundation",
+      "source": "https://www.python.org",
+      "modifications": "none",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": "D-133 section 5.1. Delegated evidence review by an AI agent. No personal item signature or legal opinion."
+      },
+      "obligations": {
+        "linking": "build / test tool only; not linked into and not redistributed with any package",
+        "sourceOffer": "not applicable (not distributed)",
+        "modificationNotice": "not applicable",
+        "copyrightNotice": "not applicable (not distributed)",
+        "relinking": "not applicable",
+        "licenceTextInPackage": "not required",
+        "commercialUse": "use of the tool is allowed; the tool's licence does not reach the APK"
+      }
+    },
+    {
+      "id": "data-pokeapi",
+      "name": "PokéAPI data",
+      "name_zh": "PokéAPI 数据",
+      "kind": "data-source",
+      "scope": "not-shipped",
+      "group": "data",
+      "purpose": "Possible future data source for the Dex (DEX-006). Not integrated, not downloaded, no network permission.",
+      "purpose_zh": "图鉴将来可能的数据源（DEX-006）。未接入、未下载、无网络权限",
+      "version": "n/a",
+      "license": "LicenseRef-PokeAPI-Data-Pending",
+      "licenseFiles": [],
+      "copyright": "Data describes works of third parties; rights in names, text and images rest with their owners",
+      "source": "https://pokeapi.co",
+      "detectContent": [
+        "(?i)pokeapi\\.co",
+        "(?i)raw\\.githubusercontent\\.com/PokeAPI"
+      ],
+      "detectContentIgnore": [
+        "compliance/**",
+        "docs/**",
+        "*.md",
+        "tools/check_licenses.py",
+        "core/i18n/**"
+      ],
+      "modifications": "n/a",
+      "status": "PENDING",
+      "conditions": [
+        "Permission has not been established. Do not include."
+      ],
+      "openQuestions": [
+        "Third-party data rights"
+      ],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "data-pokemon-artwork",
+      "name": "Pokémon sprites and related artwork",
+      "name_zh": "宝可梦精灵图片及相关素材",
+      "kind": "data-source",
+      "scope": "not-shipped",
+      "group": "data",
+      "purpose": "Images, names and texts of the Pokémon franchise that a future Dex could show. Not integrated: the Dex uses fictional data only.",
+      "purpose_zh": "将来的图鉴可能显示的宝可梦图片、名称和文字。未接入：图鉴目前只使用虚构数据。",
+      "version": "n/a",
+      "license": "LicenseRef-PokeAPI-Data-Pending",
+      "licenseFiles": [],
+      "copyright": "Rights rest with their respective owners; no licence has been obtained",
+      "source": "n/a (not obtained)",
+      "detectContent": [
+        "(?i)sprites/pokemon/",
+        "(?i)official-artwork"
+      ],
+      "detectContentIgnore": [
+        "compliance/**",
+        "docs/**",
+        "*.md",
+        "tools/check_licenses.py",
+        "core/i18n/**"
+      ],
+      "modifications": "n/a",
+      "status": "PENDING",
+      "conditions": [
+        "Not integrated. Owner and legal confirmation of rights required before use."
+      ],
+      "openQuestions": [
+        "Third-party data rights"
+      ],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "core-mgba",
+      "name": "mGBA",
+      "name_zh": "mGBA",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "GB / GBC / GBA emulator core (libga_mgba.so, debug builds only).",
+      "purpose_zh": "GB / GBC / GBA 模拟器核心（libga_mgba.so，仅调试构建）",
+      "version": "0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2)",
+      "license": "MPL-2.0",
+      "licenseFiles": [
+        "MPL-2.0.txt"
+      ],
+      "copyright": "Copyright (c) 2013-2022 Jeffrey Pfau and contributors",
+      "source": "https://github.com/mgba-emu/mgba",
+      "paths": [
+        "third_party/mgba/**",
+        "cores/mgba/src/main/cpp/version.c"
+      ],
+      "modifications": "GooseyArc removed the MSVC-only constructor macro in include/mgba-util/common.h on 2026-12-14. The Android branch is unchanged. GooseyArc adds cores/mgba (adapter + build script); version.c is the generated form of upstream src/core/version.c.in with the tag values.",
+      "status": "PENDING",
+      "conditions": [
+        "Internal development and local testing only. Not approved for public release.",
+        "Verify covered source availability and recipient instructions for this build under MPL-2.0, including the actual modifications and any separately licensed bundled parts.",
+        "Release packages must not contain libga_mgba.so (app uses debugImplementation; checked by the release build)."
+      ],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/mgba-emu/mgba, tag 0.10.5, commit 26b7884bc25a5933960f3cdcd98bac1ae14d42e2",
+        "licenceCompatibility": "Review of combined distribution remains open. Retain the original terms of every component.",
+        "internalDevelopment": "APPROVED by owner for internal development, compilation and local tests only (2026-12-01).",
+        "publicRelease": "NOT_APPROVED: no public distribution of any package containing this core."
+      },
+      "openQuestions": [
+        "Combination and source review"
+      ],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      },
+      "obligations": {
+        "linking": "upstream source compiled (static) into libga_mgba.so together with the GPL-3.0-only adapter; the .so is dlopen'ed by libga_runtime.so; debug / internal builds only",
+        "sourceOffer": "MPL-2.0 §3.2(a): source of the MPL files with every executable; covered by the complete GPL corresponding source of the internal build",
+        "modificationNotice": "See third_party/mgba/UPSTREAM.md and the dated header for the MSVC exclusion. version.c is the generated template output.",
+        "copyrightNotice": "keep upstream notices including the edited header. The licence page lists mGBA with MPL-2.0 text",
+        "relinking": "not an MPL requirement",
+        "licenceTextInPackage": "MPL-2.0.txt (§3.2(a) requires informing recipients how to obtain the source and the licence)",
+        "commercialUse": "allowed under MPL-2.0 subject to compliance. Current distribution not approved."
+      }
+    },
+    {
+      "id": "mgba-blip-buf",
+      "name": "blip_buf 1.1.0 (bundled in mGBA)",
+      "name_zh": "blip_buf 1.1.0（mGBA 内附）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "Audio resampler used by mGBA.",
+      "purpose_zh": "mGBA 使用的音频重采样器",
+      "version": "as bundled in mGBA 0.10.5",
+      "license": "LGPL-2.1-or-later",
+      "licenseFiles": [
+        "LGPL-2.1.txt"
+      ],
+      "copyright": "Copyright (C) 2003-2009 Shay Green",
+      "source": "https://github.com/mgba-emu/mgba (src/third-party)",
+      "paths": [
+        "third_party/mgba/src/third-party/blip_buf/**",
+        "third_party/mgba/include/mgba/core/blip_buf.h"
+      ],
+      "modifications": "None",
+      "status": "PENDING",
+      "conditions": [
+        "Part of the mGBA internal-test integration; same release restrictions as core-mgba.",
+        "Keep the LGPL-2.1-or-later file notice and licence text together.",
+        "Linking: blip_buf.c is compiled from source into libga_mgba.so (no separate library). The complete corresponding source of libga_mgba.so (third_party/mgba, cores/mgba, engine/abi, build scripts) is kept so the library can be rebuilt with a modified blip_buf (LGPL-2.1 section 6). Combination with MPL-2.0 and GPL-3.0-only subject to legal review."
+      ],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/mgba-emu/mgba, tag 0.10.5, commit 26b7884bc25a5933960f3cdcd98bac1ae14d42e2",
+        "licenceCompatibility": "Review of combined distribution remains open. Retain the original terms of every component.",
+        "internalDevelopment": "APPROVED by owner for internal development, compilation and local tests only (2026-12-01).",
+        "publicRelease": "NOT_APPROVED: no public distribution of any package containing this core."
+      },
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      },
+      "obligations": {
+        "linking": "static, compiled from source into libga_mgba.so",
+        "sourceOffer": "LGPL-2.1 §6: complete source of the library (and of the work that uses it, for relinking) - met by the internal-build source pack",
+        "modificationNotice": "none (unmodified)",
+        "copyrightNotice": "keep notices",
+        "relinking": "LGPL-2.1 §6(a): user must be able to rebuild libga_mgba.so with a modified blip_buf - met by shipping all sources and build scripts (distribution review pending)",
+        "licenceTextInPackage": "LGPL-2.1.txt",
+        "commercialUse": "allowed; LGPL-2.1 §8 termination question, see review.d133"
+      }
+    },
+    {
+      "id": "mgba-inih",
+      "name": "inih (bundled in mGBA)",
+      "name_zh": "inih（mGBA 内附）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "INI parser used by mGBA configuration.",
+      "purpose_zh": "mGBA 配置使用的 INI 解析器",
+      "version": "as bundled in mGBA 0.10.5",
+      "license": "BSD-3-Clause",
+      "licenseFiles": [
+        "BSD-3-Clause-inih.txt"
+      ],
+      "copyright": "Copyright (c) 2009, Ben Hoyt (LICENSE.txt), Copyright (C) 2009-2020, Ben Hoyt (ini.c and ini.h)",
+      "source": "https://github.com/mgba-emu/mgba (src/third-party)",
+      "paths": [
+        "third_party/mgba/src/third-party/inih/**"
+      ],
+      "modifications": "None",
+      "status": "APPROVED",
+      "conditions": [],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/mgba-emu/mgba, tag 0.10.5, commit 26b7884bc25a5933960f3cdcd98bac1ae14d42e2",
+        "licenceCompatibility": "Review of combined distribution remains open. Retain the original terms of every component.",
+        "internalDevelopment": "APPROVED by owner for internal development, compilation and local tests only (2026-12-01).",
+        "publicRelease": "NOT_APPROVED: no public distribution of any package containing this core."
+      },
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), component evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. The owner explicitly confirmed the limited scope of Noto Sans SC wordmark outlines, inih, FatFs and xxHash. Existing artwork and component revisions only, with notices retained. Recheck the final build. No parent-core, brand, legal or application release approval.",
+        "releaseChecks": [
+          "Verify corresponding source, original notices and complete file-level credits in the final package when the parent core is cleared for distribution."
+        ]
+      },
+      "obligations": {
+        "linking": "static into libga_mgba.so",
+        "sourceOffer": "not required by BSD-3-Clause (included in the GPL source pack anyway)",
+        "modificationNotice": "none",
+        "copyrightNotice": "required for binary redistribution: licence page + BSD-3-Clause-inih.txt",
+        "relinking": "not required",
+        "licenceTextInPackage": "BSD-3-Clause-inih.txt",
+        "commercialUse": "allowed; no endorsement"
+      }
+    },
+    {
+      "id": "mgba-hash-crc32",
+      "name": "CRC-32 (Gary S. Brown) and MurmurHash3 / mingw getopt.h (public domain) in mGBA",
+      "name_zh": "mGBA 内附的 CRC-32（Gary S. Brown）与 MurmurHash3、mingw getopt.h（公有领域）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "Three mGBA files that are not (only) MPL-2.0: src/util/crc32.c (Gary S. Brown CRC table, 'use ... as desired without restriction'), src/util/hash.c (MurmurHash3, public domain), include/mgba-util/platform/windows/getopt.h (mingw-w64, public domain; Windows only, not compiled). crc32.c and hash.c are compiled into libga_mgba.so.",
+      "purpose_zh": "mGBA 中不（仅）适用 MPL-2.0 的三个文件：src/util/crc32.c（Gary S. Brown 的 CRC 表，“可不受限制地使用”）、src/util/hash.c（MurmurHash3，公有领域）、include/mgba-util/platform/windows/getopt.h（mingw-w64，公有领域；仅 Windows，不编译）。前两个编译进 libga_mgba.so",
+      "version": "as bundled in mGBA 0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2)",
+      "license": "MPL-2.0 AND LicenseRef-Gary-Brown-CRC32 AND LicenseRef-PublicDomain",
+      "licenseFiles": [
+        "MPL-2.0.txt",
+        "Gary-Brown-CRC32.txt",
+        "PublicDomain-declarations.txt"
+      ],
+      "copyright": "CRC table: Copyright (C) 1986 Gary S. Brown; MurmurHash3: Austin Appleby (public domain); getopt.h: mingw-w64 (public domain); mGBA changes: Jeffrey Pfau and contributors",
+      "source": "https://github.com/mgba-emu/mgba (tag 0.10.5)",
+      "paths": [
+        "third_party/mgba/src/util/crc32.c",
+        "third_party/mgba/src/util/hash.c",
+        "third_party/mgba/include/mgba-util/platform/windows/getopt.h"
+      ],
+      "modifications": "None (upstream files byte-identical to the tag)",
+      "status": "PENDING",
+      "conditions": [
+        "Part of the mGBA internal-test integration; same release restriction as core-mgba.",
+        "REUSE.toml labelled these files MPL-2.0 only; corrected to their actual notices. The parts written by mGBA (no per-file MPL notice) are taken to fall under mGBA's repository-level MPL-2.0 LICENSE (MPL-2.0 Exhibit A allows the notice in a LICENSE file) - inference, legal review pending.",
+        "Public-domain dedications may not be effective in every jurisdiction; legal review must confirm that the declarations amount at least to an unrestricted permission."
+      ],
+      "obligations": {
+        "linking": "crc32.c and hash.c static into libga_mgba.so; getopt.h not compiled",
+        "sourceOffer": "with the mGBA source (MPL part)",
+        "modificationNotice": "none",
+        "copyrightNotice": "keep the Gary S. Brown line (licence page: Gary-Brown-CRC32.txt)",
+        "relinking": "not required",
+        "licenceTextInPackage": "Gary-Brown-CRC32.txt, PublicDomain-declarations.txt, MPL-2.0.txt",
+        "commercialUse": "allowed by the notices; public release blocked with core-mgba"
+      },
+      "openQuestions": [
+        "Combination and source review"
+      ],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/mgba-emu/mgba, tag 0.10.5, commit 26b7884bc25a5933960f3cdcd98bac1ae14d42e2",
+        "licenceCompatibility": "Review of combined distribution remains open. Retain the original terms of every component.",
+        "internalDevelopment": "APPROVED by owner for internal development, compilation and local tests only (2026-12-01).",
+        "publicRelease": "NOT_APPROVED: no public distribution of any package containing this core."
+      },
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "mgba-adapter",
+      "name": "GooseyArc mGBA adapter",
+      "name_zh": "GooseyArc mGBA 适配层",
+      "kind": "first-party",
+      "scope": "internal-test",
+      "group": "app",
+      "purpose": "Implements the GooseyArc core ABI on mGBA's public API; build script; self-made test programs.",
+      "purpose_zh": "基于 mGBA 公开接口实现 GooseyArc 核心 ABI；构建脚本",
+      "version": "0.1.0-dev",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Copyright © 2026 Little Goosey",
+      "source": "cores/mgba/ in this repository",
+      "paths": [
+        "cores/mgba/**"
+      ],
+      "modifications": "n/a (original work)",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. Owner confirmed authorship and contribution scope for the original program, both original adapters and project build documentation, authorized commercial use, modification, compilation and GPL-3.0-only source distribution within the rights held, and selected Copyright © 2026 Little Goosey. Third-party materials, trademarks, artwork, visual-design review and binary release are separate.",
+        "releaseChecks": [
+          "Verify the exact distribution files, source mapping, notices and source retrieval for the release. No permission to distribute an application binary is implied.",
+          "Retain the separate core approval and linkage review."
+        ]
+      },
+      "review": {
+        "publicRelease": "NOT_APPROVED: parent core and final package remain independently gated."
+      },
+      "obligations": {
+        "linking": "Compiled into libga_mgba.so. Parent core still restricted to internal testing.",
+        "sourceOffer": "Keep the corresponding source and required build inputs available under GPL-3.0-only.",
+        "modificationNotice": "Keep licence and attribution. Identify changes and their dates on modified versions.",
+        "copyrightNotice": "Use the owner-selected credit for original portions and retain upstream author notices.",
+        "relinking": "Preserve the separate LGPL relink materials for linked components.",
+        "licenceTextInPackage": "GPL-3.0.txt",
+        "commercialUse": "Original parts under GPL-3.0-only, without further restrictions."
+      }
+    },
+    {
+      "id": "m2m100-418m",
+      "name": "M2M100 418M",
+      "name_zh": "M2M100 418M",
+      "kind": "data",
+      "scope": "internal-test",
+      "group": "data",
+      "purpose": "Local translation weights, BPE vocabulary and language IDs for the dual candidate",
+      "purpose_zh": "双核候选离线翻译权重、BPE 词表和语言标识",
+      "version": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
+      "license": "MIT",
+      "licenseFiles": [
+        "MIT-M2M100.txt"
+      ],
+      "copyright": "Copyright (c) Facebook, Inc. and its affiliates.",
+      "source": "https://huggingface.co/facebook/m2m100_418M/tree/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
+      "modifications": "GooseyArc 2026-12-13. Row-wise INT8 weights, FP32 offsets and scales, four language IDs, repacked BPE scores and dictionary. See tools/translation/model-origin.json.",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), delegated model licence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. D-133 §5.1 delegation (written delegation dated 2026-12-12). Codex verified the ordinary MIT component conditions as delegated. This records an agent review, not a personal signature by the owner, legal advice, training-data clearance or production approval. Scope remains internal-test.",
+        "obtainedFrom": "https://huggingface.co/facebook/m2m100_418M/tree/55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636"
+      }
+    },
+    {
+      "id": "braille-ml-v2",
+      "name": "MultilabelBrailleOCR base_ml_model_v2",
+      "name_zh": "六点盲文单格分类模型",
+      "kind": "data",
+      "scope": "internal-test",
+      "group": "data",
+      "purpose": "Classification of six-dot game glyphs",
+      "purpose_zh": "游戏六点盲文单格分类",
+      "version": "ac4141943cf026c3cba247ec40cf653e349cb995",
+      "license": "MIT",
+      "licenseFiles": [
+        "MIT-Braille.txt"
+      ],
+      "copyright": "Copyright (c) 2025 Wicus van der Linden",
+      "source": "https://github.com/WvdL12/MultilabelBrailleOCR/tree/ac4141943cf026c3cba247ec40cf653e349cb995",
+      "modifications": "GooseyArc 2026-12-13. Repacked numeric weights for local inference. tools/translation/braille-origin.json",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), delegated model licence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. D-133 §5.1 delegation (written delegation dated 2026-12-12). Codex verified the ordinary MIT component conditions as delegated. This records an agent review, not a personal signature by the owner, legal advice, training-data clearance or production approval. Scope remains internal-test.",
+        "obtainedFrom": "https://github.com/WvdL12/MultilabelBrailleOCR/tree/ac4141943cf026c3cba247ec40cf653e349cb995"
+      }
+    },
+    {
+      "id": "core-melonds",
+      "name": "melonDS",
+      "name_zh": "melonDS",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "Nintendo DS emulator core (libga_melonds.so, internal / debug builds only; NDS mode, interpreter, no JIT).",
+      "purpose_zh": "Nintendo DS 模拟器核心（libga_melonds.so，仅内部 / 调试构建；NDS 模式、解释器、不含 JIT）",
+      "version": "1.1 (b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "license": "GPL-3.0-or-later",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Copyright 2016-2025 melonDS team (Arisotura and contributors); GBACart Flash routines derived from DeSmuME: Copyright (C) 2009 CrazyMax and Copyright (C) 2009-2016 DeSmuME team (GPL-2.0-or-later, used under GPLv3).",
+      "source": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "paths": [
+        "third_party/melonds/**"
+      ],
+      "modifications": "Modified (GPL-3.0 §5(a)): S2 - DSi key constants in src/DSi_AES.cpp, src/DSi.cpp, src/DSi_NAND.cpp set to zero; each changed line is marked and each file carries a dated 'Modified by GooseyArc' notice; list and redacted patch in third_party/melonds/GOOSEYARC_MODIFICATIONS.md and GOOSEYARC_PATCHES/. On 2026-12-13 GooseyArc also updated src/SPU.cpp to free the final output buffer at teardown (D-135, GOOSEYARC_PATCHES/0002-spu-output-release.patch). No other upstream file changed. version.h is generated from src/version.h.in at build time. 2026-12-14: independent SPU coefficient calculation. See GOOSEYARC_MODIFICATIONS.md.",
+      "status": "PENDING",
+      "conditions": [
+        "Internal builds only until the current GooseyArc distribution and corresponding source are approved (tools/check_release_cores.py).",
+        "79 upstream files without a licence header (teakra sources, tiny-AES-c, sha1.hpp, blip_buf.h, melonDLDI, freebios Makefile and .bin ...) are declared in REUSE.toml with the licence of the directory they belong to; the inference requires legal review.",
+        "Retain GPL-3.0 §5(a) dated notices in all modified files, including SPU.cpp, and §5(b) GPL licensing of the combined work.",
+        "Current release: verify complete matching source, build instructions and dated modifications under GPL-3.0 sections 5 and 6. Assess DSi and JIT separately for the code actually included."
+      ],
+      "obligations": {
+        "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only",
+        "sourceOffer": "GPL-3.0 §6: complete corresponding source (third_party/melonds incl. FreeBIOS assembly + Makefile, melonDLDI, cores/melonds, build scripts) with every internal binary - tools/make_source_pack.py --variant internal",
+        "modificationNotice": "required (§5(a)): three S2 files, SPU.cpp and GOOSEYARC_MODIFICATIONS.md, dated 2026-12-13",
+        "copyrightNotice": "keep upstream notices; licence page lists melonDS",
+        "relinking": "no separate GPL rule; complete source + build scripts",
+        "licenceTextInPackage": "GPL-3.0.txt",
+        "commercialUse": "allowed by GPL subject to compliance with the current distribution obligations"
+      },
+      "openQuestions": [
+        "Combination and source review"
+      ],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
+        "licenceCompatibility": "Review of combined distribution remains open. Retain the original terms of every component.",
+        "internalDevelopment": "Internal development only. Review DSi and JIT separately.",
+        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review.",
+        "dsiConstants": "Excluded sensitive constants remain zero in the modified sources. See third_party/melonds/GOOSEYARC_MODIFICATIONS.md. No external distribution clearance."
+      },
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "melonds-freebios",
+      "name": "FreeBIOS (DS ARM7/ARM9 BIOS replacement, in melonDS)",
+      "name_zh": "FreeBIOS（melonDS 内附的 DS ARM7/ARM9 替代 BIOS）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "Free replacement BIOS images compiled into melonDS (src/FreeBIOS.cpp); source: freebios/bios_common.S + Makefile. Not derived from Nintendo's BIOS according to its readme. GooseyArc never asks for or accepts a user BIOS.",
+      "purpose_zh": "编入 melonDS 的免费替代 BIOS（src/FreeBIOS.cpp）；源码 freebios/bios_common.S 与 Makefile。其说明称不源自任天堂 BIOS。GooseyArc 不要求也不接受用户 BIOS",
+      "version": "as bundled in melonDS 1.1",
+      "license": "BSD-2-Clause",
+      "licenseFiles": [
+        "BSD-2-Clause-FreeBIOS.txt"
+      ],
+      "copyright": "Copyright (c) 2013, Gilead Kutnick",
+      "source": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "paths": [
+        "third_party/melonds/freebios/**",
+        "third_party/melonds/src/FreeBIOS.cpp",
+        "third_party/melonds/src/FreeBIOS.h"
+      ],
+      "modifications": "None",
+      "status": "APPROVED",
+      "conditions": [],
+      "obligations": {
+        "linking": "byte arrays in FreeBIOS.cpp compiled into libga_melonds.so",
+        "sourceOffer": "not required by BSD-2-Clause; the preferred form (bios_common.S + Makefile) is part of the GPL corresponding source",
+        "modificationNotice": "none",
+        "copyrightNotice": "required for binary redistribution (clause 2): licence page + BSD-2-Clause-FreeBIOS.txt",
+        "relinking": "n/a",
+        "licenceTextInPackage": "BSD-2-Clause-FreeBIOS.txt",
+        "commercialUse": "allowed"
+      },
+      "openQuestions": [],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
+        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+      },
+      "audit": {
+        "by": "OpenAI Codex, delegated evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "D-133 section 5.1 written delegation and RELEASE-LICENCE-FINAL. Ordinary component review by the agent, not individual owner signature or legal advice. No public product release approval.",
+        "releaseChecks": [
+          "Verify the same files, licence and notice in each new distribution."
+        ],
+        "separateReview": {
+          "questions": [
+            "Combination and source review"
+          ],
+          "scope": "GPL-3.0-only selected. Parent-core combination and binary distribution remain separately gated."
+        }
+      }
+    },
+    {
+      "id": "melonds-fatfs",
+      "name": "FatFs (in melonDS)",
+      "name_zh": "FatFs（melonDS 内附）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "FAT file system module (DLDI / DSi SD / NAND images; not used by the NDS-only frontend but compiled).",
+      "purpose_zh": "FAT 文件系统模块（DLDI / DSi SD / NAND 镜像；NDS 前端不用，但参与编译）",
+      "version": "R0.14b (src/fatfs/00history.txt)",
+      "license": "LicenseRef-FatFs",
+      "licenseFiles": [
+        "FatFs-ChaN.txt"
+      ],
+      "copyright": "Copyright (C) ChaN, 2014 (ffunicode.c), 2018 (ffsystem.c), 2019 (diskio.h), 2021 (ff.c and ff.h)",
+      "source": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "paths": [
+        "third_party/melonds/src/fatfs/**"
+      ],
+      "modifications": "None",
+      "status": "APPROVED",
+      "conditions": [],
+      "obligations": {
+        "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only",
+        "sourceOffer": "not required",
+        "modificationNotice": "none",
+        "copyrightNotice": "source redistribution must keep the notice (kept); binary redistribution needs no notice (licence page lists it anyway)",
+        "relinking": "n/a",
+        "licenceTextInPackage": "FatFs-ChaN.txt (voluntary)",
+        "commercialUse": "allowed"
+      },
+      "openQuestions": [],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
+        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+      },
+      "audit": {
+        "by": "OpenAI Codex (AI agent), component evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. The owner explicitly confirmed the limited scope of Noto Sans SC wordmark outlines, inih, FatFs and xxHash. Existing artwork and component revisions only, with notices retained. Recheck the final build. No parent-core, brand, legal or application release approval.",
+        "releaseChecks": [
+          "Verify corresponding source, original notices and complete file-level credits in the final package when the parent core is cleared for distribution."
+        ],
+        "separateReview": {
+          "questions": [
+            "Combination and source review"
+          ],
+          "scope": "Overall program and final distribution"
+        }
+      }
+    },
+    {
+      "id": "melonds-sha1",
+      "name": "SHA-1 in C (Steve Reid, in melonDS)",
+      "name_zh": "SHA-1 C 实现（Steve Reid，melonDS 内附）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "SHA-1 used by DSi code paths (compiled, not reached in NDS mode).",
+      "purpose_zh": "DSi 路径使用的 SHA-1（参与编译，NDS 模式不执行）",
+      "version": "as bundled in melonDS 1.1",
+      "license": "LicenseRef-PublicDomain AND GPL-3.0-or-later",
+      "licenseFiles": [
+        "PublicDomain-declarations.txt",
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Steve Reid (public domain); sha1.hpp: melonDS team",
+      "source": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "paths": [
+        "third_party/melonds/src/sha1/**"
+      ],
+      "modifications": "None",
+      "status": "PENDING",
+      "conditions": [
+        "Internal builds only until the current GooseyArc distribution and corresponding source are approved (tools/check_release_cores.py).",
+        "sha1.c / sha1.h: '100% Public Domain'; sha1.hpp has no header and is taken as melonDS GPL-3.0-or-later. Public-domain effectiveness: legal review pending."
+      ],
+      "obligations": {
+        "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only",
+        "sourceOffer": "with the melonDS source",
+        "modificationNotice": "none",
+        "copyrightNotice": "none required",
+        "relinking": "n/a",
+        "licenceTextInPackage": "PublicDomain-declarations.txt",
+        "commercialUse": "allowed"
+      },
+      "openQuestions": [
+        "Combination and source review"
+      ],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
+        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+      },
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "melonds-tiny-aes-c",
+      "name": "tiny-AES-c (in melonDS)",
+      "name_zh": "tiny-AES-c（melonDS 内附）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "AES implementation used by DSi code paths (compiled, not reached in NDS mode).",
+      "purpose_zh": "DSi 路径使用的 AES 实现（参与编译，NDS 模式不执行）",
+      "version": "as bundled in melonDS 1.1",
+      "license": "Unlicense",
+      "licenseFiles": [
+        "Unlicense-tiny-AES-c.txt"
+      ],
+      "copyright": "kokke and contributors (released under the Unlicense)",
+      "source": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "paths": [
+        "third_party/melonds/src/tiny-AES-c/**"
+      ],
+      "modifications": "None",
+      "status": "APPROVED",
+      "conditions": [],
+      "obligations": {
+        "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only",
+        "sourceOffer": "not required",
+        "modificationNotice": "none",
+        "copyrightNotice": "none required",
+        "relinking": "n/a",
+        "licenceTextInPackage": "Unlicense-tiny-AES-c.txt (voluntary)",
+        "commercialUse": "allowed"
+      },
+      "openQuestions": [],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
+        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+      },
+      "audit": {
+        "by": "OpenAI Codex, delegated evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "D-133 section 5.1 written delegation and RELEASE-LICENCE-FINAL. Ordinary component review by the agent, not individual owner signature or legal advice. No public product release approval.",
+        "releaseChecks": [
+          "Verify the same files, licence and notice in each new distribution."
+        ],
+        "separateReview": {
+          "questions": [
+            "Combination and source review"
+          ],
+          "scope": "GPL-3.0-only selected. Parent-core combination and binary distribution remain separately gated."
+        }
+      }
+    },
+    {
+      "id": "melonds-xxhash",
+      "name": "xxHash (in melonDS)",
+      "name_zh": "xxHash（melonDS 内附）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "Fast hash used by the melonDS core.",
+      "purpose_zh": "melonDS 核心使用的快速哈希",
+      "version": "0.8.3 (melonDS 1.1)",
+      "license": "BSD-2-Clause",
+      "licenseFiles": [
+        "BSD-2-Clause-xxhash.txt"
+      ],
+      "copyright": "Copyright (C) 2012-2023 Yann Collet (xxhash.c and xxhash.h), Copyright (C) 2019-2021 Yann Collet (xxh3.h)",
+      "source": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "paths": [
+        "third_party/melonds/src/xxhash/**"
+      ],
+      "modifications": "None",
+      "status": "APPROVED",
+      "conditions": [],
+      "obligations": {
+        "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only",
+        "sourceOffer": "not required",
+        "modificationNotice": "none",
+        "copyrightNotice": "required for binary redistribution: licence page + BSD-2-Clause-xxhash.txt",
+        "relinking": "n/a",
+        "licenceTextInPackage": "BSD-2-Clause-xxhash.txt",
+        "commercialUse": "allowed"
+      },
+      "openQuestions": [],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
+        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+      },
+      "audit": {
+        "by": "OpenAI Codex (AI agent), component evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. The owner explicitly confirmed the limited scope of Noto Sans SC wordmark outlines, inih, FatFs and xxHash. Existing artwork and component revisions only, with notices retained. Recheck the final build. No parent-core, brand, legal or application release approval.",
+        "releaseChecks": [
+          "Verify corresponding source, original notices and complete file-level credits in the final package when the parent core is cleared for distribution.",
+          "Recheck compiled inputs if the JIT backend changes."
+        ],
+        "separateReview": {
+          "questions": [
+            "Combination and source review"
+          ],
+          "scope": "Overall program and final distribution"
+        }
+      }
+    },
+    {
+      "id": "melonds-teakra",
+      "name": "Teakra (in melonDS)",
+      "name_zh": "Teakra（melonDS 内附）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "DSi DSP (Teak) interpreter, compiled as a static library into libga_melonds.so (DSi only, not reached in NDS mode). Tests, tools and externals/catch (BSL-1.0) are not imported.",
+      "purpose_zh": "DSi DSP（Teak）解释器，以静态库编入 libga_melonds.so（仅 DSi，NDS 模式不执行）。测试、工具与 externals/catch（BSL-1.0）未导入",
+      "version": "as bundled in melonDS 1.1",
+      "license": "MIT AND GPL-3.0-or-later",
+      "licenseFiles": [
+        "MIT-teakra.txt",
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Copyright (c) 2018 Weiyi Wang. Integrated changes by Arisotura and Nadia Holmquist Pedersen",
+      "source": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "paths": [
+        "third_party/melonds/src/teakra/**"
+      ],
+      "modifications": "No further edits by GooseyArc. 39 original files, 24 changed upstream in melonDS. Retain MIT attribution and the parent GPL for the integrated work.",
+      "status": "PENDING",
+      "conditions": [
+        "Internal builds only until the current GooseyArc distribution and corresponding source are approved (tools/check_release_cores.py).",
+        "Most teakra source files have no header; licence from src/teakra/LICENSE."
+      ],
+      "obligations": {
+        "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only",
+        "sourceOffer": "provide integrated source with melonDS",
+        "modificationNotice": "Preserve MIT original and upstream integration history",
+        "copyrightNotice": "required (MIT): licence page + MIT-teakra.txt",
+        "relinking": "n/a",
+        "licenceTextInPackage": "MIT-teakra.txt",
+        "commercialUse": "allowed"
+      },
+      "openQuestions": [
+        "Combination and source review"
+      ],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
+        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+      },
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "melonds-blip-buf",
+      "name": "blip_buf (in melonDS)",
+      "name_zh": "blip_buf（melonDS 内附）",
+      "kind": "core",
+      "scope": "internal-test",
+      "group": "core",
+      "purpose": "Band-limited audio resampler; a second, symbol-isolated copy next to the one inside libga_mgba.so.",
+      "purpose_zh": "带限音频重采样；与 libga_mgba.so 内的那份互相隔离符号",
+      "version": "melonDS 1.1 snapshot b86390e4 (upstream blip_buf version unspecified)",
+      "license": "LGPL-2.1-or-later",
+      "licenseFiles": [
+        "LGPL-2.1.txt"
+      ],
+      "copyright": "Copyright (C) 2003-2009 Shay Green",
+      "source": "https://github.com/melonDS-emu/melonDS (tag 1.1, b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
+      "paths": [
+        "third_party/melonds/src/blip-buf/**"
+      ],
+      "modifications": "None",
+      "status": "PENDING",
+      "conditions": [
+        "Internal builds only until the current GooseyArc distribution and corresponding source are approved (tools/check_release_cores.py).",
+        "blip_buf.h and readme.txt have no header; licence from blip_buf.c ('or (at your option) any later version') and license.txt.",
+        "Verify corresponding source and the ability to replace, relink and run the library for the current Android distribution."
+      ],
+      "obligations": {
+        "linking": "static, compiled from source into libga_melonds.so (dlopen'ed by libga_runtime.so); internal builds only; symbols hidden (-fvisibility=hidden, --exclude-libs, only ga_core_get_api exported)",
+        "sourceOffer": "LGPL-2.1 §6: complete source + build scripts (internal source pack)",
+        "modificationNotice": "none",
+        "copyrightNotice": "keep notices",
+        "relinking": "LGPL-2.1 §6(a): rebuild libga_melonds.so from the source pack with a modified blip_buf (distribution review pending)",
+        "licenceTextInPackage": "LGPL-2.1.txt",
+        "commercialUse": "allowed"
+      },
+      "openQuestions": [
+        "Combination and source review"
+      ],
+      "review": {
+        "upstreamSource": "VERIFIED: official repository https://github.com/melonDS-emu/melonDS, lightweight tag 1.1 = commit b86390e4428bf38ce4c1ce0e9ca446d6d25955e8 (2025-11-18)",
+        "publicRelease": "NOT_APPROVED: current GooseyArc package and source distribution require review."
+      },
+      "audit": {
+        "by": "Claude Code (AI agent), D-133 licence review",
+        "date": "2026-12-12",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "melonds-adapter",
+      "name": "GooseyArc melonDS adapter",
+      "name_zh": "GooseyArc melonDS 适配层",
+      "kind": "first-party",
+      "scope": "internal-test",
+      "group": "app",
+      "purpose": "Implements the GooseyArc core ABI on melonDS (NDS mode); build script.",
+      "purpose_zh": "基于 melonDS 实现 GooseyArc 核心 ABI（NDS 模式）；构建脚本",
+      "version": "0.1.0-dev",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Copyright © 2026 Little Goosey",
+      "source": "cores/melonds/ in this repository",
+      "paths": [
+        "cores/melonds/**"
+      ],
+      "modifications": "n/a (original work)",
+      "status": "APPROVED",
+      "conditions": [],
+      "obligations": {
+        "linking": "Compiled into libga_melonds.so. Parent core still restricted to internal testing.",
+        "sourceOffer": "Keep the corresponding source and required build inputs available under GPL-3.0-only.",
+        "modificationNotice": "Keep licence and attribution. Identify changes and their dates on modified versions.",
+        "copyrightNotice": "Use the owner-selected credit for original portions and retain upstream author notices.",
+        "relinking": "Preserve the separate LGPL relink materials for linked components.",
+        "licenceTextInPackage": "GPL-3.0.txt",
+        "commercialUse": "Original parts under GPL-3.0-only, without further restrictions."
+      },
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI agent), evidence review",
+        "date": "2026-12-14",
+        "ownerConfirmed": "2026-12-14. Owner confirmed authorship and contribution scope for the original program, both original adapters and project build documentation, authorized commercial use, modification, compilation and GPL-3.0-only source distribution within the rights held, and selected Copyright © 2026 Little Goosey. Third-party materials, trademarks, artwork, visual-design review and binary release are separate.",
+        "releaseChecks": [
+          "Verify the exact distribution files, source mapping, notices and source retrieval for the release. No permission to distribute an application binary is implied.",
+          "Retain the separate core approval and linkage review."
+        ]
+      },
+      "review": {
+        "publicRelease": "NOT_APPROVED: parent core and final package remain independently gated."
+      }
+    },
+    {
+      "id": "core-sameboy",
+      "name": "SameBoy",
+      "name_zh": "SameBoy",
+      "kind": "candidate-core",
+      "scope": "candidate",
+      "group": "core",
+      "purpose": "GB/GBC core candidate (first in the proposed audit order)",
+      "purpose_zh": "GB/GBC 核心候选（建议审计顺序第一）",
+      "version": "not selected",
+      "license": "MIT",
+      "licenseFiles": [],
+      "copyright": "Lior Halphon",
+      "source": "https://github.com/LIJI32/SameBoy",
+      "detectPaths": [
+        "(?i)(^|/)sameboy(/|$)"
+      ],
+      "modifications": "n/a",
+      "status": "PENDING",
+      "conditions": [
+        "Ten-step audit at a fixed commit, excluding iOS/ and HexFiend/ (different licences). Owner approval needed before download into the repository."
+      ],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "core-noods",
+      "name": "NooDS",
+      "name_zh": "NooDS",
+      "kind": "candidate-core",
+      "scope": "candidate",
+      "group": "core",
+      "purpose": "GBA/NDS core candidate (low priority)",
+      "purpose_zh": "GBA/NDS 核心候选（低优先级）",
+      "version": "not selected",
+      "license": "GPL-3.0-or-later",
+      "licenseFiles": [],
+      "copyright": "Hydr8gon",
+      "source": "https://github.com/Hydr8gon/NooDS",
+      "detectPaths": [
+        "(?i)(^|/)noods(/|$)"
+      ],
+      "modifications": "n/a",
+      "status": "PENDING",
+      "conditions": [
+        "Requires user-supplied DS BIOS/firmware, which conflicts with F-EMU-02 / F-NDS 'no user BIOS'. Not integrated."
+      ],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "core-gambatte",
+      "name": "Gambatte (libretro fork)",
+      "name_zh": "Gambatte（libretro 分支）",
+      "kind": "candidate-core",
+      "scope": "candidate",
+      "group": "core",
+      "purpose": "Excluded GB/GBC core",
+      "purpose_zh": "已排除的 GB/GBC 核心",
+      "version": "n/a",
+      "license": "GPL-2.0-only",
+      "licenseFiles": [],
+      "copyright": "sinamas and contributors",
+      "source": "https://github.com/libretro/gambatte-libretro",
+      "detectPaths": [
+        "(?i)(^|/)(libgambatte|gambatte)(/|$)"
+      ],
+      "modifications": "n/a",
+      "status": "BLOCKED",
+      "conditions": [
+        "GPL-2.0-only is incompatible with GPL-3.0-only (AGENTS.md §3.2)."
+      ],
+      "openQuestions": [],
+      "audit": {
+        "by": "Claude Code (AI agent)",
+        "date": "2026-12-01",
+        "ownerConfirmed": null
+      }
+    }
+  ]
+}

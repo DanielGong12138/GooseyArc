@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Strings of the "Open-source licences" page (Settings → App → Open-source licences). -->
+<resources>
+    <!-- Language of the inventory fields to show ("en" or "zh"); follows the app language. -->
+    <string name="oss_lang">en</string>
+    <string name="oss_title">Open-source licences</string>
+    <string name="oss_intro">GooseyArc is free software licensed under the GNU General Public License version 3 only (GPL-3.0-only). This page lists every component contained in this package, its licence and the full licence text. You may modify and redistribute under the licence. No warranty is provided to the extent permitted by law.</string>
+    <string name="oss_count">%1$d components in this package</string>
+    <string name="oss_group_app">GooseyArc</string>
+    <string name="oss_group_library">Third-party libraries</string>
+    <string name="oss_group_brand">Brand, font and artwork</string>
+    <string name="oss_group_data">Data</string>
+    <string name="oss_no_licence">Not a copyright licence (name / trademark)</string>
+    <string name="oss_source_note">See Corresponding source under About to request the source for this build.</string>
+    <string name="oss_trademark_note">The GPL covers software and artwork identified under it. It permits copying, modification and redistribution under its terms. It grants no separate trademark rights or official endorsement.</string>
+    <string name="oss_group_core">Emulator cores</string>
+</resources>

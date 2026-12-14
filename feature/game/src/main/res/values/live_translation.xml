@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="live_tr_short">Aa</string>
+    <string name="live_tr_start">Translate during play</string>
+    <string name="live_tr_stop">Stop live translation</string>
+    <string name="live_tr_original">Original</string>
+    <string name="live_tr_translation">Translation</string>
+    <string name="live_tr_switch">Show %1$s</string>
+    <string name="live_tr_showing_translation">Showing translations. Touch and hold to move.</string>
+    <string name="live_tr_showing_original">Showing originals. Touch and hold to move.</string>
+    <string name="model_title">Offline language pack</string>
+    <string name="model_info">English, Japanese, Spanish and Chinese · M2M100 v1 · 486.76 MB. Menu terms and braille recognition are built in.</string>
+    <string name="model_get">Download from GitHub</string>
+    <string name="model_import">Import weights.gam</string>
+    <string name="model_remove">Remove language pack</string>
+    <string name="model_basic">Use menu terms only</string>
+    <string name="model_start">Start live translation</string>
+    <string name="model_close">Close</string>
+    <string name="model_cancel">Cancel transfer</string>
+    <string name="model_checking">Checking file…</string>
+    <string name="model_ready">Ready offline</string>
+    <string name="model_failed">Transfer failed. Check the connection or file and try again.</string>
+    <string name="model_invalid">Incorrect version or damaged file. Select the matching weights.gam and retry.</string>
+    <string name="model_space">Free up at least 504 MB and try again.</string>
+    <string name="model_confirm">Remove this model? You can import or download it again. Your saves will stay on this device.</string>
+    <string name="model_keep">Keep</string>
+    <string name="model_transfer">Transferring %1$d%%</string>
+    <string name="model_privacy">GitHub receives the file request and IP address. No game data is sent.</string>
+</resources>

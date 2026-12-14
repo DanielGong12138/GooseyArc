@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Android 12+ system launch page: brand background colour + the brand goose (same foreground as the
+     launcher icon), then the app's own brand page (BrandScreen). Same rhythm as 1.6-rc5 (A-01). -->
+<resources>
+    <style name="Theme.GooseyArc" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/ga_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/ga_splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ga_splash</item>
+    </style>
+</resources>

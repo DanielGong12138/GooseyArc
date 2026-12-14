@@ -1,0 +1,209 @@
+{
+  "schema": 1,
+  "bundledComponentReviews": {
+    "registry": "compliance/components.json",
+    "scope": "internal-test",
+    "reviewed": "2026-12-14",
+    "componentLicenseVerified": ["mgba-inih", "melonds-fatfs", "melonds-xxhash"]
+  },
+  "note": "Third-party components shipped in the APK/AAB, shown on About → Third-party open-source licences. Must stay consistent with compliance/components.json (the master inventory with five audit levels); tools/check_licenses.py enforces this. Exact Maven artifact list: compliance/runtime-artifacts.txt.",
+  "components": [
+    {
+      "name": "AndroidX (Jetpack)",
+      "purpose": "Android UI toolkit (Compose, Material 3), Activity, AppCompat, Core, Lifecycle, Navigation, Room/SQLite, DataStore and their androidx.* transitive artifacts; includes the prebuilt native libraries libandroidx.graphics.path.so and libdatastore_shared_counter.so",
+      "version": "Compose BOM 2025.07.00; activity 1.10.1; appcompat 1.7.1; core 1.16.0; lifecycle 2.9.1; navigation 2.9.1; room 2.7.2; datastore 1.1.7 (full list: compliance/runtime-artifacts.txt)",
+      "license": "Apache-2.0",
+      "category": "permissive",
+      "copyright": "The Android Open Source Project",
+      "project": "https://developer.android.com/jetpack/androidx",
+      "source": "https://android.googlesource.com/platform/frameworks/support",
+      "modifications": "none",
+      "licenseFile": "Apache-2.0.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Google Maven (maven.google.com)"
+      }
+    },
+    {
+      "name": "Kotlin Standard Library",
+      "purpose": "Kotlin language runtime (stdlib; transitive stdlib-jdk7/jdk8 1.8.0 shims, parcelize / android-extensions runtime 1.9.22)",
+      "version": "2.2.0",
+      "license": "Apache-2.0",
+      "category": "permissive",
+      "copyright": "JetBrains s.r.o. and Kotlin Programming Language contributors",
+      "project": "https://kotlinlang.org",
+      "source": "https://github.com/JetBrains/kotlin",
+      "modifications": "none",
+      "licenseFile": "Apache-2.0.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Maven Central"
+      }
+    },
+    {
+      "name": "kotlinx.coroutines",
+      "purpose": "Asynchronous programming (coroutines, Flow)",
+      "version": "1.10.2",
+      "license": "Apache-2.0",
+      "category": "permissive",
+      "copyright": "JetBrains s.r.o. and Kotlin Programming Language contributors",
+      "project": "https://github.com/Kotlin/kotlinx.coroutines",
+      "source": "https://github.com/Kotlin/kotlinx.coroutines",
+      "modifications": "none",
+      "licenseFile": "Apache-2.0.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Maven Central"
+      }
+    },
+    {
+      "name": "kotlinx.serialization",
+      "purpose": "Serialization core (transitive dependency of AndroidX Navigation)",
+      "version": "1.7.3 (transitive)",
+      "license": "Apache-2.0",
+      "category": "permissive",
+      "copyright": "JetBrains s.r.o. and Kotlin Programming Language contributors",
+      "project": "https://github.com/Kotlin/kotlinx.serialization",
+      "source": "https://github.com/Kotlin/kotlinx.serialization",
+      "modifications": "none",
+      "licenseFile": "Apache-2.0.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Maven Central"
+      }
+    },
+    {
+      "name": "Okio",
+      "purpose": "I/O library (transitive dependency of AndroidX DataStore)",
+      "version": "3.4.0 (transitive)",
+      "license": "Apache-2.0",
+      "category": "permissive",
+      "copyright": "Square, Inc.",
+      "project": "https://square.github.io/okio/",
+      "source": "https://github.com/square/okio",
+      "modifications": "none",
+      "licenseFile": "Apache-2.0.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Maven Central"
+      }
+    },
+    {
+      "name": "Protocol Buffers (repackaged in AndroidX DataStore)",
+      "purpose": "protobuf-javalite runtime repackaged by AndroidX as androidx.datastore.preferences.protobuf (transitive dependency of DataStore Preferences)",
+      "version": "androidx.datastore:datastore-preferences-external-protobuf:1.1.7 (protobuf 4.28.2)",
+      "license": "BSD-3-Clause",
+      "category": "permissive",
+      "copyright": "Copyright 2008 Google Inc.",
+      "project": "https://protobuf.dev",
+      "source": "https://github.com/protocolbuffers/protobuf",
+      "modifications": "none",
+      "licenseFile": "BSD-3-Clause-protobuf.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Google Maven"
+      }
+    },
+    {
+      "name": "JSpecify",
+      "purpose": "Nullness annotations (transitive dependency of AndroidX)",
+      "version": "1.0.0 (transitive)",
+      "license": "Apache-2.0",
+      "category": "permissive",
+      "copyright": "The JSpecify Authors",
+      "project": "https://jspecify.dev",
+      "source": "https://github.com/jspecify/jspecify",
+      "modifications": "none",
+      "licenseFile": "Apache-2.0.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Maven Central"
+      }
+    },
+    {
+      "name": "JetBrains Java Annotations",
+      "purpose": "Nullability annotations (transitive dependency of Kotlin)",
+      "version": "23.0.0 (transitive)",
+      "license": "Apache-2.0",
+      "category": "permissive",
+      "copyright": "JetBrains s.r.o.",
+      "project": "https://github.com/JetBrains/java-annotations",
+      "source": "https://github.com/JetBrains/java-annotations",
+      "modifications": "none",
+      "licenseFile": "Apache-2.0.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Maven Central"
+      }
+    },
+    {
+      "name": "Guava ListenableFuture",
+      "purpose": "Single-interface artifact pulled in transitively by AndroidX",
+      "version": "1.0 (transitive)",
+      "license": "Apache-2.0",
+      "category": "permissive",
+      "copyright": "The Guava Authors",
+      "project": "https://github.com/google/guava",
+      "source": "https://github.com/google/guava",
+      "modifications": "none",
+      "licenseFile": "Apache-2.0.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Google Maven / Maven Central"
+      }
+    },
+    {
+      "name": "LLVM libc++ (Android NDK)",
+      "purpose": "C++ standard library (libc++, libc++abi) with the LLVM unwinder and compiler-rt builtins, statically linked into libga_runtime.so and libga_mockcore.so; further notices: LLVM-runtimes-NOTICE-NDK-r28c.txt",
+      "version": "NDK r28c (28.2.13676358)",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "category": "permissive",
+      "copyright": "LLVM Project contributors",
+      "project": "https://libcxx.llvm.org",
+      "source": "https://android.googlesource.com/toolchain/llvm-project",
+      "modifications": "none",
+      "licenseFile": "Apache-2.0-WITH-LLVM-exception.txt",
+      "audit": {
+        "status": "approved",
+        "by": "Claude Code (AI agent); confirmed under the owner's D-133 §5.1 delegation (see compliance/components.json audit)",
+        "date": "2026-12-12",
+        "obtainedFrom": "Android SDK Manager (dl.google.com)"
+      }
+    },
+    {
+      "name": "Noto Sans SC glyph outlines (GooseyArc wordmark)",
+      "purpose": "Outlines of the letters of the GooseyArc wordmark converted to vector artwork; the font file itself is not included",
+      "version": "Noto Sans SC (weight 900)",
+      "license": "OFL-1.1",
+      "category": "copyleft",
+      "copyright": "Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'",
+      "project": "https://fonts.google.com/noto",
+      "source": "https://github.com/notofonts/noto-cjk",
+      "modifications": "Glyph outlines converted to SVG / Android vector paths",
+      "licenseFile": "OFL-1.1-NotoSansSC.txt",
+      "audit": {
+        "status": "conditional",
+        "by": "Claude Code (AI agent); owner confirmation pending",
+        "date": "2026-12-01"
+      }
+    }
+  ]
+}

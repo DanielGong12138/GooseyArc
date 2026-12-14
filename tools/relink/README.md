@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # 在 Android 上替换两套 blip_buf 并重建
 
-本目录给出两条路径。第一条生成可安装的音频诊断应用，逐个替换和复原两个核心内的 blip_buf。第二条用自己的签名重新构建带完整界面的应用。两条路径都不需要原开发者的签名密钥。
+此开发快照可以独立构建并签名 arm64 音频诊断应用，逐个替换和复原两个核心中的 blip_buf。本快照另含完整 Android 应用的构建源码，请参阅根目录 README.md。两条路径都不需要原开发者的签名密钥。
+
+This development snapshot supports the standalone arm64 diagnostic APKs. Run the PowerShell commands below from the extracted archive root with LF line endings. Each core is rebuilt, instrumented and restored. Both test programs are generated locally from their source. No game image, firmware, model or developer signing key is required. The final section applies only to a complete application source package.
 
 ## 文件与工具
 
-请从经校验的双核对应源码根目录执行以下 PowerShell 命令。使用含两套核心源码、适配器、engine/abi、工具脚本和许可证文件的完整源码树，保留 LF 行尾和上游文件头。若从源码压缩包解包，先按随附清单校验。两套库随各自核心静态编入对应共享库，互不共用。
+请从开发快照根目录执行以下 PowerShell 命令。下载 ZIP 解压后按 [SHA-256 清单](../../SHA256SUMS.txt) 校验，或使用 git -c core.autocrlf=false clone 保留 LF 行尾。诊断构建只需两套核心及其适配器、engine/abi、tools/relink 和 [GBA](../make_code_test_roms.py)、[NDS](../make_nds_test_rom.py) 自制测试程序生成器。无需下载额外游戏、固件、模型或应用签名密钥。两套库随各自核心静态编入对应共享库，互不共用。
 
 | 核心 | 可替换源文件 | 链接目标 |
 | --- | --- | --- |
@@ -52,11 +54,11 @@ python -IB tools/relink/run.py "$work/apk" $device "$work/recovery" --restore-on
 
 `native/native.json` 提供两套库每阶段的摘要。`apk/apk.json` 记录包名、证书和文件摘要。`result/device.json` 中的 `verified_restore` 表示诊断包恢复验证。音轨完成仅证明播放接口消费了数据，不能证明设备未静音或扬声器听感。
 
-## 使用自选修改版本构建带完整界面的应用
+## 重建完整应用
 
 在另一个干净源码副本内修改上表对应的 C 文件，必要时同步其头文件。无需给自己的实现添加诊断计数器，也无需使用诊断脚本或改动脚本中的基准摘要。两个核心的 `cores/<核心>/src/main/cpp/CMakeLists.txt` 已包含相应的 C 文件。若需要新增源文件，在相应 CMake 目标中加入它们。保留完整清洁副本和自己的修改补丁，便于恢复。若想复用本次示例修改，可将任一 `native/<核心>/counted/blip_buf.c` 复制至该副本对应路径。普通前端不使用计数 API。
 
-按 [BUILDING.md](../../BUILDING.md) 准备 Gradle 与 SDK，并按[模型说明](../translation/README.md)准备外部模型资产及环境变量。双核源码包只保留 MockCore 的配置文件，不能用于构建依赖其完整实现的调试变体。下面使用独立的 webDual 测试变体。正式版本的原始构建步骤另见源码包根目录的 `SOURCE_PACK/BUILD_INSTRUCTIONS.md`。若只验证核心音频，可直接使用上面的独立诊断包。
+请按根目录 README.md 与[模型说明](../translation/README.md)准备 SDK 及模型。以下使用未签名的 playProduction 变体。将 $work 指向源码目录以外的个人工作目录，密钥由本人保管。仅在未安装同包名应用的独立设备使用。
 
 在源码根目录执行。使用新的外部工作目录，并确保未设置他人的签名配置。该变体自动使用 `.internal.dual` 后缀，请选用未安装相同包名的隔离测试环境。
 
@@ -65,12 +67,18 @@ if (Test-Path -LiteralPath 'release-config/local-signing.properties') { throw 'U
 if (-not $env:GOOSEYARC_TRANSLATION_DIR) { throw 'Prepare translation assets first' }
 python -IB tools/translation/verify_assets.py $env:GOOSEYARC_TRANSLATION_DIR
 if ($LASTEXITCODE) { throw 'Check translation inputs' }
-.\tools\make_test_keystore.ps1 -KeyDir "$work/my-private-test-key"
-if (-not (Test-Path -LiteralPath 'release-config/local-signing.properties')) { throw 'No test signing configuration' }
-.\gradlew.bat :app:assembleWebDual
+.\gradlew.bat "-Pgooseyarc.localPlayCandidate=true" :app:assemblePlayProduction
 if ($LASTEXITCODE) { throw 'Build failed' }
-$apk = 'app/build/outputs/apk/web/dual/app-web-dual.apk'
+$unsigned = 'app/build/outputs/apk/play/production/app-play-production-unsigned.apk'
 $bt = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0'
+$key = Join-Path $work 'personal-test.p12'
+$apk = Join-Path $work 'personal-test.apk'
+if (-not (Test-Path -LiteralPath $key)) {
+  & "$env:JAVA_HOME/bin/keytool.exe" -genkeypair -keystore $key -storetype PKCS12 -alias local -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Personal test'
+  if ($LASTEXITCODE) { throw 'Local key creation failed' }
+}
+& "$bt/apksigner.bat" sign --ks $key --ks-key-alias local --out $apk $unsigned
+if ($LASTEXITCODE) { throw 'Local signing failed' }
 & "$bt/apksigner.bat" verify --print-certs $apk
 if ($LASTEXITCODE) { throw 'Signature check failed' }
 & "$bt/aapt2.exe" dump badging $apk | Select-String '^package:'

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="ui_general">通用</string>
+    <string name="ui_game">游戏</string>
+    <string name="ui_data">数据</string>
+    <string name="ui_other">其他</string>
+    <string name="ui_appearance">外观与显示</string>
+    <string name="ui_haptics">震动反馈</string>
+    <string name="ui_studio">Studio</string>
+    <string name="ui_controller">控制器</string>
+    <string name="ui_speed">倍速与回溯</string>
+    <string name="ui_media">截图与录像</string>
+    <string name="ui_performance">性能与兼容性</string>
+    <string name="ui_sound">游戏声音</string>
+    <string name="ui_skin">皮肤与材质</string>
+    <string name="ui_gb">GB / GBC 按键布局</string>
+    <string name="ui_gba">GBA 按键布局</string>
+    <string name="ui_nds">NDS 按键布局</string>
+    <string name="ui_record_reference">录制能力预览 · 设置全局共用</string>
+    <string name="ui_guide">快速上手</string>
+    <string name="ui_guide_text">从资料库导入游戏。在 Studio 选择平台后调整按键。体感请到 Motion，手柄映射请到控制器。游玩时打开菜单可分槽存读、回溯，或在支持的平台管理金手指。更换目录前请先备份存档。</string>
+    <string name="ui_more">更多</string>
+    <string name="ui_stop">结束录像</string>
+    <string name="ui_game_settings">游戏设置</string>
+    <string name="ui_boost">按住加速倍率</string>
+    <string name="ui_guard">防误触</string>
+    <string name="ui_language">语言</string>
+    <string name="ui_motion">Motion 体感操控</string>
+    <string name="ui_audio">音频</string>
+    <string name="ui_version">版本与版权</string>
+    <string name="ui_folder">数据目录与备份</string>
+    <string name="ui_display_hint">在游戏菜单的画面设置中实时调整比例、画质和滤镜。</string>
+    <string name="ui_picture">游戏画面</string>
+</resources>
