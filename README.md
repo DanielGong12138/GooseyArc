@@ -8,6 +8,11 @@ Copyright © 2026 Little Goosey
 
 ## 2026-12-14 · Development changes / 开发变更
 
+更换 NDS 游戏时先检查卡带头和各执行段的实际范围。若拒绝新文件，原游戏和未写入磁盘的存档仍会保留。DSi 文件选择器增加结构检查，不能据此认定 DSi 可以引导。
+
+The DS adapter checks cartridge header and executable bounds before replacing a running game. Rejected replacements preserve the active session and pending save. DSi selection validates file structure only. DSi boot remains unverified.
+
+
 首次导入的游戏内存档按实际核心识别。重新进入同一游戏时等待前一次写入结束。手动退出遇到写入失败时可保留会话重试。自有 melonDS 适配器在异常停止后不再发出空白帧或保存快照。三种 ABI 均只重编本次修改的适配器。此快照没有生成正式安装包。
 
 First imports preserve the cartridge save for the selected core. Reopening a game waits for pending writes, and a failed save on exit can be retried. The GooseyArc melonDS adapter stops emitting frames and snapshots after a fatal emulated system stop. This is a development update, with no signed release.

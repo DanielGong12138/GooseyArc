@@ -192,11 +192,35 @@ void md_destroy(ga_core* c) {
     delete c;
 }
 
+// Validate against the original extent before ParseROM pads it, and before replacing a live cart.
+// SetupDirectBoot reads aligned words and Checksum also reads the optional enhanced binaries.
+int md_check_rom(const uint8_t* data, size_t size) {
+    if (!data || size < sizeof(melonDS::NDSHeader) || size > (512u << 20)) return GA_ERR_INVALID;
+    melonDS::NDSHeader h;
+    std::memcpy(&h, data, sizeof(h));
+    if (h.UnitCode == 3 || h.IsDSiWare()) return GA_ERR_UNSUPPORTED;
+    if (h.UnitCode != 0 && h.UnitCode != 2) return GA_ERR_INVALID;
+    const auto fits = [size](uint32_t start, uint32_t length) {
+        return start < size && length <= size - start;
+    };
+    const auto executable = [fits](uint32_t start, uint32_t length) {
+        // Small homebrew may place code directly after the legacy 512-byte header.
+        return start >= 0x200 && !(start & 3) && length && fits(start, length);
+    };
+    if (!executable(h.ARM9ROMOffset, h.ARM9Size) || !executable(h.ARM7ROMOffset, h.ARM7Size))
+        return GA_ERR_INVALID;
+    // SetCart and DecryptSecureArea touch a full 2 KiB here regardless of declared ARM9Size.
+    if (h.ARM9ROMOffset >= 0x4000 && h.ARM9ROMOffset < 0x8000 && !fits(h.ARM9ROMOffset, 0x800))
+        return GA_ERR_INVALID;
+    if (h.IsDSi() && (!fits(h.DSiARM9iROMOffset, h.DSiARM9iSize) ||
+                      !fits(h.DSiARM7iROMOffset, h.DSiARM7iSize))) return GA_ERR_INVALID;
+    return GA_OK;
+}
+
 int md_install_rom(ga_core* c, const uint8_t* data, size_t size, std::unique_ptr<uint8_t[]> owned) {
-    if (!c || !c->nds || !data) return GA_ERR_INVALID;
-    if (size < 0x200 || size > 0xFFFFFFFFull) return GA_ERR_INVALID;  // 512-byte header minimum
-    // DSi-only cartridges (unit code 0x03, header byte 0x12) need DSi mode: not supported (D-133 §6.1).
-    if (data[0x12] == 0x03) return GA_ERR_UNSUPPORTED;
+    if (!c || !c->nds) return GA_ERR_INVALID;
+    const int result = md_check_rom(data, size);
+    if (result != GA_OK) return result;
     try {
         if (c->loaded) md_unload_game(c);
         set_current(c);
@@ -225,7 +249,8 @@ int md_load_game(ga_core* c, const uint8_t* data, size_t size) {
 }
 
 int md_load_game_fd(ga_core* c, int fd, uint64_t bytes) {
-    if (!c || bytes < 0x200 || ga_check_rom_fd(fd, bytes) != GA_OK) return GA_ERR_INVALID;
+    if (!c || bytes < sizeof(melonDS::NDSHeader) || ga_check_rom_fd(fd, bytes) != GA_OK)
+        return GA_ERR_INVALID;
     const auto size = static_cast<size_t>(bytes);
     std::unique_ptr<uint8_t[]> owned(new (std::nothrow) uint8_t[size]);
     if (!owned) return GA_ERR_NOMEM;

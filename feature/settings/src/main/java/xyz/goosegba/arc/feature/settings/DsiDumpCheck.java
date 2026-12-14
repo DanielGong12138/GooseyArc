@@ -3,6 +3,7 @@ package xyz.goosegba.arc.feature.settings;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -25,6 +26,33 @@ final class DsiDumpCheck {
     // even for separately copied files. Positional reads leave the caller's cursor alone.
     static boolean sameBios(FileChannel arm9i, FileChannel arm7i) throws IOException {
         return Arrays.equals(read(arm9i, 0, 65536), read(arm7i, 0, 65536));
+    }
+
+    // NDSHeader executable descriptors store an unsigned length 12 bytes after the ROM offset.
+    private static boolean section(ByteBuffer h, int field, long size, boolean optional) {
+        long offset = Integer.toUnsignedLong(h.getInt(field));
+        long length = Integer.toUnsignedLong(h.getInt(field + 12));
+        if (length == 0) return optional && offset == 0;
+        return offset >= 4096 && length <= size - offset;
+    }
+
+    // Match ga_dsi::cartridge_header in dsi_session.h. Inspect only metadata through
+    // DSiTitleIDHigh. A matching layout says nothing about authenticity or bootability.
+    private static Result cartridge(FileChannel file, long size) throws IOException {
+        if (size < 512 || size > (512L << 20)) return Result.INVALID;
+        ByteBuffer h = ByteBuffer.wrap(read(file, 0, (int) Math.min(size, 0x238))).order(ByteOrder.LITTLE_ENDIAN);
+        int unit = h.get(0x12);
+        if (unit == 0) return Result.DS; // Legacy DS files do not require the extended header.
+        if ((unit != 2 && unit != 3) || size < 65536) return Result.INVALID;
+        if (h.getInt(0x234) == 0x00030004 || (h.getInt(0x1b0) & 0x3f) == 0) return Result.INVALID;
+        long regionStart = (long) Short.toUnsignedInt(h.getShort(0x92)) << 19;
+        if (regionStart + 0x3000 > size || Integer.toUnsignedLong(h.getInt(0x80)) > size
+                || Integer.toUnsignedLong(h.getInt(0x84)) > size
+                || Integer.toUnsignedLong(h.getInt(0x210)) > size) return Result.INVALID;
+        if ((h.getInt(0x20) & 3) != 0 || !section(h, 0x20, size, false) || !section(h, 0x30, size, false)
+                || (h.getInt(0x1cc) == 0 && h.getInt(0x1dc) == 0)
+                || !section(h, 0x1c0, size, true) || !section(h, 0x1d0, size, true)) return Result.INVALID;
+        return unit == 2 ? Result.ENHANCED : Result.DSI_ONLY;
     }
 
     static Result inspect(Slot slot, FileChannel file) throws IOException {
@@ -52,14 +80,7 @@ final class DsiDumpCheck {
                         || Arrays.equals(FOOTER, read(file, 0xff800, FOOTER.length)))) return Result.STRUCTURE;
                 break;
             case CARTRIDGE:
-                if (size < 512 || size > (512L << 20)) return Result.INVALID;
-                // Identify by the unit code only, without claiming an authentic or runnable cartridge.
-                switch (read(file, 0x12, 1)[0]) {
-                    case 0: return Result.DS;
-                    case 2: return Result.ENHANCED;
-                    case 3: return Result.DSI_ONLY;
-                    default: return Result.INVALID;
-                }
+                return cartridge(file, size);
         }
         return Result.INVALID;
     }
