@@ -8,6 +8,12 @@ Copyright © 2026 Little Goosey
 
 ## 2026-12-14 · Development changes / 开发变更
 
+本次变更保护读档失败后的续玩文件和回溯历史。核心帧执行失败时停止该批次，存档缓冲区分配失败时中止读写。DSi 文件选择会拒绝非只读常规文件。DSi 引导和产品 JIT 均未开放。
+
+Failed loads preserve the previous continue point and rewind timeline. A failed frame now stops the batch before publishing its output. Save transfers check JNI allocation failures. DSi file selection requires read-only regular files. DSi boot and product JIT remain disabled.
+
+For the JVM failure and recovery tests run `./gradlew :feature:game:testDebugUnitTest --tests '*CoreFailureTest'`. The Android bridge test in `engine/runtime/src/androidTest/cpp/save_bridge_test.cpp` uses a synthetic JNI table. It does not require a game or player data.
+
 修正 melonDS 读取只读即时存档时写回文件头的问题，调整长译文换行，区分官网与 Play 的发行检查。此开发快照只用于本地构建。正式签名配置、私有诊断记录和渠道管理工具不在其中。
 
 This snapshot fixes a write to read-only state data in melonDS and updates long translations and distribution routing. See the [source changes](third_party/melonds/GOOSEYARC_MODIFICATIONS.md) and [file inventory](licenses/MELONDS-FILES.csv). Publisher pins are omitted. Both channels stay pending. Use your own key for local installation and relinking.

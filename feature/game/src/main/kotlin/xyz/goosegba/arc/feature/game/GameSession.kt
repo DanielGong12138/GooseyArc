@@ -34,9 +34,11 @@ import xyz.goosegba.arc.core.gamedata.newStateHeader
 import xyz.goosegba.arc.core.model.Platform
 import xyz.goosegba.arc.engine.api.CoreCapability
 import xyz.goosegba.arc.engine.api.CoreResult
+import xyz.goosegba.arc.engine.api.CoreSession
 import xyz.goosegba.arc.engine.api.MemoryRegion
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 /** ABI version of ga_core.h the runtime speaks (GA_CORE_ABI_VERSION). */
 const val CORE_ABI_VERSION = 1
@@ -78,6 +80,26 @@ sealed interface SaveEvent {
     data object KeepOldFailed : SaveEvent
 }
 
+/** A compatible slot header does not guarantee that the core accepts its payload. */
+internal fun CoreSession.loadStartingSlot(slot: Int, state: ByteArray, fromPrevious: Boolean): SaveEvent =
+    if (loadState(state) == CoreResult.OK) SaveEvent.Loaded(slot, fromPrevious)
+    else SaveEvent.LoadFailed(StateProblem.UNSUPPORTED_FORMAT)
+
+/** mGBA exposes save RAM but does not implement the optional explicit flush operation. */
+internal fun CoreSession.captureSavForFlush(accept: (ByteArray) -> Unit): Boolean {
+    when (flushSave()) {
+        CoreResult.OK -> Unit
+        CoreResult.UNSUPPORTED -> if (CoreCapability.FORCE_FLUSH in info.capabilities) return false
+        else -> return false
+    }
+    if (saveRamDirty()) {
+        val bytes = saveRam() ?: return false
+        accept(bytes)
+        markSaveRamClean()
+    }
+    return true
+}
+
 /** In-game save state ("游戏内存档暂时写不进去…" / "已恢复正常写入", SAVE_SPEC §2.2). */
 enum class SavWriteStatus { OK, FAILING, FAILING_NO_SPACE, RECOVERED }
 
@@ -116,7 +138,7 @@ class GameSession(
 
     fun bumpSlots() { _slotsVersion.value++ }
 
-    @Volatile private var pendingSav: ByteArray? = null
+    private val pendingSav = AtomicReference<ByteArray?>(null)
     @Volatile var resumedFromContinue = false
         private set
 
@@ -131,6 +153,9 @@ class GameSession(
     /** D-125: a continue point held back at start because it was made under another save type (the player decides). */
     /** D-127: the continue point that could not be kept is left untouched for the rest of this run. */
     @Volatile private var keepResumeFile = false
+    // A rejected continue point must survive background, switch and reset. Unlike D-127's
+    // explicit "keep old type" choice, a save has not succeeded in this case.
+    @Volatile private var rejectedResume = false
     @Volatile private var heldResume: Pair<StateFile, GbaSaveType>? = null
 
     /** The older save type [h] would bring back (null: same as the setting, or not tracked). */
@@ -168,6 +193,7 @@ class GameSession(
         // 1) the in-game save
         data.sav.read()?.let { bytes ->
             if (s.loadSaveRam(bytes) != CoreResult.OK) {
+                if (runtime.state.value is RuntimeState.Failed) return
                 // D-133 round 2: an NDS SAV imported before the game first ran (cartridge size unknown then) may be a
                 // smaller power-of-two dump or carry a DeSmuME trailer: the same import rules against the size the
                 // cartridge now reports. The file itself stays as it is until the game writes; the START backup of
@@ -180,6 +206,7 @@ class GameSession(
                 // otherwise (size mismatch etc.): keep the file untouched, the game starts with an empty save
             }
         }
+        if (runtime.state.value is RuntimeState.Failed) return
         s.saveRam()?.let { data.sav.rememberReportedSize(it.size) }
         // D-124 M-5: this game's stored cheats (its own list only; a switched-to game brings its own)
         applyCheatsOn(s, runCatching { data.cheats.list() }.getOrDefault(emptyList()))
@@ -192,7 +219,7 @@ class GameSession(
                 is SlotLoad.Ok -> {
                     val old = oldTypeOf(l.file.header)
                     if (old != null) _events.value = SaveEvent.OldSaveType(startSlot, old, data.saveTypes.current())
-                    else { s.loadState(l.file.state); _events.value = SaveEvent.Loaded(startSlot, l.fromPrevious) }
+                    else _events.value = s.loadStartingSlot(startSlot, l.file.state, l.fromPrevious)
                 }
                 SlotLoad.Empty -> _events.value = SaveEvent.SlotEmpty(startSlot)
                 is SlotLoad.Invalid -> _events.value = SaveEvent.LoadFailed(l.problem)
@@ -209,11 +236,18 @@ class GameSession(
                         heldResume = r.file to old
                         _events.value = SaveEvent.OldSaveType(-2, old, data.saveTypes.current())
                     } else if (c == StateCompat.Ok && s.loadState(r.file.state) == CoreResult.OK) resumedFromContinue = true
-                    else _events.value = SaveEvent.ResumeFailed(null)
+                    else {
+                        rejectedResume = true
+                        _events.value = SaveEvent.ResumeFailed(null)
+                    }
                 }
-                is StateDecode.Invalid -> _events.value = SaveEvent.ResumeFailed(r.problem)
+                is StateDecode.Invalid -> {
+                    rejectedResume = true
+                    _events.value = SaveEvent.ResumeFailed(r.problem)
+                }
             }
         }
+        if (runtime.state.value is RuntimeState.Failed) return
         // 4) reserve space for empty slots (SAVE_SPEC §7)
         // D-133 round 2: what a slot file of this game takes on disk (an NDS state, ~19 MB, is stored deflated), not
         // the raw state size: 10 raw NDS reservations would hold ~190 MB per game.
@@ -234,16 +268,16 @@ class GameSession(
 
     private fun queueSavWrite(bytes: ByteArray) {
         if (coreStateUnknown) return
-        pendingSav = bytes
+        pendingSav.set(bytes)
         scope.launch(ioDispatcher) { writePendingSav() }
     }
 
     private suspend fun writePendingSav() {
-        if (coreStateUnknown) { pendingSav = null; return }
-        val bytes = pendingSav ?: return
+        if (coreStateUnknown) { pendingSav.set(null); return }
+        val bytes = pendingSav.get() ?: return
         try {
             data.sav.write(bytes)
-            if (pendingSav === bytes) pendingSav = null
+            pendingSav.compareAndSet(bytes, null)
             if (_sav.value == SavWriteStatus.FAILING || _sav.value == SavWriteStatus.FAILING_NO_SPACE) _sav.value = SavWriteStatus.RECOVERED
         } catch (e: java.io.IOException) {
             // The game keeps running with the newest data in memory; retry automatically (SAVE_SPEC §2.2).
@@ -257,9 +291,9 @@ class GameSession(
     /** Forces the SAV to disk (menu opened, background, leaving; SAVE_SPEC §2.1 ②③). Returns false if it could not be written. */
     suspend fun flushSav(): Boolean {
         if (coreStateUnknown) return false
-        runtime.onCore { s -> s.flushSave(); runtime.collectSaveRam(s) }?.let { pendingSav = it }
+        val captured = runtime.onCore { s -> s.captureSavForFlush(pendingSav::set) }
         withContext(ioDispatcher) { writePendingSav() }
-        return pendingSav == null
+        return captured == true && pendingSav.get() == null
     }
 
     // ---- save states --------------------------------------------------------------------------------
@@ -344,7 +378,7 @@ class GameSession(
                 undoArmed = false
                 val kept: SaveEvent? = keepSavBeforeStateLoad() ?: if (!guard) null else keepBeforeLoad()
                 if (kept != null) { dropBeforeLoad(); kept } else {
-                    val r = runtime.onCore { s -> s.loadState(l.file.state).also { runtime.redrawWhilePaused = true } }
+                    val r = runtime.onCore { s -> s.loadState(l.file.state) }
                     if (r == CoreResult.OK) {
                         runtime.rewind?.clear()
                         runTypeBeforeLoad = runType
@@ -407,7 +441,7 @@ class GameSession(
             d !is StateDecode.Ok -> SaveEvent.LoadFailed((d as StateDecode.Invalid).problem)
             else -> when (val c = xyz.goosegba.arc.core.gamedata.StateContainer.compat(d.file.header, data.contentId, stamp, platform)) {
                 StateCompat.Ok -> keepSavBeforeStateLoad() ?: run {
-                    val r = runtime.onCore { s -> s.loadState(d.file.state).also { runtime.redrawWhilePaused = true } }
+                    val r = runtime.onCore { s -> s.loadState(d.file.state) }
                     if (r == CoreResult.OK) { runtime.rewind?.clear(); dropBeforeLoad(); runTypeBeforeLoad?.let { runType = it }; SaveEvent.LoadUndone }
                     else SaveEvent.LoadFailed(StateProblem.UNSUPPORTED_FORMAT)
                 }
@@ -424,8 +458,13 @@ class GameSession(
         // D-127 §八: the older continue point could not be kept anywhere (resolveHeldResume): it is never replaced. This
         // counts as done (true): a game switch may go on, and a reset must NOT delete it as "unwritten" (resetGame step
         // 4) - at the next start it is held back again by its older type, so it is never read as the reset state.
+        if (heldResume != null || rejectedResume) return false
         if (keepResumeFile) return true
-        val snap = runtime.onCore { s -> s.saveState()?.let { it to thumbnailPng() } } ?: return false
+        val snap = runtime.onCore { s ->
+            // This command may have been queued while the game was still starting.
+            if (heldResume != null || rejectedResume || keepResumeFile) null
+            else s.saveState()?.let { it to thumbnailPng() }
+        } ?: return false
         val h = header(SaveKind.RESUME, -1) ?: return false
         return withContext(ioDispatcher) {
             runCatching { data.resume.write(StateFile(h, snap.first, snap.second)) }.isSuccess
@@ -440,9 +479,8 @@ class GameSession(
      */
     suspend fun resolveHeldResume(useOld: Boolean, keptName: String): SaveEvent = op {
         val (file, old) = heldResume ?: return@op SaveEvent.SlotEmpty(-1)
-        heldResume = null
         val ev = if (useOld) keepSavBeforeStateLoad() ?: run {
-            val r = runtime.onCore { s -> s.loadState(file.state).also { runtime.redrawWhilePaused = true } }
+            val r = runtime.onCore { s -> s.loadState(file.state) }
             if (r == CoreResult.OK) { runtime.rewind?.clear(); resumedFromContinue = true; runType = old; SaveEvent.ResumedOldType(old) }
             else SaveEvent.ResumeFailed(StateProblem.UNSUPPORTED_FORMAT)
         } else {
@@ -451,6 +489,8 @@ class GameSession(
             // not kept: the continue point file stays as it is for the whole run (never replaced on leaving)
             if (slot == null) { keepResumeFile = true; SaveEvent.KeepOldFailed } else SaveEvent.KeptOldContinuePoint(slot)
         }
+        if (useOld && ev !is SaveEvent.ResumedOldType) rejectedResume = true
+        heldResume = null
         _events.value = ev
         ev
     }
@@ -529,8 +569,7 @@ class GameSession(
                         if (GameResetProbe.failAfterReset) error("probe: SAV not taken back after reset")
                         data.sav.read()?.let { bytes -> check(s.loadSaveRam(bytes) == CoreResult.OK) { "SAV not taken back after reset" } }
                         runtime.rewind?.clear()
-                        s.runFrame(xyz.goosegba.arc.engine.api.InputState())
-                        runtime.redrawWhilePaused = true
+                        check(s.runFrame(xyz.goosegba.arc.engine.api.InputState()) == CoreResult.OK) { "reset frame failed" }
                     }
                     r
                 }
@@ -544,7 +583,9 @@ class GameSession(
                     // 4) only now: the undo copy ends and the continue point becomes the fresh start (written over the
                     //    old one); if that cannot be written the old one goes, so it is never read as the reset state
                     dropBeforeLoad()
-                    if (canSaveStates && !runCatching { writeResume() }.getOrDefault(false)) withContext(ioDispatcher) { data.resume.delete() }
+                    if (canSaveStates && !runCatching { writeResume() }.getOrDefault(false) &&
+                        heldResume == null && !rejectedResume && !keepResumeFile
+                    ) withContext(ioDispatcher) { data.resume.delete() }
                     ResetOutcome.OK
                 }
                 // the block never reached the core's reset (refused, or the core thread was gone): nothing changed
@@ -552,7 +593,7 @@ class GameSession(
                 // the bridge refused before calling the core: nothing changed
                 rc == CoreResult.UNSUPPORTED -> ResetOutcome.UNSUPPORTED
                 // the reset began and did not finish cleanly: what the core holds now cannot be confirmed
-                else -> { coreStateUnknown = true; pendingSav = null; ResetOutcome.UNKNOWN }
+                else -> { coreStateUnknown = true; pendingSav.set(null); ResetOutcome.UNKNOWN }
             }
         } finally { GameResetProbe.running.decrementAndGet() }
     }.await()
@@ -592,10 +633,11 @@ class GameSession(
     suspend fun rewind(seconds: Int): SaveEvent {
         val rec = runtime.rewind ?: return SaveEvent.Unsupported
         keepSavBeforeStateLoad()?.let { _events.value = it; return it }
-        val r = runtime.onCore { s -> rec.rewind(s, seconds).also { runtime.redrawWhilePaused = true } }
+        val r = runtime.onCore { s -> rec.rewind(s, seconds) }
         val ev = when (r) {
             is RewindBuffer.Result.Ok -> SaveEvent.Rewound(r.wentBackMillis)
-            else -> SaveEvent.RewindTooShort
+            RewindBuffer.Result.NotEnoughHistory -> SaveEvent.RewindTooShort
+            RewindBuffer.Result.Rejected, null -> SaveEvent.LoadFailed(StateProblem.UNSUPPORTED_FORMAT)
         }
         _events.value = ev
         return ev

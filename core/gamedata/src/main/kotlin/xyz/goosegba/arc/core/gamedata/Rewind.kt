@@ -45,6 +45,8 @@ class RewindBuffer(val budgetBytes: Long) {
         data class Ok(val snapshot: ByteArray, val wentBackMillis: Long) : Result
         /** "可回溯的时间不足" */
         data object NotEnoughHistory : Result
+        /** The snapshot exists but the core refused it. The timeline is still intact. */
+        data object Rejected : Result
     }
 
     /**
@@ -55,17 +57,24 @@ class RewindBuffer(val budgetBytes: Long) {
      * and reported less (2 s interval on the phone: 3 s asked, about 4.5 s gone). Without [now] (callers with no
      * clock) the newest snapshot stands for "now"; a [now] older than the newest snapshot is treated as the newest.
      */
-    @Synchronized fun rewind(millis: Long, now: Long = entries.lastOrNull()?.atMillis ?: 0L): Result {
+    @Synchronized fun rewind(
+        millis: Long,
+        now: Long = entries.lastOrNull()?.atMillis ?: 0L,
+        restore: (ByteArray) -> Boolean = { true },
+    ): Result {
         if (entries.isEmpty()) return Result.NotEnoughHistory
         val newest = maxOf(now, entries.last().atMillis)
         val target = newest - millis
         if (entries.first().atMillis > target) return Result.NotEnoughHistory
-        while (entries.size > 1 && entries.last().atMillis > target) usedBytes -= entries.removeLast().bytes.size
-        val e = entries.last()
+        // The packer must not add or evict entries between selection and commit.
+        val index = entries.indexOfLast { it.atMillis <= target }
+        val e = entries[index]
         val snap = if (e.rawLength == 0) e.bytes else StateContainer.inflate(e.bytes, e.rawLength)
         if (snap == null) { // damaged in memory: never load it, and nothing older is trusted more than "not enough"
             clear(); return Result.NotEnoughHistory
         }
+        if (!restore(snap)) return Result.Rejected
+        while (entries.lastIndex > index) usedBytes -= entries.removeLast().bytes.size
         return Result.Ok(snap, newest - e.atMillis)
     }
 

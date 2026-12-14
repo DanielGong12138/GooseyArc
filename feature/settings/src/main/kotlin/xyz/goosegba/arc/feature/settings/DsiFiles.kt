@@ -59,7 +59,7 @@ internal fun DsiFiles() {
                 val resolver = ctx.contentResolver
                 try {
                     val fd = resolver.openFileDescriptor(uri, "r") ?: return@withContext R.string.dsi_inaccessible
-                    val result = ParcelFileDescriptor.AutoCloseInputStream(fd).use { DsiDumpCheck.inspect(slot, it.channel) }
+                    val result = inspectDsiSelection(slot, fd) ?: return@withContext R.string.dsi_inaccessible
                     when (result) {
                         DsiDumpCheck.Result.STRUCTURE -> {
                             if (pending != null) {
@@ -115,6 +115,25 @@ internal fun DsiFiles() {
 
 private val systemSlots = DsiDumpCheck.Slot.values().filterNot { it == DsiDumpCheck.Slot.CARTRIDGE }
 
+// A provider may return a pipe or a writable descriptor even when asked for "r".
+// Reject it before reading, persisting a grant or replacing the last usable selection.
+private fun readOnlyIdentity(fd: ParcelFileDescriptor): Pair<Long, Long>? {
+    val stat = Os.fstat(fd.fileDescriptor)
+    if (!OsConstants.S_ISREG(stat.st_mode) ||
+        (Os.fcntlInt(fd.fileDescriptor, OsConstants.F_GETFL, 0) and OsConstants.O_ACCMODE) != OsConstants.O_RDONLY
+    ) return null
+    return stat.st_dev to stat.st_ino
+}
+
+internal fun inspectDsiSelection(slot: DsiDumpCheck.Slot, fd: ParcelFileDescriptor): DsiDumpCheck.Result? =
+    ParcelFileDescriptor.AutoCloseInputStream(fd).use { stream ->
+        try {
+            if (readOnlyIdentity(fd) == null) null else DsiDumpCheck.inspect(slot, stream.channel)
+        } catch (_: android.system.ErrnoException) {
+            null
+        }
+    }
+
 /** Reopen all six saved files together, retaining the descriptors until comparison is complete. */
 internal fun verifyDsiProfile(saved: Map<String, *>, open: (Uri) -> ParcelFileDescriptor?): Int {
     val refs = systemSlots.map { Uri.parse(saved[it.name] as? String ?: return R.string.dsi_missing) }
@@ -128,11 +147,8 @@ internal fun verifyDsiProfile(saved: Map<String, *>, open: (Uri) -> ParcelFileDe
             val pfd = open(uri) ?: return R.string.dsi_inaccessible
             val stream = ParcelFileDescriptor.AutoCloseInputStream(pfd)
             handles.add(stream)
-            val stat = Os.fstat(pfd.fileDescriptor)
-            if (!OsConstants.S_ISREG(stat.st_mode) ||
-                (Os.fcntlInt(pfd.fileDescriptor, OsConstants.F_GETFL, 0) and OsConstants.O_ACCMODE) != OsConstants.O_RDONLY
-            ) return R.string.dsi_inaccessible
-            if (!files.add(stat.st_dev to stat.st_ino)) return R.string.dsi_duplicate
+            val identity = readOnlyIdentity(pfd) ?: return R.string.dsi_inaccessible
+            if (!files.add(identity)) return R.string.dsi_duplicate
             if (DsiDumpCheck.inspect(slot, stream.channel) != DsiDumpCheck.Result.STRUCTURE)
                 return R.string.dsi_invalid
         }

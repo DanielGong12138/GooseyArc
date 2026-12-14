@@ -19,6 +19,7 @@ import xyz.goosegba.arc.core.gamedata.RewindBuffer
 import xyz.goosegba.arc.core.gamedata.RewindPolicy
 import xyz.goosegba.arc.core.gamedata.StateContainer
 import xyz.goosegba.arc.engine.api.CoreSession
+import xyz.goosegba.arc.engine.api.CoreResult
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -54,8 +55,7 @@ sealed interface RuntimeState {
 /**
  * Game runtime (UI batch 3): owns one core session on its own thread, paces frames at the core's
  * frame rate (×[speed]), double-buffers the picture and exposes pause / resume / close for the game
- * screen lifecycle. Only MockCore can be used today — it draws a test pattern and runs no game; real
- * cores need approval first (DECISIONS D-010). Only one session may exist at a time (F-EMU-07).
+ * screen lifecycle. Only one session may exist at a time (F-EMU-07).
  */
 class GameRuntime(
     private val descriptor: CoreDescriptor,
@@ -233,17 +233,19 @@ class GameRuntime(
      */
     @Suppress("UNCHECKED_CAST")
     suspend fun <T> onCore(block: (CoreSession) -> T): T? {
-        if (_state.value is RuntimeState.Failed || _state.value == RuntimeState.Closed) return null
         val c = Command(block, CompletableDeferred())
-        commands.add(c)
-        lock.withLock { wake.signalAll() }
+        lock.withLock {
+            if (closing || _state.value is RuntimeState.Failed || _state.value == RuntimeState.Closed) return null
+            commands.add(c)
+            wake.signalAll()
+        }
         return c.done.await() as T?
     }
 
     private fun drain(session: CoreSession?) {
         while (true) {
             val c = commands.poll() ?: return
-            if (session == null) { c.done.complete(null); continue }
+            if (session == null || closing) { c.done.complete(null); continue }
             try { c.done.complete(c.block(session)) } catch (e: Throwable) { c.done.completeExceptionally(e) }
         }
     }
@@ -273,7 +275,17 @@ class GameRuntime(
     }
 
     /** The game could not be prepared (e.g. the game file is unreadable): shown like a failed load. */
-    fun fail(code: Int) { if (thread == null) _state.value = RuntimeState.Failed(code) }
+    fun fail(code: Int) { if (thread == null) failCore(code) }
+
+    private fun failCore(code: Int) {
+        // Close admission before the last drain. No caller can enqueue behind a dead worker.
+        lock.withLock {
+            if (!closing) _state.value = RuntimeState.Failed(code)
+            closing = true
+            wake.signalAll()
+        }
+        drain(null)
+    }
 
     fun start(rom: ByteArray = ByteArray(0)) = startWithLoader { it.loadGame(rom) }
 
@@ -287,20 +299,19 @@ class GameRuntime(
 
     fun pause() {
         paused = true
-        if (_state.value == RuntimeState.Running) _state.value = RuntimeState.Paused
+        _state.compareAndSet(RuntimeState.Running, RuntimeState.Paused)
         audio.pause()
     }
 
     fun resume() {
         lock.withLock { paused = false; wake.signalAll() }
-        if (_state.value == RuntimeState.Paused) _state.value = RuntimeState.Running
+        _state.compareAndSet(RuntimeState.Paused, RuntimeState.Running)
         audio.resume()
     }
 
     /** Returns true when the core thread really ended (E3-I: a switch goes on only then). */
     fun close(): Boolean {
-        closing = true
-        lock.withLock { paused = false; wake.signalAll() }
+        lock.withLock { closing = true; paused = false; wake.signalAll() }
         val t = thread
         t?.join(2_000)
         val ended = t == null || !t.isAlive
@@ -308,28 +319,43 @@ class GameRuntime(
         drain(null)
         // E3-I (F-EMU-07): a core thread that did not end may still use its audio and core; nothing of it is torn down
         // here and it keeps the single-session gate. It is remembered, so no other game starts until it really ends.
-        if (ended) audio.stop() else stuck = t
+        if (!ended) stuck = t
         if (active === this) active = null
         _state.value = RuntimeState.Closed
         return ended
     }
 
     private fun loop(rom: java.util.concurrent.atomic.AtomicReference<((NativeCoreSession) -> Int)?>) {
+        try {
+            runCore(rom)
+        } catch (_: OutOfMemoryError) {
+            failCore(CoreResult.NO_MEMORY)
+        } catch (_: LinkageError) {
+            failCore(CoreResult.LOAD_FAILED)
+        } catch (_: Exception) {
+            failCore(CoreResult.BAD_STATE)
+        } finally {
+            rom.set(null)
+            drain(null)
+        }
+    }
+
+    private fun runCore(rom: java.util.concurrent.atomic.AtomicReference<((NativeCoreSession) -> Int)?>) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
         // Only one core session per process (F-EMU-07): a new game waits here until the previous session
         // has written its saves and closed (it may still be finishing in the background).
         // E3-I: an earlier core thread that never ended (failed release) keeps the gate: this game does not start and
         // says the app must be restarted, instead of waiting for ever. The gate itself is never forced open.
         while (!SESSION_GATE.tryAcquire(200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
-            if (closing) { rom.set(null); drain(null); return }
-            if (releaseBlocked) { _state.value = RuntimeState.Failed(RELEASE_BLOCKED); drain(null); return }
+            if (closing) return
+            if (releaseBlocked) { failCore(RELEASE_BLOCKED); return }
         }
-        try { loopGated(rom) } finally { rom.set(null); SESSION_GATE.release() }
+        try { loopGated(rom) } finally { SESSION_GATE.release() }
     }
 
     private fun loopGated(rom: java.util.concurrent.atomic.AtomicReference<((NativeCoreSession) -> Int)?>) {
         val t0 = System.nanoTime()
-        if (closing) { drain(null); return }
+        if (closing) return
         val session = try {
             NativeCoreSession.open(descriptor).also { s ->
                 val r = try {
@@ -339,16 +365,52 @@ class GameRuntime(
                     s.close()
                     throw e
                 }
-                if (r != 0) { s.close(); _state.value = RuntimeState.Failed(r); drain(null); return }
+                if (r != CoreResult.OK) { s.close(); failCore(r); return }
             }
         } catch (e: CoreOpenException) {
-            _state.value = RuntimeState.Failed(e.code); drain(null); return
-        } catch (e: Throwable) {
-            _state.value = RuntimeState.Failed(-1); drain(null); return
+            failCore(e.code); return
         }
+        // The worker owns the resources, even when a failed frame or a late close ends the loop.
+        try {
+            runLoaded(session, t0)
+        } finally {
+            try { session.close() } finally { audio.stop() }
+        }
+    }
+
+    internal fun commandSession(session: CoreSession) = object : CoreSession by session {
+        private fun jumped(result: Int): Int {
+            if (result == CoreResult.OK) {
+                micSamples.clear()
+                session.clearAudio()
+                audio.flush()
+                redrawWhilePaused = paused
+            } else if (result == CoreResult.BAD_STATE) {
+                // A failed native rollback cannot safely supply the next SAV.
+                failCore(result)
+            }
+            return result
+        }
+        override fun reset(): Int = jumped(session.reset())
+        override fun loadState(state: ByteArray): Int = jumped(session.loadState(state))
+        override fun loadSaveRam(data: ByteArray): Int = session.loadSaveRam(data).also {
+            // Allocation failure must not start an empty cartridge that could overwrite a good SAV.
+            if (it == CoreResult.NO_MEMORY || it == CoreResult.BAD_STATE) failCore(it)
+        }
+        override fun runFrame(input: InputState): Int = session.runFrame(input).also {
+            if (it != CoreResult.OK) failCore(it)
+        }
+    }
+
+    internal fun bindLoaded(session: CoreSession): CoreSession {
         info = session.info
         capabilities = session.info.capabilities
-        runCatching { onLoaded?.invoke(session) }
+        return commandSession(session).also { onLoaded?.invoke(it) }
+    }
+
+    private fun runLoaded(session: NativeCoreSession, t0: Long) {
+        val cmdSession = bindLoaded(session)
+        if (closing) return
         loadMillis = (System.nanoTime() - t0) / 1_000_000
         val av = session.avInfo()
         screens = av.screens.coerceAtLeast(1)
@@ -360,11 +422,6 @@ class GameRuntime(
         val audioCap = av.sampleRate.coerceAtLeast(8_000) / 2
         val pcm = if (audio.wanted) ShortArray(audioCap * 2) else null
         session.audioCapture(pcm != null, audioCap)
-        // commands that jump (reset, state load, rewind) also drop the queued sound
-        val cmdSession = object : CoreSession by session {
-            override fun reset(): Int = session.reset().also { session.clearAudio(); audio.flush() }
-            override fun loadState(state: ByteArray): Int = session.loadState(state).also { session.clearAudio(); audio.flush() }
-        }
         val w = av.width
         val h = av.height
         val pixels = IntArray(w * h)
@@ -386,8 +443,10 @@ class GameRuntime(
             pacing.reset()
             appliedPowerMode = m
         }
-        applyPower(powerMode)
-        if (!paused) _state.value = RuntimeState.Running else _state.value = RuntimeState.Paused
+        lock.withLock {
+            if (closing) return
+            _state.value = if (paused) RuntimeState.Paused else RuntimeState.Running
+        }
         var next = System.nanoTime()
         var windowStart = next
         var windowFrames = 0
@@ -403,11 +462,14 @@ class GameRuntime(
             }
         }
         try {
+            applyPower(powerMode)
             while (!closing) {
                 drain(cmdSession)
+                if (closing) break
                 if (paused) {
                     lock.withLock { while (paused && !closing && commands.isEmpty()) wake.await() }
                     drain(cmdSession)
+                    if (closing) break
                     if (redrawWhilePaused) { redrawWhilePaused = false; showFrame() }
                     next = System.nanoTime(); windowStart = next; windowFrames = 0
                     continue
@@ -418,17 +480,7 @@ class GameRuntime(
                 val loopStart = if (PerfProbe.active) workStart else 0L
                 val n = speed.coerceIn(1, 16)
                 if (n != lastN) { android.util.Log.i("GA-speed", "speed $lastN -> $n at frame $framesRun"); lastN = n }
-                micSamples.deliver(session)
-                val t = touch
-                val steady = withMotion(buttons.get()); val tm = turbo.get()
-                // P6: every emulated frame gets its own buttons (the turbo phase follows the emulated frame clock)
-                repeat(n) {
-                    val b = frameButtons(steady, tm)
-                    TurboProbe.record(b)
-                    session.runFrame(InputState(buttons = b, touchX = t.x, touchY = t.y, touchDown = t.down, micBlow = micBlow, lidClosed = lidClosed,
-                        motion = if (_cartSensors.value != 0) cartMotion else null)); framesRun++
-                    if (session.takeRumble()) cartridgePulses.tryEmit(Unit)
-                }
+                if (!runFrames(session, n)) return
                 if (pcm != null) {
                     val k = session.readAudio(pcm)
                     if (k > 0 && audio.wanted) audio.feed(pcm, k, n)
@@ -459,9 +511,29 @@ class GameRuntime(
             }
         } finally {
             hint?.close(); hint = null; hintState = HintState.OFF
-            drain(null)
-            session.close()
         }
+    }
+
+    /** Publish a batch only if every frame completed, including at fast-forward speeds. */
+    internal fun runFrames(session: CoreSession, n: Int): Boolean {
+        if (closing) return false
+        micSamples.deliver(session)
+        val t = touch
+        val steady = withMotion(buttons.get()); val tm = turbo.get()
+        // P6: every emulated frame gets its own buttons (the turbo phase follows the emulated frame clock)
+        repeat(n) {
+            val b = frameButtons(steady, tm)
+            TurboProbe.record(b)
+            val result = session.runFrame(InputState(buttons = b, touchX = t.x, touchY = t.y, touchDown = t.down, micBlow = micBlow, lidClosed = lidClosed,
+                motion = if (_cartSensors.value != 0) cartMotion else null))
+            if (result != CoreResult.OK) {
+                failCore(result)
+                return false
+            }
+            framesRun++
+            if (session.takeRumble()) cartridgePulses.tryEmit(Unit)
+        }
+        return true
     }
 
     companion object {
@@ -537,7 +609,12 @@ class RewindRecorder(val policy: RewindPolicy, private val clock: () -> Long = {
             packer.execute {
                 try {
                     val packed = StateContainer.deflate(snap)
-                    if (generation.get() == gen) { lastSnapshotBytes = packed.size; buffer.pushPacked(now, packed, snap.size) }
+                    synchronized(buffer) {
+                        if (generation.get() == gen) {
+                            lastSnapshotBytes = packed.size
+                            buffer.pushPacked(now, packed, snap.size)
+                        }
+                    }
                 } finally { packing.set(false) }
             }
         } catch (e: java.util.concurrent.RejectedExecutionException) {
@@ -546,15 +623,16 @@ class RewindRecorder(val policy: RewindPolicy, private val clock: () -> Long = {
     }
 
     /** Goes back [seconds]; loads the snapshot into [session]. */
-    fun rewind(session: CoreSession, seconds: Int): RewindBuffer.Result {
-        generation.incrementAndGet()
-        val r = buffer.rewind(seconds * 1000L, now = clock())
-        if (r is RewindBuffer.Result.Ok) session.loadState(r.snapshot)
-        last = clock()
-        return r
+    fun rewind(session: CoreSession, seconds: Int): RewindBuffer.Result = synchronized(buffer) {
+        val result = buffer.rewind(seconds * 1000L, now = clock()) { session.loadState(it) == CoreResult.OK }
+        if (result is RewindBuffer.Result.Ok) {
+            generation.incrementAndGet()
+            last = clock()
+        }
+        result
     }
 
-    fun clear() { generation.incrementAndGet(); buffer.clear() }
+    fun clear() = synchronized(buffer) { generation.incrementAndGet(); buffer.clear() }
 }
 
 /**

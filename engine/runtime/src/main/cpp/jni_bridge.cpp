@@ -317,8 +317,11 @@ Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeSaveState(JNIEnv* env, j
 JNIEXPORT jint JNICALL
 Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeLoadState(JNIEnv* env, jobject, jlong h, jbyteArray state) {
     Session* s = from(h);
+    if (!state) return GA_ERR_INVALID;
     jsize n = env->GetArrayLength(state);
     jbyte* data = env->GetByteArrayElements(state, nullptr);
+    // Large DS states can fail to acquire a JNI copy. Never decode or release a null buffer.
+    if (!data) { env->ExceptionClear(); return GA_ERR_NOMEM; }
     int r = s->api->state_load(s->core, data, static_cast<size_t>(n));
     env->ReleaseByteArrayElements(state, data, JNI_ABORT);
     return r;
@@ -328,10 +331,13 @@ JNIEXPORT jbyteArray JNICALL
 Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeSaveRam(JNIEnv* env, jobject, jlong h) {
     Session* s = from(h);
     size_t n = s->api->save_ram_size(s->core);
+    if (n == 0 || n > static_cast<size_t>(INT32_MAX)) return nullptr;
     const uint8_t* data = s->api->save_ram_data(s->core);
-    if (n == 0 || !data) return nullptr;
+    if (!data) return nullptr;
     jbyteArray arr = env->NewByteArray(static_cast<jsize>(n));
+    if (!arr) { env->ExceptionClear(); return nullptr; }
     env->SetByteArrayRegion(arr, 0, static_cast<jsize>(n), reinterpret_cast<const jbyte*>(data));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); env->DeleteLocalRef(arr); return nullptr; }
     return arr;
 }
 
@@ -381,8 +387,10 @@ JNIEXPORT jint JNICALL
 Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeLoadSaveRam(JNIEnv* env, jobject, jlong h, jbyteArray data) {
     Session* s = from(h);
     if (!s->api->save_ram_load) return GA_ERR_UNSUPPORTED;
+    if (!data) return GA_ERR_INVALID;
     jsize n = env->GetArrayLength(data);
     jbyte* d = env->GetByteArrayElements(data, nullptr);
+    if (!d) { env->ExceptionClear(); return GA_ERR_NOMEM; }
     int r = s->api->save_ram_load(s->core, reinterpret_cast<const uint8_t*>(d), static_cast<size_t>(n));
     env->ReleaseByteArrayElements(data, d, JNI_ABORT);
     return r;
