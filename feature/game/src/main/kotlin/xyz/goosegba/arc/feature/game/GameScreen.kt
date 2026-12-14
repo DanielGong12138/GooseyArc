@@ -61,6 +61,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import xyz.goosegba.arc.feature.saves.SaveWriteGate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -247,6 +248,7 @@ fun GameScreen(
     var sheetHint by remember { mutableStateOf<String?>(null) }
     var toast by remember { mutableStateOf<Pair<ByteArray, Int>?>(null) }
     var leaving by remember { mutableStateOf(false) }
+    var savingExit by remember { mutableStateOf(false) }
     // ---- E3-I continuous game switching (X-PLAY-06, GameSwitch.kt): save → end play time → release → insert → new game --
     val switcher = remember { GameSwitcher() }
     var switchTarget by remember { mutableStateOf<GameSwitchTarget?>(null) }
@@ -452,27 +454,21 @@ fun GameScreen(
     val savStatus by session.savStatus.collectAsState()
 
     DisposableEffect(Unit) {
-        if (realCore == null) {
-            session.prepare()
-            runtime.start()
-        } else {
-            // Real core: never feed it a SAV written while MockCore ran this entry (it is renamed, not deleted), then read
-            // the game file off the main thread and start.
-            scope.launch {
-                withContext(Dispatchers.IO) {
-                    RealCoreSaves.separateFromMockCore(data, realCore.id)
-                }
-                session.prepare()
+        val start = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            if (!GameSessions.awaitPreviousWriter(runtime, data.contentId)) return@launch
+            session.prepare(realCore?.id)
+            if (realCore == null) runtime.start() else {
                 val context = ctx.applicationContext
                 val source = launch.romSource!!
                 runtime.startWithLoader { core -> loadRom(context, source, core) }
             }
         }
         onDispose {
+            start.cancel()
             // Never block the main thread here (it used to wait up to 1.5 s for the save, stalling the navigation
             // lifecycle while pages switch). Saving and closing finish in the background; the next game waits
             // for this session to close (GameRuntime session gate).
-            if (!switchClosed.get()) GameSessions.finishInBackground(runtime, session, saveFirst = !leaving)
+            if (!switchClosed.get()) GameSessions.finishInBackground(runtime, session, saveFirst = (!leaving || savingExit) && !start.isCancelled)
         }
     }
     // E1 (X-LIB-01/02): play time counts only while the core really runs (Running), after its first frame and while the
@@ -556,7 +552,7 @@ fun GameScreen(
     // screens: the player cannot see it then, so it must not run.
     // E3-A: also while the quick menu is open and while a confirmation is asked. E3-D: these are one "page" reason of
     // the controller; closing them brings back the state from before, never clearing another reason.
-    val uiHold = menuOpen || adjusting || keyEditing || quickOpen || ask != null || lockPicking || switchPhase != null || resetPhase != null
+    val uiHold = savingExit || menuOpen || adjusting || keyEditing || quickOpen || ask != null || lockPicking || switchPhase != null || resetPhase != null
     LaunchedEffect(uiHold) { pcApply(if (uiHold) pc.openPage("ui") else pc.closePage("ui")) }
     val pcRunning = pcVer.let { pc.running }
     /** Held by something other than a page (player, background, lock, audio, controller, exit, error, waiting for "继续"). */
@@ -659,9 +655,9 @@ fun GameScreen(
         LaunchedEffect(state) { if (state is RuntimeState.Failed) pcApply(pc.add(PauseReason.CORE_ERROR), PauseReason.CORE_ERROR) }
         // E3-G: the core not running (loading, restarting, failed, closed) never keeps a lock
         LaunchedEffect(state) { if (state != RuntimeState.Running) releaseLocks("core ${state::class.simpleName}") }
-        LaunchedEffect(leaving) { if (leaving) pcApply(pc.add(PauseReason.EXIT), PauseReason.EXIT) }
+        LaunchedEffect(leaving, savingExit) { if (leaving && !savingExit) pcApply(pc.add(PauseReason.EXIT), PauseReason.EXIT) }
         // INPUT_SPEC §3.8 + SAVE_SPEC §2.1 ②: holding the game releases keys and touch and writes the SAV.
-        LaunchedEffect(holdGame) { if (holdGame) { holdNow(); session.flushSav() } }
+        LaunchedEffect(holdGame) { if (holdGame) { holdNow(); if (!leaving) session.flushSav() } }
         LaunchedEffect(adjusting) { adjustEntry = if (adjusting) ndsConfig.custom else null }
         // Resume also follows every real change of the controller: a pause made inside an event (background, screen off)
         // and cleared before the next frame leaves holdGame false on both sides, and the core must still run again.
@@ -731,6 +727,7 @@ fun GameScreen(
     val tNoSav = stringResource(R.string.sv_m_no_sav)
     val tExported = stringResource(R.string.sv_m_exported)
     val tExportFail = stringResource(R.string.sv_m_export_failed)
+    val tExitRetry = stringResource(R.string.pm_exit_retry)
     val tSavFailing = stringResource(R.string.pm_sav_failing)
     val tSavFailingSpace = stringResource(R.string.pm_sav_failing_space)
     val tSavRecovered = stringResource(R.string.pm_sav_recovered)
@@ -857,12 +854,17 @@ fun GameScreen(
 
     val exportSav = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) scope.launch {
-            session.flushSav()
-            val ok = withContext(Dispatchers.IO) {
-                val bytes = data.sav.read() ?: return@withContext false
-                val type = GbaSaveType.parse(data.prefs[PrefsStore.GBA_SAVE_TYPE])
-                val det = if (platform.filterGroup == Platform.GBA) detectGbaSaveType(ctx, launch.romSource) else GbaDetected.NONE
-                ctx.contentResolver.openOutputStream(uri)?.use { it.write(SavRules.exportBytes(bytes, platform, data.sav.reportedSize(), type, det)) } != null
+            val ok = session.flushSav() && withContext(Dispatchers.IO) {
+                try {
+                    val bytes = data.sav.read() ?: return@withContext false
+                    val type = GbaSaveType.parse(data.prefs[PrefsStore.GBA_SAVE_TYPE])
+                    val det = if (platform.filterGroup == Platform.GBA) detectGbaSaveType(ctx, launch.romSource) else GbaDetected.NONE
+                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(SavRules.exportBytes(bytes, platform, data.sav.reportedSize(), type, det)) } != null
+                } catch (_: java.io.IOException) {
+                    false
+                } catch (_: SecurityException) {
+                    false
+                }
             }
             sheetHint = if (ok) tExported else tExportFail
         }
@@ -951,6 +953,7 @@ fun GameScreen(
         if (inMenu) sheetHint = msg else hint = msg
     }
     fun act(a: PauseAction) {
+        if (leaving) return
         when (a) {
             // E3-D: "继续游戏" is the player's explicit continue (clears a manual wait; refused while a system reason holds)
             PauseAction.Resume -> { pcApply(pc.playerContinue(), PauseReason.PLAYER); panel = null }
@@ -972,7 +975,8 @@ fun GameScreen(
             PauseAction.Cheats -> panel = Panel.Cheats
             PauseAction.Filters -> panel = Panel.Filters
             PauseAction.Layout -> scope.launch {
-                session.flushSav(); session.writeResume(); panel = null
+                if (!session.flushSav()) { sheetHint = tExitRetry; return@launch }
+                session.writeResume(); panel = null
                 // Navigate on the main thread whatever dispatcher resumed us (lifecycle-safe, as in InsertAnimation).
                 withContext(Dispatchers.Main.immediate) { onEditLayout(family) }
             }
@@ -981,8 +985,8 @@ fun GameScreen(
             PauseAction.MemorySearch -> panel = Panel.MemSearch
             PauseAction.SaveManager -> panel = Panel.Saves
             PauseAction.ExportSav -> scope.launch {
-                session.flushSav()
-                if (withContext(Dispatchers.IO) { data.sav.exists() }) exportSav.launch("$title.sav") else sheetHint = tNoSav
+                if (!session.flushSav()) sheetHint = tExitRetry
+                else if (withContext(Dispatchers.IO) { data.sav.exists() }) exportSav.launch("$title.sav") else sheetHint = tNoSav
             }
             PauseAction.GbaSaveType -> panel = Panel.GbaType
             PauseAction.NdsLayout -> panel = Panel.NdsLayout
@@ -995,8 +999,24 @@ fun GameScreen(
             PauseAction.Mute -> toggleMute(inMenu = true)
             PauseAction.Exit -> {
                 if (resetGate.running) return
+                // EXIT is terminal. Hold temporarily until the save succeeds, so a full disk
+                // cannot silently throw away the pending SAV or prevent returning to play.
+                savingExit = true
                 leaving = true
-                scope.launch { session.saveAndLeave(); withContext(Dispatchers.Main.immediate) { onExit() } }
+                holdNow()
+                scope.launch {
+                    val terminal = session.coreStateUnknown || runtime.state.value is RuntimeState.Failed
+                    val canLeave = terminal || session.saveAndLeave()
+                    withContext(Dispatchers.Main.immediate) {
+                        savingExit = false
+                        if (canLeave || runtime.state.value is RuntimeState.Failed) onExit() else {
+                            leaving = false
+                            val message = if (session.savStatus.value == SavWriteStatus.FAILING_NO_SPACE) tSavFailingSpace else tExitRetry
+                            if (panel != null) sheetHint = message else hint = message
+                            if (!holdGame && pc.running && !pc.ended) { inputGate.set(false); runtime.resume() }
+                        }
+                    }
+                }
             }
         }
     }
@@ -2028,16 +2048,43 @@ private fun availableMemory(ctx: Context): Long {
 object GameSessions {
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
 
+    internal suspend fun awaitPreviousWriter(runtime: GameRuntime, id: String): Boolean {
+        // Wait before ownership changes, temp-file cleanup or reading the opening SAV. A hung
+        // predecessor must still lead to the existing "restart required" state.
+        while (SaveWriteGate.isBusy(id)) {
+            if (GameRuntime.releaseBlocked) {
+                runtime.fail(GameRuntime.RELEASE_BLOCKED)
+                return false
+            }
+            kotlinx.coroutines.withTimeoutOrNull(200) { SaveWriteGate.await(id) }
+        }
+        return true
+    }
+
+    private suspend fun release(runtime: GameRuntime, session: GameSession, done: () -> Unit): Boolean {
+        suspend fun drain() {
+            try { session.closeAndDrain() } finally { done() }
+        }
+        val ended = runtime.close()
+        if (ended) drain() else scope.launch(Dispatchers.IO) {
+            // A timeout refuses the switch but must not let a later writer touch the old files.
+            runtime.awaitWorkerExit()
+            drain()
+        }
+        return ended
+    }
+
     fun finishInBackground(runtime: GameRuntime, session: GameSession, saveFirst: Boolean) {
-        // Registered synchronously, before the screen is gone, so save-management actions wait for it.
-        val done = xyz.goosegba.arc.feature.saves.SaveWriteGate.begin(session.data.contentId)
+        val done = SaveWriteGate.begin(session.data.contentId)
         scope.launch {
             try {
                 if (saveFirst) kotlinx.coroutines.withTimeoutOrNull(3000) { session.flushSav(); session.writeResume() }
-                runtime.close()
-                session.close()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                java.util.logging.Logger.getLogger("GA-save").warning("Exit save failed: " + e.javaClass.simpleName)
             } finally {
-                done()
+                release(runtime, session, done)
             }
         }
     }
@@ -2047,18 +2094,12 @@ object GameSessions {
      * single-session gate is free). The caller has already saved. True = the core thread ended.
      */
     suspend fun finishNow(runtime: GameRuntime, session: GameSession): Boolean {
-        val done = xyz.goosegba.arc.feature.saves.SaveWriteGate.begin(session.data.contentId)
+        val done = SaveWriteGate.begin(session.data.contentId)
         // Runs in this object's scope: leaving the screen while it runs never stops a half-done release.
         val job = scope.async {
-            try {
-                val ended = runtime.close()
-                // a core thread that did not end keeps the session's resources and the gate (GameRuntime.releaseBlocked)
-                if (ended) session.close()
-                if (GameSwitchProbe.failRelease) GameRuntime.probeHoldGate(true)
-                ended && !GameSwitchProbe.failRelease
-            } finally {
-                done()
-            }
+            val ended = release(runtime, session, done)
+            if (ended && GameSwitchProbe.failRelease) GameRuntime.probeHoldGate(true)
+            ended && !GameSwitchProbe.failRelease
         }
         return job.await()
     }

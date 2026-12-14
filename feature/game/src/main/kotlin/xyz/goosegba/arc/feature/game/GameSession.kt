@@ -177,27 +177,30 @@ class GameSession(
     @Volatile private var undoArmed = false
     val canUndoLoad get() = undoArmed
 
-    /** Call before [GameRuntime.start]: clean leftovers, back up the SAV ("开局时自动"), hook the core thread. */
-    fun prepare() {
-        runtime.onLoaded = { s -> onCoreLoaded(s) }
-        runtime.onSaveRamChanged = { bytes -> queueSavWrite(bytes) }
-        scope.launch(ioDispatcher) {
-            data.cleanInterrupted()
-            data.beforeLoad.delete() // E3-B: a copy from an earlier session is never undoable in this one
-            val r = data.backups.create(data.sav.read(), BackupSource.START)
-            if (r is BackupResult.Failed) _events.value = SaveEvent.StartBackupFailed(r.noSpace)
+    /** Install hooks only. No files are touched until the worker owns the session gate. */
+    fun prepare(realCoreId: String? = null) {
+        runtime.onLoaded = { s ->
+            if (realCoreId != null) RealCoreSaves.separateFromMockCore(data, realCoreId)
+            onCoreLoaded(s)
         }
+        runtime.onSaveRamChanged = { bytes -> queueSavWrite(bytes) }
     }
 
-    private fun onCoreLoaded(s: xyz.goosegba.arc.engine.api.CoreSession) {
+    private fun onCoreLoaded(s: CoreSession) {
+        // The previous writer has finished. Back up the exact bytes being loaded, before new writes.
+        data.cleanInterrupted()
+        data.beforeLoad.delete() // E3-B: a copy from an earlier session is never undoable in this one
+        val initial = data.sav.read()
+        val backup = data.backups.create(initial, BackupSource.START)
+        if (backup is BackupResult.Failed) _events.value = SaveEvent.StartBackupFailed(backup.noSpace)
         // 1) the in-game save
-        data.sav.read()?.let { bytes ->
+        initial?.let { bytes ->
             if (s.loadSaveRam(bytes) != CoreResult.OK) {
                 if (runtime.state.value is RuntimeState.Failed) return
                 // D-133 round 2: an NDS SAV imported before the game first ran (cartridge size unknown then) may be a
                 // smaller power-of-two dump or carry a DeSmuME trailer: the same import rules against the size the
                 // cartridge now reports. The file itself stays as it is until the game writes; the START backup of
-                // prepare() holds it. Anything ambiguous or with data past the cartridge size is not loaded.
+                // this load holds it. Anything ambiguous or with data past the cartridge size is not loaded.
                 val n = if (platform.filterGroup == Platform.NDS) s.saveRam()?.size ?: 0 else 0
                 val fit = if (n > 0) xyz.goosegba.arc.core.gamedata.SavRules.importNdsBytes(bytes, n) else null
                 if (fit is xyz.goosegba.arc.core.gamedata.SavImport.Ok && fit.data.size == n && s.loadSaveRam(fit.data) == CoreResult.OK) {
@@ -291,7 +294,14 @@ class GameSession(
     /** Forces the SAV to disk (menu opened, background, leaving; SAVE_SPEC §2.1 ②③). Returns false if it could not be written. */
     suspend fun flushSav(): Boolean {
         if (coreStateUnknown) return false
-        val captured = runtime.onCore { s -> s.captureSavForFlush(pendingSav::set) }
+        val captured = try {
+            runtime.onCore { s -> s.captureSavForFlush(pendingSav::set) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Still drain an earlier snapshot. Never claim it covers the failed capture.
+            false
+        }
         withContext(ioDispatcher) { writePendingSav() }
         return captured == true && pendingSav.get() == null
     }
@@ -495,13 +505,22 @@ class GameSession(
         ev
     }
 
-    /** "正在保存并返回…": SAV + continue point, at most ~3 s (F-RUN-03). */
-    suspend fun saveAndLeave() {
-        dropBeforeLoad() // leaving ends the undo: never carried to another session, game or core
+    /** F-RUN-03. A failed or timed-out save keeps the game and its undo copy available to retry. */
+    suspend fun saveAndLeave(): Boolean = try {
         kotlinx.coroutines.withTimeoutOrNull(3000) {
-            flushSav()
-            writeResume()
-        }
+            if (!flushSav()) return@withTimeoutOrNull false
+            // A deliberately protected continue point must survive leaving. Do not overwrite it
+            // or trap the player by requiring a write which this session has explicitly refused.
+            if (canSaveStates && !rejectedResume && heldResume == null && !writeResume()) {
+                return@withTimeoutOrNull false
+            }
+            dropBeforeLoad()
+            true
+        } ?: false
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
     }
 
     /**
@@ -695,6 +714,14 @@ class GameSession(
     fun close() {
         scope.cancel()
         io.shutdown()
+    }
+
+    /** A cancelled coroutine can still be inside a blocking atomic rename. Keep the write gate until it exits. */
+    internal suspend fun closeAndDrain() {
+        close()
+        if (!io.isTerminated) withContext(Dispatchers.IO) {
+            io.awaitTermination(Long.MAX_VALUE, java.util.concurrent.TimeUnit.NANOSECONDS)
+        }
     }
 }
 

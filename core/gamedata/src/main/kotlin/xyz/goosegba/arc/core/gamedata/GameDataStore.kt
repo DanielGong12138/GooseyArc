@@ -4,6 +4,8 @@ package xyz.goosegba.arc.core.gamedata
 import xyz.goosegba.arc.core.model.Platform
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /**
  * Everything one game owns besides its library entry, under `<root>/<contentId>/` (SAVE_SPEC §1: by the
@@ -34,6 +36,49 @@ class GameDataStore(root: File, val contentId: String, private val faults: Fault
 
     /** D-125 §十三: the GBA save type each snapshot was made under (M8-NOTE-01). */
     val saveTypes = SaveTypeLedger(prefs)
+
+    /**
+     * Bind the real cartridge before the first import as well as before the first run. An existing
+     * unowned image may be from a test core. Keep it outside the active SAV and its restore history;
+     * never replace a previous quarantine copy. The owner is committed only after isolation succeeds.
+     */
+    fun prepareSavForCore(coreId: String) = synchronized(PrefsStore) {
+        check(coreId.isNotBlank())
+        if (prefs[PrefsStore.SAV_CORE] == coreId) return@synchronized
+        val source = sav.file.toPath()
+        val kept = if (Files.notExists(source, LinkOption.NOFOLLOW_LINKS)) null else {
+            if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) throw IOException("Cannot isolate SAV")
+            val base = "${sav.file.name}.mockcore-test"
+            var target = source.resolveSibling(base)
+            var n = 2
+            while (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) target = source.resolveSibling("$base-${n++}")
+            faults.before(WriteStep.RENAME, sav.file)
+            Files.move(source, target) // no REPLACE_EXISTING, including on a concurrent name collision
+        }
+        try {
+            prefs.set(PrefsStore.SAV_CORE, coreId)
+        } catch (e: IOException) {
+            if (kept != null) try { Files.move(kept, source) } catch (restore: IOException) { e.addSuppressed(restore) }
+            throw e
+        }
+        sav.forgetReportedSize()
+    }
+
+    /** A test save's reported size must not reject or truncate a real first import. */
+    fun importSavSize(coreId: String?, nds: Boolean): Int? {
+        if (coreId != null && prefs[PrefsStore.SAV_CORE] != coreId) return null
+        return sav.reportedSize() ?: if (nds) null else sav.size()?.toInt()
+    }
+
+    /** A failed pre-import backup leaves the current cartridge and continue point untouched. */
+    fun importSav(bytes: ByteArray, coreId: String?): Boolean {
+        if (coreId != null) prepareSavForCore(coreId)
+        if (backups.create(sav.read(), BackupSource.BEFORE_IMPORT) is BackupResult.Failed) return false
+        sav.write(bytes)
+        resume.delete()
+        sav.forgetReportedSize()
+        return true
+    }
 
     /** D-125: stable ids of every snapshot of this game (slots, their previous copies, the continue point). */
     fun snapshotIds(): List<String> =
@@ -495,13 +540,14 @@ class BeforeLoadStore(private val dir: File, private val faults: FaultInjector) 
 class PrefsStore(private val file: File, private val faults: FaultInjector) {
     fun all(): Map<String, String> = if (file.isFile) KeyValue.decode(file.readBytes()) else emptyMap()
     operator fun get(key: String): String? = all()[key]
-    fun set(key: String, value: String?) {
+    fun set(key: String, value: String?) = synchronized(Companion) {
         val m = all().toMutableMap()
         if (value == null) m.remove(key) else m[key] = value
         AtomicFiles.write(file, KeyValue.encode(m), faults)
     }
 
     companion object {
+        const val SAV_CORE = "savCore"
         const val GBA_SAVE_TYPE = "gbaSaveType"
         const val FILTER = "filter"
         /** E3-B: this game's quick save slot / quick load slot (0–9); absent = the default for all games. */

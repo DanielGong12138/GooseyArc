@@ -275,7 +275,7 @@ class GameRuntime(
     }
 
     /** The game could not be prepared (e.g. the game file is unreadable): shown like a failed load. */
-    fun fail(code: Int) { if (thread == null) failCore(code) }
+    fun fail(code: Int) = lock.withLock { if (thread == null) failCore(code) }
 
     private fun failCore(code: Int) {
         // Close admission before the last drain. No caller can enqueue behind a dead worker.
@@ -291,10 +291,21 @@ class GameRuntime(
 
     /** Open on the core thread after acquiring the gate. No FD survives cancellation or a skipped start. */
     internal fun startWithLoader(loader: (NativeCoreSession) -> Int) {
-        if (thread != null) return
-        active = this
-        val box = java.util.concurrent.atomic.AtomicReference<((NativeCoreSession) -> Int)?>(loader)
-        thread = Thread({ loop(box) }, "ga-core").apply { start() }
+        lock.withLock {
+            if (closing || thread != null) return
+            val box = java.util.concurrent.atomic.AtomicReference<((NativeCoreSession) -> Int)?>(loader)
+            val worker = Thread({ loop(box) }, "ga-core")
+            // Publish and start together, so close cannot miss a worker or join an unstarted one.
+            thread = worker
+            current.set(this)
+            try {
+                worker.start()
+            } catch (_: OutOfMemoryError) {
+                thread = null
+                current.compareAndSet(this, null)
+                failCore(CoreResult.NO_MEMORY)
+            }
+        }
     }
 
     fun pause() {
@@ -311,18 +322,32 @@ class GameRuntime(
 
     /** Returns true when the core thread really ended (E3-I: a switch goes on only then). */
     fun close(): Boolean {
-        lock.withLock { closing = true; paused = false; wake.signalAll() }
-        val t = thread
-        t?.join(2_000)
-        val ended = t == null || !t.isAlive
-        thread = null
+        val t = lock.withLock {
+            closing = true
+            paused = false
+            wake.signalAll()
+            thread
+        }
         drain(null)
+        try {
+            t?.join(2_000)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        val ended = t == null || !t.isAlive
+        if (ended) lock.withLock { thread = null }
         // E3-I (F-EMU-07): a core thread that did not end may still use its audio and core; nothing of it is torn down
         // here and it keeps the single-session gate. It is remembered, so no other game starts until it really ends.
         if (!ended) stuck = t
-        if (active === this) active = null
+        current.compareAndSet(this, null)
         _state.value = RuntimeState.Closed
         return ended
+    }
+
+    /** After a timed-out close, only the background owner may wait for the worker's actual exit. */
+    internal fun awaitWorkerExit() {
+        val worker = lock.withLock { thread }
+        worker?.join()
     }
 
     private fun loop(rom: java.util.concurrent.atomic.AtomicReference<((NativeCoreSession) -> Int)?>) {
@@ -332,6 +357,8 @@ class GameRuntime(
             failCore(CoreResult.NO_MEMORY)
         } catch (_: LinkageError) {
             failCore(CoreResult.LOAD_FAILED)
+        } catch (_: java.io.IOException) {
+            failCore(CoreResult.IO)
         } catch (_: Exception) {
             failCore(CoreResult.BAD_STATE)
         } finally {
@@ -403,9 +430,12 @@ class GameRuntime(
     }
 
     internal fun bindLoaded(session: CoreSession): CoreSession {
+        val command = commandSession(session)
+        if (closing) return command
         info = session.info
         capabilities = session.info.capabilities
-        return commandSession(session).also { onLoaded?.invoke(it) }
+        if (!closing) onLoaded?.invoke(command)
+        return command
     }
 
     private fun runLoaded(session: NativeCoreSession, t0: Long) {
@@ -541,8 +571,8 @@ class GameRuntime(
         const val SAV_CHECK_FRAMES = 30
 
         /** The running session (only one exists, F-EMU-07). Read by device tests to observe the core; not used by the UI. */
-        @Volatile var active: GameRuntime? = null
-            private set
+        private val current = java.util.concurrent.atomic.AtomicReference<GameRuntime?>()
+        val active: GameRuntime? get() = current.get()
         private val SESSION_GATE = java.util.concurrent.Semaphore(1, true)
 
         /** [RuntimeState.Failed] code: an earlier core never ended, so this game cannot start until the app restarts. */

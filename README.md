@@ -8,6 +8,12 @@ Copyright © 2026 Little Goosey
 
 ## 2026-12-14 · Development changes / 开发变更
 
+首次导入的游戏内存档按实际核心识别。重新进入同一游戏时等待前一次写入结束。手动退出遇到写入失败时可保留会话重试。自有 melonDS 适配器在异常停止后不再发出空白帧或保存快照。三种 ABI 均只重编本次修改的适配器。此快照没有生成正式安装包。
+
+First imports preserve the cartridge save for the selected core. Reopening a game waits for pending writes, and a failed save on exit can be retried. The GooseyArc melonDS adapter stops emitting frames and snapshots after a fatal emulated system stop. This is a development update, with no signed release.
+
+    ./gradlew :core:gamedata:test --tests '*SavOwnershipTest' :feature:game:testDebugUnitTest --tests '*CoreFailureTest' --tests '*GameSwitchLogicTest'
+
 本次变更保护读档失败后的续玩文件和回溯历史。核心帧执行失败时停止该批次，存档缓冲区分配失败时中止读写。DSi 文件选择会拒绝非只读常规文件。DSi 引导和产品 JIT 均未开放。
 
 Failed loads preserve the previous continue point and rewind timeline. A failed frame now stops the batch before publishing its output. Save transfers check JNI allocation failures. DSi file selection requires read-only regular files. DSi boot and product JIT remain disabled.

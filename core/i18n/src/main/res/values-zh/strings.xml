@@ -372,6 +372,7 @@
     <string name="pm_shot_saved">截图已保存：%1$s</string>
     <string name="pm_shot_failed">截图没有保存（存储空间不足或无法写入）</string>
     <string name="pm_shot_needs_grant">截图没有保存：请先在 设置 › 存储与数据 中授权 GooseyArc 文件夹</string>
+    <string name="pm_exit_retry">保存未完成，游戏已保留，请重试。</string>
     <string name="pm_sav_failing">游戏内存档暂时写不进去，原来的存档没有受影响，会自动重试</string>
     <string name="pm_sav_failing_space">游戏内存档暂时写不进去（存储空间不足），原来的存档没有受影响，会自动重试</string>
     <string name="pm_sav_recovered">游戏内存档已恢复正常写入</string>

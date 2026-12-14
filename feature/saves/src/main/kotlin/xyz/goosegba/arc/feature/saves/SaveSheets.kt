@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import xyz.goosegba.arc.core.data.storage.StorageHub
 import xyz.goosegba.arc.core.designsystem.GaBottomSheet
 import xyz.goosegba.arc.core.designsystem.GaColors
 import xyz.goosegba.arc.core.designsystem.GaDialog
@@ -480,7 +481,7 @@ fun java.io.InputStream.readNBytesCompat(limit: Long): ByteArray {
 fun SavImportFlow(t: SaveTarget, onImported: () -> Unit, onDone: (String?) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pending by remember { mutableStateOf<ByteArray?>(null) }
+    var pending by remember { mutableStateOf<Pair<ByteArray, String?>?>(null) }
     var started by remember { mutableStateOf(false) }
     val msg = SaveMessages.rememberAll()
     val notSave = stringResource(R.string.sv_m_not_sav)
@@ -490,16 +491,28 @@ fun SavImportFlow(t: SaveTarget, onImported: () -> Unit, onDone: (String?) -> Un
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) { onDone(null); return@rememberLauncherForActivityResult }
         scope.launch {
-            val r = io2 {
-                val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(SavRules.MAX_SAV_BYTES + 1) }
-                if (bytes == null) null
-                // D-133: NDS rules (DeSmuME trailer, power-of-two sizes); the cartridge size is only known once the game ran
-                else if (t.platform.filterGroup == Platform.NDS) SavRules.importNdsBytes(bytes, t.data.sav.reportedSize())
-                else SavRules.importBytes(bytes, t.data.sav.reportedSize() ?: t.data.sav.size()?.toInt() ?: defaultSavSize(t.platform))
-            }
+            val (r, coreId) = io2 {
+                try {
+                    // The same registry as game launch. Demo cards have no real ROM or cartridge owner.
+                    val owner = t.romSource?.let {
+                        val ref = StorageHub.gameRef(t.contentId) ?: return@io2 null
+                        if (ref.coreTestOnly) null else ref.coreId.ifBlank { return@io2 null }
+                    }
+                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(SavRules.MAX_SAV_BYTES + 1) }
+                        ?: return@io2 null
+                    val nds = t.platform.filterGroup == Platform.NDS
+                    val size = t.data.importSavSize(owner, nds)
+                    val result = if (nds) SavRules.importNdsBytes(bytes, size)
+                        else SavRules.importBytes(bytes, size ?: defaultSavSize(t.platform))
+                    result to owner
+                } catch (_: java.io.IOException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
+                }
+            } ?: run { onDone(msg.importFailed); return@launch }
             when (r) {
-                null -> onDone(msg.importFailed)
-                is SavImport.Ok -> pending = r.data
+                is SavImport.Ok -> pending = r.data to coreId
                 is SavImport.Rejected -> onDone(
                     when (r.reason) {
                         SavImport.Reason.NOT_A_SAVE -> notSave
@@ -512,14 +525,12 @@ fun SavImportFlow(t: SaveTarget, onImported: () -> Unit, onDone: (String?) -> Un
         }
     }
     LaunchedEffect(Unit) { if (!started) { started = true; picker.launch(arrayOf("*/*")) } }
-    pending?.let { data ->
+    pending?.let { (data, coreId) ->
         GaDialog(stringResource(R.string.sv_q_import_sav), stringResource(R.string.sv_q_import_sav_text, t.title), stringResource(R.string.sv_import_and_play), {
             pending = null
             scope.launch {
                 val ok = io2 {
-                    val b = t.data.backups.create(t.data.sav.read(), BackupSource.BEFORE_IMPORT)
-                    if (b is BackupResult.Failed) return@io2 false
-                    runCatching { t.data.sav.write(data); t.data.resume.delete(); t.data.sav.forgetReportedSize() }.isSuccess
+                    runCatching { t.data.importSav(data, coreId) }.getOrDefault(false)
                 }
                 if (ok) { onDone(null); onImported() } else onDone(msg.importFailedSpace)
             }

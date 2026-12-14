@@ -4,6 +4,7 @@ package xyz.goosegba.arc.feature.game
 import android.content.Context
 import android.net.Uri
 import xyz.goosegba.arc.core.gamedata.GameDataStore
+import xyz.goosegba.arc.core.gamedata.PrefsStore
 import android.os.ParcelFileDescriptor
 import xyz.goosegba.arc.engine.api.CoreResult
 import xyz.goosegba.arc.engine.runtime.NativeCoreSession
@@ -63,7 +64,7 @@ private fun loadStream(ctx: Context, input: InputStream, expected: Long, core: N
 }
 
 object RealCoreSaves {
-    const val KEY = "savCore"
+    const val KEY = PrefsStore.SAV_CORE
 
     /**
      * Save isolation (owner request 2026-12-01 §11): a SAV written while MockCore ran this entry is test data. Before a
@@ -72,10 +73,6 @@ object RealCoreSaves {
      * refused by another core (StateContainer compatibility check).
      */
     fun separateFromMockCore(data: GameDataStore, coreId: String) {
-        val owner = data.prefs[KEY]
-        if (owner == coreId) return
-        val sav = data.sav.file
-        if (sav.isFile) sav.renameTo(File(sav.parentFile, sav.name + ".mockcore-test"))
-        data.prefs.set(KEY, coreId)
+        data.prepareSavForCore(coreId)
     }
 }

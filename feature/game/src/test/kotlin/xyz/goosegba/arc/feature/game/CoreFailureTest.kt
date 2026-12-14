@@ -5,6 +5,11 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.delay
+import xyz.goosegba.arc.core.gamedata.WriteStep
+import xyz.goosegba.arc.feature.saves.SaveWriteGate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.Rule
@@ -32,6 +37,151 @@ class CoreFailureTest {
     )
 
     @get:Rule val files = TemporaryFolder()
+
+    @Test fun explicitLeaveRequiresSuccessfulFlushAndCanRetryWithoutLosingTheSav() = runBlocking {
+        val rt = runtime()
+        val data = GameDataStore(files.newFolder(), "f".repeat(64))
+        val original = ByteArray(512) { 1 }
+        val updated = ByteArray(512) { 2 }
+        data.sav.write(original)
+        val game = GameSession(rt, data, "test", Platform.GBA, null, true)
+        val drain = GameRuntime::class.java.getDeclaredMethod("drain", CoreSession::class.java).apply { isAccessible = true }
+        var status = CoreResult.IO
+        var clean = false
+        val fixture = core { method, _ ->
+            when (method) {
+                "flushSave" -> status
+                "saveRamDirty" -> !clean
+                "saveRam" -> updated
+                "markSaveRamClean" -> { clean = true; Unit }
+                else -> error(method)
+            }
+        }
+        suspend fun attempt(): Boolean {
+            val result = async(start = CoroutineStart.UNDISPATCHED) { game.saveAndLeave() }
+            drain.invoke(rt, fixture)
+            return withTimeout(2000) { result.await() }
+        }
+        try {
+            assertFalse(attempt())
+            assertFalse(clean)
+            assertArrayEquals(original, data.sav.read())
+            status = CoreResult.OK
+            assertTrue(attempt())
+            assertTrue(clean)
+            assertArrayEquals(updated, data.sav.read())
+        } finally {
+            rt.close()
+            game.closeAndDrain()
+        }
+    }
+
+    @Test fun disposedOrFailedSessionNeverStartsOrTouchesSaveFiles() {
+        for (failed in listOf(true, false)) {
+            val rt = runtime()
+            if (failed) rt.fail(CoreResult.IO) else assertTrue(rt.close())
+            val expected = rt.state.value
+            var loaded = false
+            rt.onLoaded = { loaded = true }
+            rt.startWithLoader { error("worker started after disposal") }
+            rt.bindLoaded(core { method, _ -> error(method) })
+            assertNotSame(rt, GameRuntime.active)
+            assertFalse(loaded)
+            assertEquals(expected, rt.state.value)
+            assertTrue(rt.close())
+        }
+    }
+
+    @Test fun openingWaitsForPreviousRenameAndImportsRealSaveVerbatim() = runBlocking {
+        val rt = runtime()
+        val data = GameDataStore(files.newFolder(), "c".repeat(64))
+        val game = GameSession(rt, data, "test", Platform.NDS, null, true)
+        val expected = ByteArray(8192) { it.toByte() }
+        val done = SaveWriteGate.begin(data.contentId)
+        val info = CoreInfo("melonds", "melonDS", "1", "GPL-3.0-or-later", setOf(CoreCapability.SAVE_RAM), false)
+        var received: ByteArray? = null
+        try {
+            val task = async(start = CoroutineStart.UNDISPATCHED) {
+                assertTrue(GameSessions.awaitPreviousWriter(rt, data.contentId))
+                game.prepare(info.id)
+                rt.bindLoaded(core { method, args ->
+                    when (method) {
+                        "getInfo" -> info
+                        "loadSaveRam" -> { received = args!![0] as ByteArray; CoreResult.OK }
+                        "saveRam", "saveState" -> null
+                        else -> error(method)
+                    }
+                })
+            }
+            assertFalse(task.isCompleted)
+            assertTrue(data.importSav(expected, info.id))
+            done()
+            withTimeout(2000) { task.await() }
+            assertArrayEquals(expected, received)
+            assertArrayEquals(expected, data.sav.read())
+        } finally {
+            done()
+            rt.close()
+            game.closeAndDrain()
+        }
+    }
+
+    @Test fun failedExitFlushStillClosesAndReleasesTheSaveGate() = runBlocking {
+        val rt = runtime()
+        val data = GameDataStore(files.newFolder(), "d".repeat(64))
+        val game = GameSession(rt, data, "test", Platform.GBA, null, true)
+        // Deliver the actual background command without launching Android or a native core.
+        val drain = GameRuntime::class.java.getDeclaredMethod("drain", CoreSession::class.java).apply { isAccessible = true }
+        var attempted = false
+        val fixture = core { method, _ ->
+            assertEquals("flushSave", method)
+            attempted = true
+            throw IllegalStateException("fixture failure")
+        }
+        GameSessions.finishInBackground(rt, game, true)
+        withTimeout(2000) {
+            while (!attempted) {
+                drain.invoke(rt, fixture)
+                if (!attempted) delay(5)
+            }
+            SaveWriteGate.await(data.contentId)
+        }
+        assertEquals(RuntimeState.Closed, rt.state.value)
+        assertFalse(SaveWriteGate.isBusy(data.contentId))
+        assertFalse(data.sav.file.exists())
+    }
+
+    @Test fun shutdownProtectsInFlightAtomicRenameUntilItsThreadReturns() = runBlocking {
+        val rt = runtime()
+        val writing = CountDownLatch(1)
+        val allowRename = CountDownLatch(1)
+        val data = GameDataStore(files.newFolder(), "e".repeat(64), faults = { step, file ->
+            if (step == WriteStep.RENAME && file.name == "game.sav") {
+                writing.countDown()
+                check(allowRename.await(5, TimeUnit.SECONDS))
+            }
+        })
+        val game = GameSession(rt, data, "test", Platform.GBA, null, true)
+        val expected = ByteArray(512) { it.toByte() }
+        game.prepare()
+        try {
+            rt.onSaveRamChanged!!(expected)
+            assertTrue(writing.await(2, TimeUnit.SECONDS))
+            GameSessions.finishInBackground(rt, game, false)
+            withTimeout(2000) { while (rt.state.value != RuntimeState.Closed) delay(5) }
+            assertTrue(SaveWriteGate.isBusy(data.contentId))
+            val next = async(start = CoroutineStart.UNDISPATCHED) {
+                GameSessions.awaitPreviousWriter(runtime(), data.contentId)
+            }
+            assertFalse(next.isCompleted)
+            allowRename.countDown()
+            assertTrue(withTimeout(2000) { next.await() })
+            assertArrayEquals(expected, data.sav.read())
+        } finally {
+            allowRename.countDown()
+            game.closeAndDrain()
+        }
+    }
 
     @Test fun refusedContinuePointSurvivesAnAttemptToSaveOnBackground() = runBlocking {
         val runtime = runtime()

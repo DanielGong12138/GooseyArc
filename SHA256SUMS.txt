@@ -1,7 +1,7 @@
 08206640088a7e9b820a7a7962c31f4c20a96031cb98f4a91456478eee49e268  .gitignore
 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  LICENSE
 a9578bdac7ed857f31011666ff3c760ebf15fdd5419ee9b40d27ec72dcaf508d  MGBA-NOTICES.md
-e8dde2136af486401ea5ee0b3fe086cdd167c057bd325537499c0f5a92da8106  README.md
+e4fe104c88eb6e95223d46fee3515e3ca6cafe85d67ff3f8dfd9956d6681b5bd  README.md
 91e856da18f480839bfbdafc91373761e59f1c09f1b42201956f9b81f8b8f26c  REUSE.toml
 de28b59bec3c621fbf14b9335bc909587700cebf14fd95a146d041bf93a7c3d1  TEAKRA-CHANGES.csv
 b97e80c64455f1be695dd73014545bf8384f5518cd70fd0e6ca5582ac082b423  TEAKRA-NOTICE.md
@@ -142,7 +142,7 @@ d1de998f35793f0ce00cd93450bee5cb240451f0f7461a36c7ec66416aaf0a05  core/designsys
 3de2bbd0ab20c0f4ceb6eeca81cec389fbeb32cf0a4767df3a9ab8cff1f5f275  core/gamedata/src/main/kotlin/xyz/goosegba/arc/core/gamedata/AtomicFiles.kt
 d84190cbca4858565e2a02466dd2328aa8ac85b0d5bd600281351aed15c3ef8a  core/gamedata/src/main/kotlin/xyz/goosegba/arc/core/gamedata/BackupStore.kt
 a84d7721fd03011210a8bb253b1b4221c0ed79cc17dca0382fc5221086544d21  core/gamedata/src/main/kotlin/xyz/goosegba/arc/core/gamedata/CheatLines.kt
-a97f54d725b14b032fd39b1dece812329633ce1cb980efddea65a571868cf146  core/gamedata/src/main/kotlin/xyz/goosegba/arc/core/gamedata/GameDataStore.kt
+94a1d37fefb3e8bbdfbac75c8fcd38fcf2efb95c89b43122045db437f53a546b  core/gamedata/src/main/kotlin/xyz/goosegba/arc/core/gamedata/GameDataStore.kt
 62136c6a0aec6a5789faf564b99282dadf4c0587e710441980eb5c5be34141a3  core/gamedata/src/main/kotlin/xyz/goosegba/arc/core/gamedata/Rewind.kt
 07d0041566c3b386eec8ab4788bc6341f3aea4506d83a5794d466b24472da4d6  core/gamedata/src/main/kotlin/xyz/goosegba/arc/core/gamedata/SavRules.kt
 0b5947b8859aede1223b59b36544e870852b48344281e2ac2a460378db9948f4  core/gamedata/src/main/kotlin/xyz/goosegba/arc/core/gamedata/SaveTypeLedger.kt
@@ -153,6 +153,7 @@ c3fce4b63991a151969ab667852b7fd71b57351933924381635b0a3e21e8e6e7  core/gamedata/
 db1b6d012b72e8be6923e006dcbbfe2dae60ebc7c8f42b44be83ac844cfac1bf  core/gamedata/src/test/kotlin/xyz/goosegba/arc/core/gamedata/GameDataTest.kt
 62ce9d49e07d0fc1b184bbb7b6a5803f1f19e3cdf323597a4023f7017975f7ab  core/gamedata/src/test/kotlin/xyz/goosegba/arc/core/gamedata/InterruptedWriteTest.kt
 f108f32867fc512622550ac74c461ab2b17b02201ef58df997bad8d04e6ee536  core/gamedata/src/test/kotlin/xyz/goosegba/arc/core/gamedata/SavImportNdsTest.kt
+6699d6c00a2dc9b3ef10e0a378869dce10ef12e35ea228c55d910a1720626118  core/gamedata/src/test/kotlin/xyz/goosegba/arc/core/gamedata/SavOwnershipTest.kt
 066cbdf3f6018a690bcfbbed8dc24a37fcfe70dba590952b2c2168b4100c1506  core/gamedata/src/test/kotlin/xyz/goosegba/arc/core/gamedata/SaveSafetyTest.kt
 958f20c0d4ae03c93423f9242f554fb142589739f1989ac5d655c20732f73d0d  core/gamedata/src/test/kotlin/xyz/goosegba/arc/core/gamedata/SaveTypeLedgerTest.kt
 4a91ff1e5859ccb5e6c033f809879cb086feb77c38a1b0bac9d5f73f90565dea  core/gamedata/src/test/kotlin/xyz/goosegba/arc/core/gamedata/StateCompressionTest.kt
@@ -164,13 +165,13 @@ eeaa5328180d230a7f93727b1c906e0ec8712162b3163b32e79a59c440d5a9da  core/i18n/src/
 40b8b75bd9bc93892a8d4b47a423b53be53b170538055561bd09db1c9f3502c2  core/i18n/src/main/res/values-zh/dsi_files.xml
 75b4b5f6927510a26fbe41234ea10e0ebd64c312994151a07f231c54637b01a9  core/i18n/src/main/res/values-zh/feedback.xml
 357ebb3d9ad4d148a4e4a175043753df2eeeac49eb2614a1f4adf62e278414a9  core/i18n/src/main/res/values-zh/nds_final.xml
-0f32764b6e0a3b1c3961837348155f10d6e9173ba0e302def578ec9655448d58  core/i18n/src/main/res/values-zh/strings.xml
+ba0a408dea07451d0aa4cbfff957ecda810f1089dac9e51405f470839f67756b  core/i18n/src/main/res/values-zh/strings.xml
 47da7824bffd101919e0b20ea41b8bd01da618b885d4d3154409eab8af8c950f  core/i18n/src/main/res/values-zh/strings_licenses.xml
 a91ed881af2290f2ecab60b04870fc484272d889657de366198179e2a723c29c  core/i18n/src/main/res/values/d135.xml
 f854b7b03bc96de7cd1276737ebef4b0edde4d3ca3c6ef9ec0be69aa7fcfa79d  core/i18n/src/main/res/values/dsi_files.xml
 994c2f8a68e05135881c97168d8c03ef8f0c96bcda6f990774f268527cef4e5c  core/i18n/src/main/res/values/feedback.xml
 01d12da75a02c88aef2f0edb5f01a55cd98c1489709cb48183b63df9a6417b48  core/i18n/src/main/res/values/nds_final.xml
-c19a6dd66c788e5722632856407eb134d07a3974659b3d53ce24de2e06984d9b  core/i18n/src/main/res/values/strings.xml
+271d73ab7fecf0984c8072b04ea637461ca17b794837835a6519a7cd8075653d  core/i18n/src/main/res/values/strings.xml
 a6d0a7bcd766bfeee103bb59587a04e4e968f71531ce36c48f9ec49ec434edb2  core/i18n/src/main/res/values/strings_licenses.xml
 5c2734e8314faf7cef9bafe4ca5ed22984a119bfb89ceedcdc9cad4dcda13e5a  core/i18n/src/main/res/xml/locales_config.xml
 d6e65101be56de19e8a7ec73438608f407e6a474adc3795bd700e7673f37845e  core/model/build.gradle.kts
@@ -237,7 +238,7 @@ daa0fb1f32ba7ea85a07ef6302ab3d58c3407d7fd2aa03ec132cb9e38e8d9849  cores/melonds/
 141b5b4d347849b8b91239e68d3b65daac0f4a9a018548f588bd15827edfcda4  cores/melonds/src/main/cpp/CMakeLists.txt
 d902a5bf61d288a341d8145a5b17c36ebe4377159cf2c84f6f78c498f0708afa  cores/melonds/src/main/cpp/ga_core.ver
 e80ce2cc3cd00cea784be25863807cf9b6561b58274c6b7105a6f2e58989aae5  cores/melonds/src/main/cpp/local_link.inc
-7ffb5730b40363bc9695eb8b4abc9b234bf63555c1770c378b3f5491e2b3b2e6  cores/melonds/src/main/cpp/melonds_core.cpp
+26f3773d09bde9e1feab1b8cbe744614cda864e7ddad63665ab0f8e7c3b64f38  cores/melonds/src/main/cpp/melonds_core.cpp
 835d4e2a577f7ec56c9878c9072e5a13b1659e0b3b7d2a9a527f9e16763227f9  cores/mgba/build.gradle.kts
 daa0fb1f32ba7ea85a07ef6302ab3d58c3407d7fd2aa03ec132cb9e38e8d9849  cores/mgba/src/main/AndroidManifest.xml
 6af8edba5d62fd53eb99f8a83f5f0e2e68a1f5b10d02ab3ac668542e90217f83  cores/mgba/src/main/cpp/CMakeLists.txt
@@ -329,11 +330,11 @@ a1356af1a22e913d4597f64113a21e8b1ca89a14aed358fdc7c1045e4c69e9b4  feature/game/s
 d1dc2a7328f139e967f8a5e0251347b3a527ac915f570763b3a8136bac87f8c1  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameLayoutPresets.kt
 8b945850fd99a7c5ad13fdbbc98f00260d9b5527a9174e919287ef841f0da383  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameRecorder.kt
 ae99c3ada43bf5414a1f0f171fbc233fd702e033b5c9356e89916d14be6841cc  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameReset.kt
-2d94e7643df6447747c46b1206c714f941db44dfcad9d48c58c680077d56d8e9  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameRuntime.kt
-eafc3287836c77d76636f4609aeff224f6d157e6b9f140e4c161ebfebfd2f384  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameScreen.kt
+0422b93fb4e3795d6e36458ce8fc411b246016466c421f3b391fe7a4a711e7e1  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameRuntime.kt
+02501793a1d28053657c5c010d0fc563f7742cef81d3f256c9b5dfb1496c9492  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameScreen.kt
 c01db664a9636806eea00181c7546c72441c43f57d00417465d2f629f4e9cf0d  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameScreenPart.kt
 5144f1943c491a3b9e8984caf87b32edfab7d0dc20052af55ee4cde18178c713  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameScreenPrefs.kt
-4ac1dc3b63f3469dc00348078c122771c737cfa1f339cf9919f6e5d99c9b5a4f  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameSession.kt
+2928a1e2d49c51daaa3286286229ec269ddfde31e41906721054cbda69540343  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameSession.kt
 465fca5f543ab4abd61ab2c969296ff522430100ffb1110c02137210078e9dd6  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameSwitch.kt
 ec4468db3c2c5006414a3875de9db4604c0347c03d39a1d206cbea91d1aec5f8  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameSwitchUi.kt
 b2ce83bf88403850e7002ab7b1159f1ff1f55a4d0dd6428045924bee8513e028  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GlassSoundPlayer.kt
@@ -388,7 +389,7 @@ a55bb5de31a88da82bb904cbca1496eaf0868b5e5c623d0a7a053388ff0cc22c  feature/game/s
 15c4869aa94589a4817bac12820cb6e8a12ced394df08185b750a7d9d3785a8f  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/QuickRing.kt
 f5d7b6542904c658f679a96a667f2c8d5001067691b5cd97d29de0252655d2df  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/QuickSlots.kt
 b8da0887eb18918f1523190f031df1047c4d3596ea35a8183cb4beb69a6b639e  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/QuickSlotsSheet.kt
-92bc4b155cf624703398cc50c34a03c2f9c50118b125e73d87db5acdcd1ce393  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/RealCore.kt
+1f9ffc01fbe0eb4cfc505f740e8c7af8bee908a3ee394c0eb149d7e94889baf9  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/RealCore.kt
 2ff78f4910444d9ee998fbc7414599b2831797d30c2e8381d4f9747712f288fb  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/RecBadge.kt
 a8b283142ad1e0fc474f6dde9f66a7ed5adfa9ff8db0a89ca1da89857980f606  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/RecBadgeUi.kt
 0b9ffa582a934037a3a501ce320a42f0da9a602b7f89989da84a4eb838345c7d  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/RecordEncoder.kt
@@ -418,7 +419,7 @@ ef4ae391567dda91dbc84c28fb64c9601907868e2e4913f8719010b87f5efcc6  feature/game/s
 176b478389117cf938192e48dfce5863d924573319d6ac5739ff395bfbda98db  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/BrailleDotsTest.kt
 6e6b9502b8cb0fb8b6eb11e6568594afb5d95b9430fa265910cb060d52dde8bd  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/CartMotionFeedTest.kt
 33c67ac93f2ba283d766767937b3ea6d64a70d93de1e43e3d2e18927c16b7265  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/ChineseBrailleTest.kt
-5e621443671fe26585abc9b87bfa3fe0d2e9792b2b4d06a5fd314e5b863b4a2e  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/CoreFailureTest.kt
+13d8e94e7b148c6c15dc964aa96dd825bc3be2385f2acfa1a77bf537843d40b3  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/CoreFailureTest.kt
 3dfec7a671e90e8ba8c62270d2ac059d051d0766780d41400c5b9dfda02218ac  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/DialogueRegionsTest.kt
 c6c5c56e6f0cf829988d43af5a53f5bcd30170334cd8483e3146fbe3f957880e  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/DisplayFitTest.kt
 1e379c25423c0cfb66311b255a0c70e2803474c8b41ea824309f3df714da8470  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/FastForwardDecimatorTest.kt
@@ -470,7 +471,7 @@ fd46c2f0f692a04c3219b31f25ccefc89d9e9e51b2afb03a8caba516eca58dd9  feature/librar
 b627b0154d02a25e3f98ae4e21658fe5b0f2b73c708f4fc863a5090badc542fa  feature/library/src/main/kotlin/xyz/goosegba/arc/feature/library/SubPages.kt
 0173d4043ede6b3c7c75fafaf0157b3e4c3873b9a926154e49e73932f5cbdc09  feature/library/src/main/kotlin/xyz/goosegba/arc/feature/library/SwitchGame.kt
 ad1bcf8ac0f8c4e8c253cbfd57bd766475afee8a4da9a7b8e582de2064f28fba  feature/saves/build.gradle.kts
-311a6bcaba683490abf8d1edcd46fef1a300654f25a073b4f9f5fcf0927d5d8b  feature/saves/src/main/kotlin/xyz/goosegba/arc/feature/saves/SaveSheets.kt
+a8f366a545435d528d251030a336da4a6326e794f81fa15410a2c26d210fdbef  feature/saves/src/main/kotlin/xyz/goosegba/arc/feature/saves/SaveSheets.kt
 fbee17da129e690ceb683d2b69a0200bbaac5d1d9a4084b69d1fad0092187880  feature/saves/src/main/kotlin/xyz/goosegba/arc/feature/saves/SaveWidgets.kt
 4d3f0f463f07ab277d08c0f0d56eade8335b112f78b6b40a96e953ea8c5d2443  feature/saves/src/main/kotlin/xyz/goosegba/arc/feature/saves/SaveWriteGate.kt
 bc4e45b705271d9ed901b805cc401e42e7d4035cc0288fa01a1a302f6a16956d  feature/settings/build.gradle.kts

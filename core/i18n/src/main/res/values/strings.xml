@@ -379,6 +379,7 @@
     <string name="pm_shot_saved">Screenshot saved: %1$s</string>
     <string name="pm_shot_failed">Screenshot not saved (no space or the file could not be written)</string>
     <string name="pm_shot_needs_grant">Screenshot not saved: allow the GooseyArc folder first (Settings › Storage and data)</string>
+    <string name="pm_exit_retry">Saving did not finish. Your game is still open. Please try again.</string>
     <string name="pm_sav_failing">The in-game save cannot be written right now; the existing save is unaffected and it will retry</string>
     <string name="pm_sav_failing_space">The in-game save cannot be written (storage is full); the existing save is unaffected and it will retry</string>
     <string name="pm_sav_recovered">The in-game save is being written normally again</string>

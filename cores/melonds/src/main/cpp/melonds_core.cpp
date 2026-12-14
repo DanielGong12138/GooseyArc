@@ -73,6 +73,7 @@ struct ga_core {
     std::unique_ptr<melonDS::NDS> nds;
     bool loaded = false;
     bool stopped = false;          // the emulated console stopped itself (Platform::SignalStop)
+    bool stop_failed = false;      // abnormal guest stop, latched until a successful boot
     bool save_dirty = false;       // set by Platform::WriteNDSSave
     bool host_motion = false;      // GA_OPT_HOST_MOTION seen (no motion is read: NDS has no motion sensor)
     // Live mono PCM is transient input, never a saved recording. Accessed only by the core thread.
@@ -148,6 +149,7 @@ void boot(ga_core* c) {
     if (c->nds->NeedsDirectBoot()) c->nds->SetupDirectBoot("game.nds");
     c->nds->Start();
     c->stopped = false;
+    c->stop_failed = false;
     c->mic_count = c->mic_pos = c->mic_phase = 0;
 }
 
@@ -157,8 +159,7 @@ const ga_core_info* md_info(void) { return &kInfo; }
 
 ga_core* md_create(const ga_callbacks* cb) {
     try {
-        auto* c = new (std::nothrow) ga_core();
-        if (!c) return nullptr;
+        auto c = std::make_unique<ga_core>();
         if (cb) c->cb = *cb;
         c->screen[0].assign(kW * kH, 0xFF000000u);
         c->screen[1].assign(kW * kH, 0xFF000000u);
@@ -167,9 +168,9 @@ ga_core* md_create(const ga_callbacks* cb) {
         args.JIT = std::nullopt;             // no JIT (also never compiled in)
         args.GDB = std::nullopt;
         args.OutputSampleRate = kSampleRate;
-        c->nds = std::make_unique<melonDS::NDS>(std::move(args), c);  // ConsoleType 0 = DS. Never melonDS::DSi.
-        if (c->nds->ConsoleType != 0) { delete c; return nullptr; }
-        return c;
+        c->nds = std::make_unique<melonDS::NDS>(std::move(args), c.get());  // ConsoleType 0 = DS. Never melonDS::DSi.
+        if (c->nds->ConsoleType != 0) return nullptr;
+        return c.release();
     } catch (...) {
         return nullptr;
     }
@@ -252,12 +253,13 @@ void md_unload_game(ga_core* c) {
 
 void md_reset(ga_core* c) {
     if (!c || !c->loaded) return;
+    drop_pending(c);
     try {
         set_current(c);
         boot(c);           // cartridge (and its save memory) stays inserted
         c->frames = 0;
-        drop_pending(c);
     } catch (...) {
+        c->stop_failed = true;
     }
 }
 
@@ -274,7 +276,7 @@ void md_get_av_info(ga_core* c, ga_av_info* out) {
 }
 
 int md_run_frame(ga_core* c, const ga_input_state* in) {
-    if (!c || !c->nds || !c->loaded) return GA_ERR_STATE;
+    if (!c || !c->nds || !c->loaded || c->stop_failed) return GA_ERR_STATE;
     try {
         set_current(c);
         melonDS::NDS& nds = *c->nds;
@@ -291,8 +293,11 @@ int md_run_frame(ga_core* c, const ga_input_state* in) {
         if (lid != nds.IsLidClosed()) nds.SetLidClosed(lid);
         c->mic_blow = in && in->mic_blow;
         nds.RunFrame();
-        ++c->frames;
         drop_pending(c);
+        // RunFrame still returns a scanline count after a fatal guest stop.
+        // Do not publish the cleared framebuffer or a resume point from it.
+        if (c->stop_failed) return GA_ERR_STATE;
+        ++c->frames;
         emit_video(c);
         emit_audio(c);
         return GA_OK;
@@ -304,7 +309,7 @@ int md_run_frame(ga_core* c, const ga_input_state* in) {
 }
 
 size_t md_state_size(ga_core* c) {
-    if (!c || !c->loaded) return 0;
+    if (!c || !c->loaded || c->stop_failed) return 0;
     try {
         set_current(c);
         if (c->pending && c->pending_frame == c->frames) return c->pending->Length();
@@ -327,7 +332,7 @@ size_t md_state_size(ga_core* c) {
 }
 
 int md_state_save(ga_core* c, void* buffer, size_t size) {
-    if (!c || !c->loaded) return GA_ERR_STATE;
+    if (!c || !c->loaded || c->stop_failed) return GA_ERR_STATE;
     if (!buffer) return GA_ERR_INVALID;
     try {
         set_current(c);
@@ -365,7 +370,7 @@ bool load_from(ga_core* c, const void* buffer, uint32_t len) {
 }
 
 int md_state_load(ga_core* c, const void* buffer, size_t size) {
-    if (!c || !c->loaded) return GA_ERR_STATE;
+    if (!c || !c->loaded || c->stop_failed) return GA_ERR_STATE;
     if (!buffer || size < 16 || size > 0xFFFFFFFFull) return GA_ERR_INVALID;
     try {
         set_current(c);
@@ -552,8 +557,12 @@ namespace Platform {
 struct Mutex { std::mutex m; };
 struct Semaphore { std::mutex m; std::condition_variable cv; int count = 0; };
 
-void SignalStop(StopReason, void* userdata) {
-    if (auto* c = core_of(userdata)) c->stopped = true;
+void SignalStop(StopReason reason, void* userdata) {
+    if (auto* c = core_of(userdata)) {
+        c->stopped = true;
+        if (reason != StopReason::PowerOff && reason != StopReason::External)
+            c->stop_failed = true;
+    }
 }
 
 std::string GetLocalFilePath(const std::string& filename) { return filename; }
