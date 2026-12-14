@@ -34,7 +34,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,7 +87,7 @@ fun AboutScreen(versionName: String, channel: String, onBack: () -> Unit, onLice
 }
 
 @Composable
-fun AboutDocScreen(doc: AboutDoc, versionName: String, sourceUrl: String = "", onBack: () -> Unit) {
+fun AboutDocScreen(doc: AboutDoc, versionName: String, sourceUrl: String = "", infoUrl: String = "", onBack: () -> Unit) {
     val (title, body) = when (doc) {
         AboutDoc.CHANGELOG -> R.string.about_changelog to R.string.about_changelog_body
         AboutDoc.SOURCE -> R.string.about_source to R.string.about_source_body
@@ -99,8 +102,17 @@ fun AboutDocScreen(doc: AboutDoc, versionName: String, sourceUrl: String = "", o
                 }
             }
         }
-        if (doc == AboutDoc.SOURCE && sourceUrl.startsWith("https://")) {
-            item { SelectionContainer { Text(sourceUrl, color = GaColors.Ink, modifier = Modifier.padding(12.dp)) } }
+        // Only a version-bound release URL can represent complete corresponding source.
+        val releaseSource = doc == AboutDoc.SOURCE && sourceUrl.startsWith("https://")
+        val url = if (releaseSource) sourceUrl else infoUrl
+        if (doc != AboutDoc.CHANGELOG && url.startsWith("https://")) {
+            item {
+                val label = if (doc == AboutDoc.SOURCE && !releaseSource) stringResource(R.string.about_source_info) else url
+                val link = buildAnnotatedString { withLink(LinkAnnotation.Url(url)) { append(label) } }
+                SelectionContainer {
+                    Text(link, color = GaColors.Accent, fontSize = 14.sp, modifier = Modifier.padding(12.dp))
+                }
+            }
         }
         if (doc != AboutDoc.CHANGELOG) {
             item {

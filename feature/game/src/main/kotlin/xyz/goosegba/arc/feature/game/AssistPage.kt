@@ -312,8 +312,13 @@ private suspend fun AssistFrame.recognizeAll(context: android.content.Context, d
         }
     }
 
-/** Language endonym from the BCP-47 tag (system data; no strings to translate). */
-private fun langName(tag: String): String = Locale.forLanguageTag(tag).let { it.getDisplayName(it) }
+/** Label Chinese by script while preserving the language tags used by the engines. */
+@Composable
+private fun langName(tag: String): String = when (tag) {
+    "zh-CN" -> stringResource(R.string.as_zh_hans)
+    "zh-TW" -> stringResource(R.string.as_zh_hant)
+    else -> Locale.forLanguageTag(tag).let { it.getDisplayName(it) }
+}
 
 @Composable
 private fun LangRow(label: String, value: String, tag: String, onPick: (String) -> Unit) {
