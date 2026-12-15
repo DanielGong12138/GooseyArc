@@ -29,7 +29,7 @@ def sha(data):
 def reference(profile, abi, lib):
     if lib in ANDROIDX:
         module = "app"
-        variant = profile if profile == "playProduction" else "web" + profile.capitalize()
+        variant = profile if profile in ("webProduction", "playProduction") else "web" + profile.capitalize()
     else:
         module = "engine/runtime" if lib == "libga_runtime.so" else "cores/" + lib[6:-3]
         variant = "release"
@@ -39,20 +39,21 @@ def reference(profile, abi, lib):
 
 
 def inspect(z, profile, lookup=reference, *, model_records=None):
-    cores = CORES["dual" if profile == "playProduction" else profile]
+    production = profile in ("webProduction", "playProduction")
+    cores = CORES["dual" if production else profile]
     names = z.namelist()
     require(len(names) == len(set(names)), "duplicate ZIP entry")
     libs = ANDROIDX | {"libga_runtime.so"} | {"libga_" + c + ".so" for c in cores}
     expected = {"lib/" + a + "/" + f for a in ABI for f in libs}
     require({n for n in names if n.endswith(".so")} == expected, "unexpected native set")
-    assets = {"assets/notices/" + k: v for k, v in notices(profile).items()}
+    assets = {"assets/notices/" + k: v for k, v in notices("playProduction" if production else profile).items()}
     require({n for n in names if n.startswith("assets/notices/") and not n.endswith("/")} == set(assets),
             "notice set mismatch")
     for n, data in assets.items():
         require(z.read(n) == data, "wrong notice " + n)
     has_model = any(is_model_path(n) for n in names)
-    require(profile in ("dual", "playProduction") or not has_model, "unexpected model profile")
-    if profile in ("dual", "playProduction"):
+    require(production or profile == "dual" or not has_model, "unexpected model profile")
+    if production or profile == "dual":
         verified = model_components(z)
         if model_records is not None:
             model_records.extend(verified)
@@ -82,7 +83,7 @@ def inspect(z, profile, lookup=reference, *, model_records=None):
 
 
 def bom(profile, apk, graph, *, verified_manifest=None):
-    production = profile == "playProduction"
+    production = profile in ("playProduction","webProduction")
     cores = CORES["dual" if production else profile]
     variant = profile if production else "web" + profile.capitalize()
     rows = graph.read_text(encoding="utf8").splitlines()
@@ -92,7 +93,7 @@ def bom(profile, apk, graph, *, verified_manifest=None):
     models = []
     with zipfile.ZipFile(apk) as z:
         native = inspect(z, profile, model_records=models)
-    inventory = json.loads(notices(profile)["inventory.json"])["components"]
+    inventory = json.loads(notices("playProduction" if production else profile)["inventory.json"])["components"]
     ids = {c["id"] for c in inventory}
     doc = json.loads((ROOT / "compliance/sbom.cdx.json").read_bytes())
     def owner(c):
@@ -119,7 +120,9 @@ def bom(profile, apk, graph, *, verified_manifest=None):
     meta.pop("timestamp", None)
     meta["component"]["hashes"] = [{"alg": "SHA-256", "content": digest}]
     if production:
-        require(verified_manifest and verified_manifest["versionName"] == "1.0.0" and
+        expected = ("1.0.1","2") if profile == "webProduction" else ("1.0.0", None)
+        require(verified_manifest and verified_manifest["versionName"] == expected[0] and
+                (expected[1] is None or str(verified_manifest["versionCode"]) == expected[1]) and
                 verified_manifest["package"] == "com.gooseyarc.emulator", "production manifest required")
         meta["component"]["version"] = verified_manifest["versionName"]
     else:

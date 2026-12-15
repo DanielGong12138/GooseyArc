@@ -48,7 +48,7 @@ val approvedPlayCoreIds = run {
 
 val playCoreIds = if (localPlayCandidate) candidates.getValue("dual") else approvedPlayCoreIds
 
-// One AGP production variant, one R8 graph. The APK and bundle are signed outside Gradle.
+// The website alone has an installation check. Keep its sources out of the Play graph.
 // The play.* identity fields predate dual delivery and are shared by both channels.
 val webEnabled = channels.getProperty("web.status") == "enabled" && channels.getProperty("web.versionVerified") == "true"
 val productionLinks = if (webEnabled && !localPlayCandidate) "web" else "play"
@@ -259,22 +259,32 @@ val playId = channels.getProperty("play.applicationId")
 val playCode = channels.getProperty("play.versionCode").toInt()
 val playName = channels.getProperty("play.versionName")
 androidComponents.onVariants(androidComponents.selector().withBuildType("production")) { variant ->
+    val web = variant.name == "webProduction"
+    val code = if (web) channels.getProperty("web.versionCode").toInt() else playCode
+    val releaseName = if (web) channels.getProperty("web.versionName") else playName
     variant.applicationId.set(playId)
-    variant.outputs.forEach {
-        it.versionCode.set(playCode)
-        it.versionName.set(playName)
+    if (web) {
+        for ((key, page) in mapOf("PRIVACY_URL" to "app-privacy", "SUPPORT_URL" to "support", "SOURCE_INFO_URL" to "source")) {
+            requireNotNull(variant.buildConfigFields).put(key, com.android.build.api.variant.BuildConfigField(
+                "String", "\"https://gooseyarc.com/zh/$page/\"", "Website distribution"))
+        }
     }
-    tasks.register("verifyPlayIdentity") {
+    variant.outputs.forEach {
+        it.versionCode.set(code)
+        it.versionName.set(releaseName)
+    }
+    tasks.register(if (web) "verifyWebIdentity" else "verifyPlayIdentity") {
         group = "verification"
         val actualId = variant.applicationId
         val output = variant.outputs.single()
         doLast {
             check(actualId.get() == playId && playId != channels.getProperty("applicationId"))
             check(!playId.contains(".internal.") && playId.matches(Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+")))
-            check(output.versionCode.get() == playCode && playCode > 0)
-            check(output.versionName.get() == playName && !playName.contains("dev", ignoreCase = true))
+            check(output.versionCode.get() == code && code > 0)
+            check(output.versionName.get() == releaseName && !releaseName.contains("dev", ignoreCase = true))
+            if (web) check(code == 2 && releaseName == "1.0.1" && code > playCode)
             check(android.buildTypes.getByName("production").signingConfig == null)
-            println("Unsigned production identity $playId $playCode $playName")
+            println("Unsigned production identity $playId $code $releaseName")
         }
     }
 }
@@ -318,7 +328,7 @@ val productionGate by tasks.registering {
 }
 val webProductionGate by tasks.registering {
     group = "verification"
-    dependsOn(productionGate)
+    dependsOn(productionGate, "verifyWebIdentity")
     doLast { check(webEnabled) { "Website APK requires approved web status and a verified common version" } }
 }
 val playProductionGate by tasks.registering {
@@ -335,11 +345,8 @@ val playProductionGate by tasks.registering {
         }
     }
 }
-// This alias consumes the original unsigned APK in outputs/apk/play/production. No second build or copy.
-tasks.register("assembleWebProduction") {
-    group = "build"
-    description = "Assemble the shared unsigned APK for external website application signing"
-    dependsOn(webProductionGate, "assemblePlayProduction")
+tasks.matching { it.name == "preWebProductionBuild" || it.name == "packageWebProduction" }.configureEach {
+    dependsOn(webProductionGate)
 }
 tasks.matching { it.name in setOf("packagePlayProductionBundle", "signPlayProductionBundle", "bundlePlayProduction") }.configureEach {
     dependsOn(if (localPlayCandidate) verifyLocalPlayCandidate else playProductionGate)
@@ -355,11 +362,11 @@ val generatePlayNotices by tasks.registering(Exec::class) {
     outputs.upToDateWhen { false }
 }
 android.sourceSets.getByName("production").assets.srcDir(playNotices)
-tasks.matching { it.name == "prePlayProductionBuild" || it.name == "mergePlayProductionAssets" ||
-    (it.name.contains("Lint") && it.name.contains("PlayProduction")) }.configureEach { dependsOn(generatePlayNotices) }
+tasks.matching { it.name in setOf("prePlayProductionBuild", "mergePlayProductionAssets", "preWebProductionBuild", "mergeWebProductionAssets") ||
+    (it.name.contains("Lint") && it.name.contains("Production")) }.configureEach { dependsOn(generatePlayNotices) }
 
 androidComponents.beforeVariants { v ->
-    if (v.buildType == "production" && v.productFlavors.none { it.second == "play" }) v.enable = false
+    if (localPlayCandidate && v.buildType == "production" && v.productFlavors.any { it.second == "web" }) v.enable = false
     if (v.buildType in candidates.keys && v.productFlavors.any { it.second == "play" }) v.enable = false
 }
 // Keep OCR and tokenization local. Only a signed digest for the optional weights travels in the base.
@@ -402,6 +409,12 @@ fun writeRuntimeGraph(graph: org.gradle.api.artifacts.Configuration, deps: File)
     deps.writeText(ids.sorted().joinToString("\n", postfix = "\n"))
 }
 
+tasks.register("exportWebRuntime") {
+    dependsOn(webProductionGate, generatePlayNotices)
+    val graph = provider { configurations.getByName("webProductionRuntimeClasspath") }
+    val destination = layout.buildDirectory.file("outputs/webProduction/production.runtime.txt")
+    doLast { writeRuntimeGraph(graph.get(), destination.get().asFile) }
+}
 tasks.register("exportPlayRuntime") {
     dependsOn(generatePlayNotices, ":engine:runtime:stripReleaseDebugSymbols")
     candidates.getValue("dual").forEach { dependsOn(":cores:$it:stripReleaseDebugSymbols") }

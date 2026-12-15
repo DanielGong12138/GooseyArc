@@ -58,7 +58,7 @@ python -IB tools/relink/run.py "$work/apk" $device "$work/recovery" --restore-on
 
 在另一个干净源码副本内修改上表对应的 C 文件，必要时同步其头文件。无需给自己的实现添加诊断计数器，也无需使用诊断脚本或改动脚本中的基准摘要。两个核心的 `cores/<核心>/src/main/cpp/CMakeLists.txt` 已包含相应的 C 文件。若需要新增源文件，在相应 CMake 目标中加入它们。保留完整清洁副本和自己的修改补丁，便于恢复。若想复用本次示例修改，可将任一 `native/<核心>/counted/blip_buf.c` 复制至该副本对应路径。普通前端不使用计数 API。
 
-请按根目录 README.md 与[模型说明](../translation/README.md)准备 SDK 及模型。以下使用未签名的 playProduction 变体。将 $work 指向源码目录以外的个人工作目录，密钥由本人保管。仅在未安装同包名应用的独立设备使用。
+请按根目录 README.md 与[模型说明](../translation/README.md)准备 SDK 及模型。以下使用未签名的 webProduction 变体。将 $work 指向源码目录以外的个人工作目录，密钥由本人保管。仅在未安装同包名应用的独立设备使用。
 
 在源码根目录执行。使用新的外部工作目录，并确保未设置他人的签名配置。该变体使用正式包名 `com.gooseyarc.emulator`，请选用未安装相同包名的隔离测试环境。
 
@@ -69,7 +69,7 @@ python -IB tools/translation/verify_assets.py $env:GOOSEYARC_TRANSLATION_DIR
 if ($LASTEXITCODE) { throw 'Check translation inputs' }
 .\gradlew.bat "-Pkotlin.project.persistent.dir=$($PWD.Path)/../ga-kotlin" :app:assembleWebProduction
 if ($LASTEXITCODE) { throw 'Build failed' }
-$unsigned = 'app/build/outputs/apk/play/production/app-play-production-unsigned.apk'
+$unsigned = 'app/build/outputs/apk/web/production/app-web-production-unsigned.apk'
 $bt = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0'
 $key = Join-Path $work 'personal-test.p12'
 $apk = Join-Path $work 'personal-test.apk'
