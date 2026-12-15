@@ -133,6 +133,7 @@
 
     <string name="about_version">版本 %1$s</string>
     <string name="about_channel">渠道：%1$s</string>
+    <string name="about_check_updates">检查更新</string>
     <string name="about_changelog">版本更新记录</string>
     <string name="about_source_info">源码说明与开发快照（非完整源码）</string>
     <string name="about_source">本版本对应源码</string>

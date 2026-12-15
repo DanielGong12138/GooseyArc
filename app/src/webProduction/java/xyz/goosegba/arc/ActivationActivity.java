@@ -47,7 +47,7 @@ public final class ActivationActivity extends Activity {
     private String device;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private EditText email, pin;
-    private Button send, activate;
+    private Button send, activate, paste;
     private TextView status;
     private boolean zh, busy, leaving;
     private long nextSend;
@@ -69,6 +69,65 @@ public final class ActivationActivity extends Activity {
             if (Arrays.equals(receipt().readFully(), localRecord())) { enter(); return; }
         } catch (java.io.IOException absent) { /* fresh install */ }
         showForm();
+        acceptReturn(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (status != null && !leaving) acceptReturn(intent);
+    }
+
+    private File pending() {
+        return new File(getNoBackupFilesDir(), "activation-challenge-v1");
+    }
+
+    private void startBrowser() {
+        if (busy) return;
+        String nonce = BrowserReceipt.challenge();
+        try (FileOutputStream out = new FileOutputStream(pending())) {
+            out.write(nonce.getBytes(StandardCharsets.US_ASCII));
+        } catch (java.io.IOException e) {
+            status.setText(t("无法创建验证请求，请检查可用空间。","Cannot save request. Check free space."));
+            return;
+        }
+        status.setText(t("在浏览器中核对本机编号，完成验证后返回。未自动返回时可复制回执，再点下方粘贴。",
+            "Check the device reference in your browser. If you cannot return automatically, copy the receipt and paste it below."));
+        paste.setVisibility(View.VISIBLE);
+        // Fragment stays out of server access logs. No email or PIN in this link.
+        open("activate/#" + device + "." + nonce);
+    }
+
+    private void acceptReturn(Intent intent) {
+        if (!Intent.ACTION_VIEW.equals(intent.getAction())) return;
+        String data = intent.getDataString();
+        if (data == null || !data.matches("gooseyarc://activate/[A-Za-z0-9_-]{88,96}")) return;
+        applyReceipt(data.substring("gooseyarc://activate/".length()));
+    }
+
+    private void applyReceipt(String token) {
+        if (busy || leaving) return;
+        try {
+            File file = pending();
+            if (file.length()==32 && BrowserReceipt.valid(device,
+                    new String(java.nio.file.Files.readAllBytes(file.toPath()),StandardCharsets.US_ASCII),
+                    System.currentTimeMillis()-file.lastModified(),token)) {
+                save();
+                enter();
+                return;
+            }
+        } catch (java.io.IOException e) {
+            status.setText(t("无法保存验证信息，请检查可用空间。","Cannot save verification. Check free space."));
+            return;
+        }
+        status.setText(t("回执无效或已过期。请从本机重新发起浏览器验证。",
+            "Invalid or expired receipt. Start browser verification again on this device."));
+    }
+
+    private void pasteReceipt() {
+        android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);
+        android.content.ClipData clip = cb == null ? null : cb.getPrimaryClip();
+        CharSequence text = clip != null && clip.getItemCount()==1 ? clip.getItemAt(0).getText() : null;
+        applyReceipt(text != null && text.length()<=100 ? text.toString().trim() : "");
     }
 
     private String deviceDigest() {
@@ -102,6 +161,7 @@ public final class ActivationActivity extends Activity {
             throw e;
         }
         if (!Arrays.equals(file.readFully(), localRecord())) throw new java.io.IOException();
+        pending().delete();
     }
 
     private void enter() {
@@ -190,9 +250,13 @@ public final class ActivationActivity extends Activity {
             "Use the code in your activation email. Order lookup codes are separate."),14,SUB,10);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         activate=add(panel,button(t("验证并进入","Verify and continue"),true,v->submit(true)),14);
+        add(panel,button(t("用浏览器验证","Verify in browser"),false,v->startBrowser()),10);
+        paste=add(panel,button(t("粘贴浏览器回执","Paste browser receipt"),false,v->pasteReceipt()),8);
+        paste.setVisibility(pending().isFile()?View.VISIBLE:View.GONE);
         pin.setOnEditorActionListener((v,a,e)->{ if(!busy)submit(true);return true; });
         LinearLayout links=add(panel,new LinearLayout(this),10);
         add(panel,button(t("我的订单 · 解绑旧设备","My orders · Unlink a device"),false,v->open("orders")),10);
+        add(panel,button(t("检查更新","Check for updates"),false,v->WebsiteUpdates.show(this)),8);
         for(String[] pair : new String[][]{{"app-privacy",t("隐私","Privacy")},{"support",t("帮助","Help")},{"source",t("源码","Source")}}) {
             Button b=button(pair[1],false,v->open(pair[0]));
             b.setBackgroundColor(Color.TRANSPARENT);
@@ -202,7 +266,7 @@ public final class ActivationActivity extends Activity {
         update();
     }
     private void open(String page) {
-        try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ORIGIN+(zh?"/zh/":"/en/")+page+"/"))); }
+        try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ORIGIN+(zh?"/zh/":"/en/")+page+(page.contains("#")?"":"/")))); }
         catch (android.content.ActivityNotFoundException e) { status.setText("g07849090920@gmail.com"); }
     }
     private final Runnable countdown=this::update;
@@ -237,6 +301,10 @@ public final class ActivationActivity extends Activity {
         worker.execute(()->{
             int result;
             try { result=request(address,verify?code:null); }
+            catch(java.net.UnknownHostException dns) { result=-1; }
+            catch(javax.net.ssl.SSLException tls) { result=-2; }
+            catch(java.net.SocketTimeoutException timeout) { result=-3; }
+            catch(SecurityException denied) { result=-4; }
             catch(Exception unavailable) { result=0; }
             final int response=result;
             runOnUiThread(()->{
@@ -262,7 +330,8 @@ public final class ActivationActivity extends Activity {
                 }else if(response==429){
                     status.setText(t("请求次数过多，请稍后重试。","Request limit reached. Please retry later."));
                 }else{
-                    status.setText(t("暂时无法连接验证服务。请检查网络后重试。","Verification is unavailable. Check your connection and try again."));
+                    String reason=response==-1?"DNS":response==-2?"TLS":response==-3?"TIMEOUT":response==-4?"ACCESS":response==0?"NETWORK":"HTTP "+response;
+                    status.setText(t("应用未能完成验证，请点「用浏览器验证」。","Could not verify. Tap Verify in browser.")+" ("+reason+")");
                 }
                 update();
                 if(!verify&&response==200)pin.requestFocus();
@@ -278,7 +347,7 @@ public final class ActivationActivity extends Activity {
             c.setRequestProperty("Content-Type","application/json");
             c.setRequestProperty("Origin",ORIGIN);
             c.setRequestProperty("Accept","application/json");
-            c.setRequestProperty("User-Agent","GooseyArc-Website/1.0.1");
+            c.setRequestProperty("User-Agent","GooseyArc-Website/"+BuildConfig.VERSION_NAME);
             c.setInstanceFollowRedirects(false);
             c.setUseCaches(false);
             c.setConnectTimeout(10000);c.setReadTimeout(15000);

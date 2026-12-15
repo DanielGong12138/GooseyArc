@@ -316,6 +316,8 @@ fun GooseyArcNavHost(container: AppContainer, showDevTools: Boolean, navControll
         composable(Routes.ABOUT) {
             val nav = GuardedNav(navController, it)
             AboutScreen(BuildConfig.VERSION_NAME, BuildConfig.CHANNEL, onBack = { nav.popBackStack() },
+                onUpdate = if (BuildConfig.FLAVOR == "web" && BuildConfig.BUILD_TYPE == "production")
+                    ({ WebsiteUpdates.show(context) }) else null,
                 onLicenses = { nav.navigate(Routes.LICENSES) }, onDoc = { nav.navigate("about/${it.name}") })
         }
         composable(OssInventory.ROUTE) { val nav = GuardedNav(navController, it); OpenSourceLicensesScreen(onBack = { nav.popBackStack() }) }

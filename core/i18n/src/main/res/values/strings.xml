@@ -138,6 +138,7 @@
     <!-- About -->
     <string name="about_version">Version %1$s</string>
     <string name="about_channel">Channel: %1$s</string>
+    <string name="about_check_updates">Check for updates</string>
     <string name="about_changelog">Release notes</string>
     <string name="about_source_info">Source information and partial development snapshot</string>
     <string name="about_source">Corresponding source</string>

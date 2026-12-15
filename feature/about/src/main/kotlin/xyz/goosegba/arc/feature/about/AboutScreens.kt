@@ -56,7 +56,7 @@ enum class AboutDoc { CHANGELOG, SOURCE, PRIVACY, CONTACT }
 
 /** About page (F-ABT-01). All content is bundled and readable offline. */
 @Composable
-fun AboutScreen(versionName: String, channel: String, onBack: () -> Unit, onLicenses: () -> Unit, onDoc: (AboutDoc) -> Unit) {
+fun AboutScreen(versionName: String, channel: String, onBack: () -> Unit, onLicenses: () -> Unit, onDoc: (AboutDoc) -> Unit, onUpdate: (() -> Unit)? = null) {
     PageScaffold(stringResource(R.string.page_about), onBack) {
         item {
             Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -71,6 +71,10 @@ fun AboutScreen(versionName: String, channel: String, onBack: () -> Unit, onLice
         }
         item {
             TrayCard {
+                if (onUpdate != null) {
+                    SettingRow(stringResource(R.string.about_check_updates), onClick = onUpdate)
+                    Divider()
+                }
                 SettingRow(stringResource(R.string.about_changelog), onClick = { onDoc(AboutDoc.CHANGELOG) })
                 Divider()
                 SettingRow(stringResource(R.string.about_source), onClick = { onDoc(AboutDoc.SOURCE) })

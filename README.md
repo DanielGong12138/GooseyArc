@@ -1,10 +1,16 @@
-# GooseyArc 1.0.1 · Android website edition
+# GooseyArc 1.0.2 · Android website edition
 
 Copyright © 2026 Little Goosey
 
-**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 2
+**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 3
 
-## 2026-12-15 · Changes / 修改说明
+## 1.0.2 · 2026-12-15
+
+官网版新增「检查更新」，可从激活页和关于页按需打开。通过官网原订单下载后覆盖安装，无需卸载。若应用无法联网，可用系统浏览器验证购买，核对本机编号后返回应用或粘贴签名回执。回执绑定当前设备及本次安装请求，有效窗口为 20 分钟。请勿分享验证链接或回执。既有离线激活和两台设备规则不变。
+
+Use Check for updates on the activation or About screen to view the current website release. Download from the original order and install over the existing version. If the app cannot connect, verify your purchase in the browser, check your device reference, then return to the app or paste the signed receipt. Each request is bound to this device and installation for 20 minutes. Never share links or receipts. The device limit and offline access are unchanged.
+
+## 1.0.1 · 2026-12-15
 
 仅官网版新增购买邮箱首次验证。每个购买邮箱可同时绑定 2 台设备。每次安装验证一次，之后永久离线可用。重装或清除应用数据需重新验证。同一签名、设备和 Android 用户下的同一设备标识不重复占位。应用发送 Android ID 的域分隔 SHA-256 摘要用于匹配，不发送原始标识。可在我的订单验证邮箱后自助解绑，解绑不远程停用以前的离线副本。Play 的入口未加入此验证。没有修改模拟器核心、模型或游戏文件格式。
 
