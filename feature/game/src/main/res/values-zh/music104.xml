@@ -1,0 +1,4 @@
+<resources>
+    <string name="music104_title">GBA 背景音乐原速播放（实验）</string>
+    <string name="music104_hint">适用于部分 MP2K 采样曲目。音效跟随游戏触发，未识别的曲目自动使用倍速保调。</string>
+</resources>

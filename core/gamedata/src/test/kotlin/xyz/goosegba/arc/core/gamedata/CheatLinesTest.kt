@@ -8,6 +8,15 @@ import xyz.goosegba.arc.core.gamedata.CheatLines.Check
 import xyz.goosegba.arc.core.gamedata.CheatLines.Kind
 
 class CheatLinesTest {
+    @Test fun ndsCheckedPrograms() {
+        val k = Kind.NDS_AR
+        val line = "22001000 000000af"
+        assertEquals(Check.Ok(k, listOf(line.uppercase())), CheatLines.check(k, line.replace(" ", "  ")))
+        assertTrue(CheatLines.check(k, "94000130 FFFE0000\n$line\nD2000000 00000000") is Check.Ok)
+        for (bad in listOf("02000001 00000000","24000130 00000000","22000000 00000100","12400000 00000000",
+                "C0000000 FFFFFFFF", "94000130 FFFE0000\n$line","$line\nD0000000 00000000", "$line\n".repeat(129)))
+            assertTrue(bad, CheatLines.check(k, bad) is Check.Bad)
+    }
     @Test fun gbaRaw_widthsAndWorkRamOnly() {
         assertEquals(Check.Ok(Kind.GBA_RAW, listOf("02000010:63")), CheatLines.check(Kind.GBA_RAW, " 02000010:63 \n\n"))
         assertTrue(CheatLines.check(Kind.GBA_RAW, "02000010:0063\n0203FFFC:12345678\n03007FFF:01") is Check.Ok)

@@ -254,8 +254,8 @@ class GameRuntime(
     @Volatile var onLoaded: ((CoreSession) -> Unit)? = null
 
     /**
-     * Called on the core thread with a copy of the save RAM whenever the game changed it (checked every
-     * [SAV_CHECK_FRAMES] frames, SAVE_SPEC §2.1 ①). The core is marked clean right after the copy; the
+     * Called on the core thread with a copy of the save RAM whenever the game changed it (checked at
+     * least every [SAV_CHECK_FRAMES] display batches). The core is marked clean right after the copy; the
      * receiver owns writing and retrying.
      */
     @Volatile var onSaveRamChanged: ((ByteArray) -> Unit)? = null
@@ -480,8 +480,11 @@ class GameRuntime(
         var next = System.nanoTime()
         var windowStart = next
         var windowFrames = 0
-        var sinceSavCheck = 0
+        val savPoll = SavPollSchedule(session.info.id == "melonds", next)
         var lastN = 1 // REVIEW-P6-12: the batch phase (frame number mod speed) is logged at each speed change
+        val musicOutput = (audio as? GameAudio)?.takeIf { pcm != null && session.info.id == "mgba" }
+        val musicSpeeds = Array(17) { it.toString() }
+        var musicActive = false
         fun showFrame() {
             if (session.readFrame(pixels) > 0) {
                 val b = back!!
@@ -510,16 +513,29 @@ class GameRuntime(
                 val loopStart = if (PerfProbe.active) workStart else 0L
                 val n = speed.coerceIn(1, 16)
                 if (n != lastN) { android.util.Log.i("GA-speed", "speed $lastN -> $n at frame $framesRun"); lastN = n }
+                // Drain the normal mix first so an unrecognized track can fall back in this very batch.
+                // Continue the independent clock after a speed change, including a return to 1x.
+                val musicWanted = musicOutput != null && musicOutput.normalAudio && musicOutput.gbaMusic &&
+                    audio.wanted && (n > 1 || musicActive)
+                if (!musicWanted && musicActive) session.setOption("gba.musicBatch", "stop")
+                val captureMusic = musicWanted && session.setOption("gba.musicBatch", musicSpeeds[n]) == CoreResult.OK
                 if (!runFrames(session, n)) return
                 if (pcm != null) {
                     val k = session.readAudio(pcm)
-                    if (k > 0 && audio.wanted) audio.feed(pcm, k, n)
+                    musicActive = captureMusic && session.setOption("gba.musicBatch", "mix") == CoreResult.OK
+                    val mixed = if (musicActive) session.readAudio(pcm) else 0
+                    if (mixed > 0 && audio.wanted) audio.feed(pcm, mixed, 1)
+                    else if (k > 0 && audio.wanted) audio.feed(pcm, k, n)
                     audioBridgeDropped = session.audioDropped()
                 }
                 showFrame()
-                if (++sinceSavCheck >= SAV_CHECK_FRAMES) {
-                    sinceSavCheck = 0
-                    onSaveRamChanged?.let { cb -> collectSaveRam(session)?.let(cb) }
+                if (savPoll.due(workStart, n)) {
+                    onSaveRamChanged?.let { cb ->
+                        collectSaveRam(session)?.let { bytes ->
+                            cb(bytes)
+                            savPoll.captured(workStart)
+                        }
+                    }
                 }
                 rewind?.tick(session)
                 if (loopStart != 0L) PerfProbe.onCoreLoop(System.nanoTime() - loopStart)
@@ -591,6 +607,41 @@ class GameRuntime(
             if (hold && !probeHeld) { SESSION_GATE.acquireUninterruptibly(); probeHeld = true }
             else if (!hold && probeHeld) { probeHeld = false; SESSION_GATE.release() }
         }
+    }
+}
+
+/**
+ * A slow or fast-forwarded DS frame can take much longer than one display interval. Poll after
+ * six emulated frames or 100 ms, whichever comes first. Coalesce continuous page writes into
+ * at most one snapshot per 250 ms, retaining the original 30-batch ceiling. Explicit lifecycle
+ * flushes bypass this schedule entirely. Other cores keep their original dirty-check cadence.
+ */
+internal class SavPollSchedule(private val nds: Boolean, startNanos: Long) {
+    private var batches = 0
+    private var frames = 0
+    private var lastPoll = startNanos
+    private var coalescing = false
+
+    fun due(nowNanos: Long, speed: Int): Boolean {
+        batches++
+        frames += speed
+        if (batches < GameRuntime.SAV_CHECK_FRAMES) {
+            if (!nds) return false
+            val elapsed = nowNanos - lastPoll
+            if (coalescing) {
+                if (elapsed < 250_000_000L) return false
+            } else if (frames < 6 && elapsed < 100_000_000L) return false
+        }
+        batches = 0
+        frames = 0
+        coalescing = false
+        lastPoll = nowNanos
+        return true
+    }
+
+    fun captured(nowNanos: Long) {
+        coalescing = true
+        lastPoll = nowNanos
     }
 }
 

@@ -150,7 +150,7 @@ fun DexScreen(onDone: () -> Unit, source: DexSource? = null, onLink: ((ToolLink)
                     }
                 }
             }
-            DexPage.PAD_TEST -> pad?.let { (tester, v) -> padTestItems(tester, v) }
+            DexPage.PAD_TEST -> pad?.let { (tester, v) -> padTestItems(tester, v, settings) }
             DexPage.CALC -> calcItems(calcSt)
             DexPage.FORMULA -> formulaItems(fxSt, ctx)
             DexPage.MATRIX -> matrixItems(mxSt, ctx)

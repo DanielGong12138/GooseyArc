@@ -149,7 +149,7 @@ fun CheatsScreen(
                 }
                 WideButton("＋ " + stringResource(R.string.ch_add), primary = true, tag = "cheatsAdd") { adding = true }
                 Spacer(Modifier.height(10.dp))
-                WideButton("⌕ " + stringResource(R.string.pm_memsearch), primary = false, tag = "cheatsSearch", onClick = onMemorySearch)
+                if (kind != xyz.goosegba.arc.core.gamedata.CheatLines.Kind.NDS_AR) WideButton("⌕ " + stringResource(R.string.pm_memsearch), primary = false, tag = "cheatsSearch", onClick = onMemorySearch)
                 if (!coreSupportsCheats) {
                     Text(stringResource(R.string.ch_core_none), fontSize = 13.sp, color = GaColors.Accent, modifier = Modifier.padding(top = 14.dp).testTag("cheatsCoreNote"))
                 }
@@ -250,7 +250,11 @@ fun AddCheatDialog(
         onDismiss, tag = "addCheat",
     ) {
         if (kind != null) {
-            Text(stringResource(if (kind == xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GBA_RAW) R.string.ch_real_gba_help else R.string.ch_real_gb_help),
+            Text(stringResource(when (kind) {
+                xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GBA_RAW -> R.string.ch_real_gba_help
+                xyz.goosegba.arc.core.gamedata.CheatLines.Kind.NDS_AR -> R.string.ch_real_nds_help
+                else -> R.string.ch_real_gb_help
+            }),
                 fontSize = 12.sp, color = GaColors.Faint, modifier = Modifier.testTag("cheatFormatHelp"))
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

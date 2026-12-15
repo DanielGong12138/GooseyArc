@@ -1,8 +1,14 @@
-# GooseyArc 1.0.3 · Android website edition
+# GooseyArc 1.0.4 · Android website edition
 
 Copyright © 2026 Little Goosey
 
-**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 4
+**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 5
+
+## 1.0.4 · 2026-12-15
+
+官网版改善手柄按键映射、低分辨率英文识别与断句、NDS 电池存档与双屏出帧。新增 NDS Action Replay 主内存写入与条件判断，建议先备份存档。GBA 原速音乐仅面向可识别的 MP2K 音乐驱动，其他游戏沿用现有音频处理。请在检查更新后从原订单下载并覆盖安装，勿卸载旧版。
+
+This website update improves gamepad mapping, compact English text recognition and dialogue wrapping, and NDS save handling. NDS Action Replay supports direct RAM writes and conditions. Back up saves before use. Normal-speed music during fast-forward targets supported GBA MP2K drivers only. Other games retain the existing audio path. Open Check for updates and download from the original order. Install over the existing app without uninstalling.
 
 ## 1.0.3 · 2026-12-15
 

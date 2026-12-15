@@ -286,6 +286,7 @@
     <string name="ch_saved_off">Cheat saved, not switched on</string>
     <string name="ch_not_applied">Not applied: unsupported format</string>
     <string name="ch_bad_line">Line %1$d is not in an open format: %2$s</string>
+    <string name="ch_real_nds_help">DS Action Replay · XXXXXXXX YYYYYYYY per line. Main RAM writes (0–2), comparisons (3–A, including buttons), D0/D2. Up to 128 lines. Back up your save first.</string>
     <string name="ch_real_gba_help">One “address:value” per line, e.g. 02000010:63</string>
     <string name="ch_real_gb_help">One GameShark code per line, e.g. 016318C0</string>
     <string name="ch_saved_inactive">Cheat saved (not applied: the current core has no cheat support)</string>

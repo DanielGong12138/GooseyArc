@@ -279,6 +279,7 @@
     <string name="ch_saved_off">金手指已保存，未启用</string>
     <string name="ch_not_applied">未生效：格式不支持</string>
     <string name="ch_bad_line">第 %1$d 行不是已开放的格式：%2$s</string>
+    <string name="ch_real_nds_help">NDS 金手指 · Action Replay，每行 XXXXXXXX YYYYYYYY。支持主内存写入（0–2）、条件与按键判断（3–A）、D0/D2 结束，最多 128 行。请先备份存档。</string>
     <string name="ch_real_gba_help">每行一条“地址:数值”，例如 02000010:63</string>
     <string name="ch_real_gb_help">每行一条 GameShark 码，例如 016318C0</string>
     <string name="ch_saved_inactive">金手指已保存（当前核心不支持，暂不生效）</string>

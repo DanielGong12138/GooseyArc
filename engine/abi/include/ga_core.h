@@ -71,7 +71,9 @@ enum {
     GA_BTN_R = 1u << 8, GA_BTN_L = 1u << 9, GA_BTN_X = 1u << 10, GA_BTN_Y = 1u << 11
 };
 
-enum { GA_PIXEL_RGBA8888 = 1 };
+/* GA_PIXEL_BGRX8888 requires explicit host opt-in. The unused byte is ignored, output is opaque. */
+enum { GA_PIXEL_RGBA8888 = 1, GA_PIXEL_BGRX8888 = 2 };
+#define GA_OPT_HOST_BGRX "ga.host.bgrx"
 
 /* memory regions for memory_read (F-CHT-03) */
 enum { GA_MEM_WORK_RAM = 1, GA_MEM_WORK_RAM_2 = 2, GA_MEM_SAVE_RAM = 3 };

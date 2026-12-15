@@ -65,6 +65,25 @@ class MelonDsSaveTest {
         }
     }
 
+    @Test fun dualScreenTransferMatchesLegacyAfterSaveAndSnapshotStaysIndependent() {
+        fun capture(bgrx: String): IntArray = open().use { s ->
+            assertEquals(CoreResult.OK, s.setOption("ga.host.bgrx", bgrx))
+            run(s, 30)
+            pressStart(s)
+            val sav = s.saveRam()!!
+            val copy = sav.copyOf()
+            pressStart(s)
+            assertEquals(2, savCount(s.saveRam()!!))
+            assertEquals(1, savCount(sav))
+            assertArrayEquals(copy, sav)
+            val pixels = IntArray(256 * 384)
+            assertEquals(pixels.size, s.readFrame(pixels))
+            assertTrue(pixels.all { it ushr 24 == 255 })
+            pixels
+        }
+        assertArrayEquals(capture("0"), capture("1"))
+    }
+
     @Test fun rawSavLoadsIntoANewSessionAndWrongSizesAreRefused() {
         val sav = open().use { s -> run(s, 30); repeat(3) { pressStart(s) }; s.saveRam()!! }
         assertEquals(3, savCount(sav))

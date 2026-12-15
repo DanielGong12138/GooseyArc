@@ -139,6 +139,13 @@ class SettingsStore(context: Context) {
         p[kPadMapOf(family)] = GamepadMapping.encode(cur.filter { (k, v) -> k != keyCode && v != f } + (keyCode to f))
     }
 
+    /** Both halves must be applied together even if a second tap arrives before recomposition. */
+    suspend fun swapPadFaces(family: String?, xy: Boolean) = write { p ->
+        val key = if (family == null) kPadMap else kPadMapOf(family)
+        val current = GamepadMapping.decode(p[key] ?: p[kPadMap])
+        GamepadMapping.swapFaces(current, xy)?.let { p[key] = GamepadMapping.encode(it) }
+    }
+
     /** The platform goes back to the global mapping. */
     suspend fun resetPadMappingFor(family: String) = write { it.remove(kPadMapOf(family)) }
 

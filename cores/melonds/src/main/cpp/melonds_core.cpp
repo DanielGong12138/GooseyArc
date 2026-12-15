@@ -60,14 +60,84 @@ const ga_core_info kInfo = {
     // Only what is implemented AND covered by MelonDsCoreTest / MelonDsSaveTest (G-IF-6). memory_read works (main
     // RAM, save memory) but is not declared: NDS has no memory search (NDS_SPEC), so the host must not offer one.
     GA_CAP_SAVESTATE | GA_CAP_SAVE_RAM | GA_CAP_FORCE_FLUSH | GA_CAP_MULTI_SCREEN | GA_CAP_TOUCH |
-        GA_CAP_MICROPHONE | GA_CAP_LID,
+        GA_CAP_MICROPHONE | GA_CAP_LID | GA_CAP_CHEATS,
     0,
 };
 
 }  // namespace
 
 namespace { struct DsLink; }
+// Bounded subset of DS Action Replay. Execute once at a frame boundary even for
+// homebrew without an ARM7 VBlank handler. No offset, loops, IO writes or jumps.
+struct DsCode { uint32_t op, addr, value; };
+struct DsProgram { bool enabled=false; std::vector<DsCode> lines; };
+static bool ds_hex(const char*& p, uint32_t& value) {
+    value=0;
+    for (unsigned i=0; i<8; ++i) {
+        const char ch=*p++;
+        unsigned n;
+        if (ch>='0' && ch<='9') n=ch-'0';
+        else if (ch>='A' && ch<='F') n=ch-'A'+10;
+        else if (ch>='a' && ch<='f') n=ch-'a'+10;
+        else return false;
+        value=(value<<4)|n;
+    }
+    return true;
+}
+static bool parse_ds_program(const char* p, DsProgram& program) {
+    int depth=0;
+    bool write=false;
+    while (*p) {
+        uint32_t a, b;
+        if (program.lines.size()>=128 || !ds_hex(p,a) || *p++!=' ' || !ds_hex(p,b)) return false;
+        if (*p && *p++!='\n') return false;
+        const uint32_t op=a>>28, addr=a&0x0fffffff;
+        if (a==0xd0000000 || a==0xd2000000) {
+            if (b) return false;
+            if (a==0xd2000000) depth=0;
+            else if (--depth<0) return false;
+        } else {
+            if (op>10 || (op==1 && b>65535) || (op==2 && b>255)) return false;
+            const uint32_t width=op==2?1:(op==1 || op>=7?2:4);
+            const bool keys=op>=7 && (addr==0x04000130 || addr==0x04000136);
+            if (!keys && (addr<0x02000000 || addr>0x02400000-width || addr%width)) return false;
+            if (op<=2) write=true;
+            else if (++depth>16) return false;
+        }
+        program.lines.push_back({op,addr,b});
+    }
+    return write && depth==0;
+}
+static void run_ds_program(melonDS::NDS& nds, const DsProgram& program) {
+    bool active[17]={true};
+    int depth=0;
+    for (const auto& line:program.lines) {
+        const auto op=line.op, a=line.addr, b=line.value;
+        if (op==13) {
+            depth=a?0:depth-1;
+        } else if (op>=3) {
+            bool pass=false;
+            if (active[depth]) {
+                const auto ram=op>=7?(nds.ARM7Read16(a)&~(b>>16)):nds.ARM7Read32(a);
+                const auto val=op>=7?(b&0xffff):b;
+                switch ((op-3)%4) {
+                    case 0: pass=val>ram; break;
+                    case 1: pass=val<ram; break;
+                    case 2: pass=val==ram; break;
+                    default: pass=val!=ram;
+                }
+            }
+            active[++depth]=pass;
+        } else if (active[depth]) {
+            if (op==0) nds.ARM7Write32(a,b);
+            else if (op==1) nds.ARM7Write16(a,static_cast<uint16_t>(b));
+            else nds.ARM7Write8(a,static_cast<uint8_t>(b));
+        }
+    }
+}
+
 struct ga_core {
+    std::vector<DsProgram> cheats;
     DsLink* local_link = nullptr;
     ga_callbacks cb{};
     std::unique_ptr<melonDS::NDS> nds;
@@ -87,7 +157,7 @@ struct ga_core {
     uint64_t frames = 0;           // frames run since load (state-size cache key)
     std::vector<uint32_t> screen[2];
     std::vector<int16_t> audio;
-    std::vector<uint8_t> save_copy;
+    bool host_bgrx = false;
     // state_size serialises once; the following state_save of the same frame copies that result (one serialisation per
     // snapshot instead of two). Cleared whenever the emulated state may have changed.
     std::unique_ptr<melonDS::Savestate> pending;
@@ -127,8 +197,10 @@ void emit_video(ga_core* c) {
     for (uint32_t s = 0; s < 2; ++s) {
         const uint32_t* fb = gpu.Framebuffer[front][s].get();
         if (!fb) continue;
-        convert(fb, c->screen[s].data());
-        ga_video_frame f{c->screen[s].data(), kW, kH, kW * 4, GA_PIXEL_RGBA8888, s};  // 0 = top, 1 = bottom
+        // The Android host consumes the display buffer synchronously. Older consumers still get RGBA.
+        if (!c->host_bgrx) convert(fb, c->screen[s].data());
+        ga_video_frame f{c->host_bgrx ? fb : c->screen[s].data(), kW, kH, kW * 4,
+                         c->host_bgrx ? GA_PIXEL_BGRX8888 : GA_PIXEL_RGBA8888, s};
         c->cb.video(c->cb.user, &f);
     }
 }
@@ -268,11 +340,10 @@ void md_unload_game(ga_core* c) {
         c->nds->EjectCart();
     } catch (...) {
     }
+    c->cheats.clear();
     c->loaded = false;
     c->known_len = 0;
     c->save_dirty = false;
-    c->save_copy.clear();
-    c->save_copy.shrink_to_fit();
     drop_pending(c);
 }
 
@@ -322,6 +393,7 @@ int md_run_frame(ga_core* c, const ga_input_state* in) {
         // RunFrame still returns a scanline count after a fatal guest stop.
         // Do not publish the cleared framebuffer or a resume point from it.
         if (c->stop_failed) return GA_ERR_STATE;
+        for (const auto& program:c->cheats) if (program.enabled) run_ds_program(nds,program);
         ++c->frames;
         emit_video(c);
         emit_audio(c);
@@ -462,8 +534,9 @@ const uint8_t* md_save_ram_data(ga_core* c) {
         const uint32_t n = c->nds->GetNDSSaveLength();
         const uint8_t* p = c->nds->GetNDSSave();
         if (n == 0 || !p) return nullptr;
-        c->save_copy.assign(p, p + n);   // instance-owned copy, valid until the next call into this instance
-        return c->save_copy.data();
+        // The cart owns SRAM until the next core call. JNI completes its snapshot on this
+        // same thread before the game resumes. No cart pointer escapes to the disk writer.
+        return p;
     } catch (...) {
         return nullptr;
     }
@@ -496,8 +569,24 @@ int md_save_ram_load(ga_core* c, const uint8_t* data, size_t size) {
 // is pending inside the core, so a flush only has to confirm. The host then collects save_ram_data and writes the file.
 int md_flush_save(ga_core* c) { return (c && c->loaded) ? GA_OK : GA_ERR_STATE; }
 
-int md_cheat_set(ga_core*, uint32_t, int, const char*, uint32_t) { return GA_ERR_UNSUPPORTED; }
-void md_cheat_clear(ga_core*) {}
+int md_cheat_set(ga_core* c, uint32_t i, int enabled, const char* text, uint32_t format) {
+    if (!c || !c->loaded) return GA_ERR_STATE;
+    if (i>=64) return GA_ERR_INVALID;
+    if (!text) {
+        if (i<c->cheats.size()) c->cheats[i]=DsProgram{};
+        return GA_OK;
+    }
+    if (format!=3) return GA_ERR_UNSUPPORTED;
+    try {
+        DsProgram program;
+        if (!parse_ds_program(text,program)) return GA_ERR_INVALID;
+        program.enabled=enabled!=0;
+        if (i>=c->cheats.size()) c->cheats.resize(i+1);
+        c->cheats[i]=std::move(program);
+        return GA_OK;
+    } catch (const std::bad_alloc&) { return GA_ERR_NOMEM; }
+}
+void md_cheat_clear(ga_core* c) { if (c) c->cheats.clear(); }
 
 int md_memory_read(ga_core* c, uint32_t region, uint32_t offset, void* out, size_t length) {
     if (!c || !c->loaded) return GA_ERR_STATE;
@@ -546,6 +635,10 @@ int md_mic_input(ga_core* c, const int16_t* samples, size_t count) {
 
 int md_set_option(ga_core* c, const char* key, const char* value) {
     if (!c || !key || !value) return GA_ERR_INVALID;
+    if (std::strcmp(key, GA_OPT_HOST_BGRX) == 0) {
+        c->host_bgrx = std::strcmp(value, "1") == 0;
+        return GA_OK;
+    }
     if (std::strcmp(key, GA_OPT_HOST_MOTION) == 0) {
         c->host_motion = std::strcmp(value, "1") == 0;
         return GA_OK;

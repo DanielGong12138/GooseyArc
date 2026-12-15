@@ -1,0 +1,4 @@
+<resources>
+    <string name="music104_title">GBA music at normal speed (experimental)</string>
+    <string name="music104_hint">For compatible MP2K Direct Sound tracks. Effects follow gameplay. Other tracks use pitch preservation.</string>
+</resources>

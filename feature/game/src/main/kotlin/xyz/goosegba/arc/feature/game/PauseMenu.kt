@@ -260,9 +260,7 @@ private fun gridItems(p: Platform, cheats: Int, lidClosed: Boolean, muted: Boole
     add(GridItem("◉", stringResource(R.string.pm_screenshot), PauseAction.Screenshot, "pauseScreenshot"))
     add(GridItem("▥", stringResource(R.string.pm_save_manage), PauseAction.SaveManager, "pmSaveManage"))
     add(GridItem("⇡", stringResource(R.string.pm_export_sav), PauseAction.ExportSav, "pmExportSav"))
-    if (testTools || p.filterGroup != Platform.NDS) {
-        add(GridItem("✦", if (cheats > 0) stringResource(R.string.pm_cheats_n, cheats) else stringResource(R.string.pm_cheats), PauseAction.Cheats, "pmCheats"))
-    }
+    add(GridItem("✦", if (cheats > 0) stringResource(R.string.pm_cheats_n, cheats) else stringResource(R.string.pm_cheats), PauseAction.Cheats, "pmCheats"))
     if (p.filterGroup == Platform.NDS) {
         add(GridItem("▧", stringResource(R.string.pm_nds_adjust), PauseAction.NdsAdjust, "pmNdsAdjust"))
         add(GridItem("◍", stringResource(R.string.pm_nds_mic), PauseAction.NdsMic, "pmNdsMic"))

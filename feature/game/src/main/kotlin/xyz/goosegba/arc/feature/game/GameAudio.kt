@@ -284,6 +284,7 @@ class GameAudio(private val factory: PcmSinkFactory = AudioTrackSink, queueMs: I
     /** While the volume slider is dragged: heard at once, not saved. null = the saved volume. */
     @Volatile var previewPercent: Int? = null; set(v) { field = v?.coerceIn(0, 100); applyVolume() }
     @Volatile var normalAudio = true
+    @Volatile var gbaMusic = false
     @Volatile var quietAt = 4
     /**
      * E5-E / P6 (REVIEW-P6-12): receives the game sound for a recording — interleaved stereo, before the volume (a

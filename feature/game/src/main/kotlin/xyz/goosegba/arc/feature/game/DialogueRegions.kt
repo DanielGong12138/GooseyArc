@@ -119,7 +119,11 @@ internal object DialogueRegions {
             for (i in blocks.lastIndex downTo firstBlock) {
                 val b = blocks[i]
                 val overlap = minOf(line.right, b.right) - maxOf(line.left, b.left)
-                if (line.top - b.bottom !in 1..maxOf(2, line.height * 2 / 3)) continue
+                // A compact dialogue often advances by 16 px for a 9 px glyph. Permit the
+                // extra gap only on aligned wrapped text, never across separate panels.
+                val gap = if (abs(b.left - line.left) <= 2 && b.width >= 6 * line.height)
+                    line.height else maxOf(2, line.height * 2 / 3)
+                if (line.top - b.bottom !in 1..gap) continue
                 if (2 * overlap < minOf(b.width, line.width)) continue
                 blocks[i] = PxRect(minOf(b.left, line.left), b.top, maxOf(b.right, line.right), line.bottom)
                 return

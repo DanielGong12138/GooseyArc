@@ -78,6 +78,7 @@ object SettingKeys {
     // §3.4 audio
     val volume = SettingDef.Range("volume", 80, 0, 100, unit = "%", wired = true)
     val normalAudio = SettingDef.Toggle("normalAudio", true, wired = true)
+    val gbaMusic = SettingDef.Toggle("gbaMusic", false, wired = true)
     val quiet = SettingDef.Range("quiet", 4, 2, 17, unit = "×", wired = true)
     /** E5-C: the one global mute (quick menu, pause menu, controller, settings all switch this same value). */
     val muted = SettingDef.Toggle("muted", false, wired = true)
@@ -117,7 +118,7 @@ object SettingKeys {
     val all: List<SettingDef> = listOf(
         filterKey, filterStrength, quality, screenMode, landscapeScale, portraitScale, borderless, offsetX, offsetY,
         orientation, frameStyle, fps60, dpadStyle, abStyle, opacity, buttonAnimations, cartridgeRumble, vibrate, vibrateLevel, vibrateFunc, diagonal, showHitZones,
-        keysHighRefresh, ffStyle, rewindEnabled, rewindSeconds, holdBoost, holdRate, volume, normalAudio, quiet, muted, audioBuffer, turboRate,
+        keysHighRefresh, ffStyle, rewindEnabled, rewindSeconds, holdBoost, holdRate, volume, normalAudio, gbaMusic, quiet, muted, audioBuffer, turboRate,
         lang, reduceMotion, quickStart, mobile, resetConfirm, shotFiltered, powerMode,
         recSource, recScale, recFps, recQuality, recAudio, recNdsLayout,
         ballMaterial, motionSound, motionSoundVolume, motionVibrate,

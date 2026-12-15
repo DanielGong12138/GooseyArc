@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import xyz.goosegba.arc.core.datastore.SettingsStore
 import xyz.goosegba.arc.core.datastore.GamepadHub
 import xyz.goosegba.arc.core.datastore.GamepadMapping
 import xyz.goosegba.arc.core.designsystem.GaColors
@@ -39,7 +41,7 @@ import xyz.goosegba.arc.core.model.PadTester
 
 /**
  * E6-B (X-INPUT-04): controller test. Every controller connected now gets a card: system name and id, whether the
- * system reports it as a real device, keys held now (raw code and the default GooseyArc function), both sticks as a
+ * system reports it as a real device, keys held now (raw code and the effective GooseyArc functions), both sticks as a
  * round preview with values, triggers and hat. It takes the controller events only while it is open (GamepadHub
  * tester hooks), so it never reaches a game; nothing is stored.
  */
@@ -76,23 +78,32 @@ internal fun PadTestState(): Pair<PadTester, Long> {
     return tester to tick
 }
 
-internal fun LazyListScope.padTestItems(tester: PadTester, @Suppress("UNUSED_PARAMETER") version: Long) {
+internal fun LazyListScope.padTestItems(tester: PadTester, @Suppress("UNUSED_PARAMETER") version: Long, settings: SettingsStore?) {
     val devs = tester.all()
     if (devs.isEmpty()) item(key = "padNone") {
         Text(stringResource(R.string.pt_none), fontSize = 14.sp, color = GaColors.Muted,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GaColors.Surface).padding(14.dp).testTag("padNone"))
     }
-    items(devs, key = { "pad_" + it.id }) { d -> PadCard(d) }
+    items(devs, key = { "pad_" + it.id }) { d -> PadCard(d, settings) }
 }
 
 @Composable
-private fun PadCard(d: PadTester.Device) {
+private fun PadCard(d: PadTester.Device, settings: SettingsStore?) {
+    val bindings = listOf("GB", "GBA", "NDS").associateWith { family ->
+        settings?.padMappingFor(family)?.collectAsState(initial = emptyMap())?.value.orEmpty()
+    }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GaColors.Surface).padding(14.dp).testTag("padCard_${d.id}"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(d.name, fontSize = 15.sp, color = GaColors.Ink)
-        val keys = d.keys.sorted().joinToString("  ") { c -> GamepadMapping.keyName(c) + (GamepadMapping.default(c, false)?.let { " → ${it.name}" } ?: "") }
+        val keys = d.keys.sorted().joinToString("  ") { c ->
+            val byPlatform = bindings.mapValues { (family, map) -> GamepadMapping.resolve(c, map, family == "NDS") }
+            val functions = byPlatform.values.distinct()
+            val mapping = if (functions.size == 1) functions.single()?.name.orEmpty()
+                else byPlatform.entries.filter { it.value != null }.joinToString(" / ") { "${it.key}: ${it.value?.name}" }
+            GamepadMapping.keyName(c) + if (mapping.isEmpty()) "" else " → $mapping"
+        }
         Text(stringResource(R.string.pt_keys, keys.ifEmpty { "—" }), fontSize = 13.sp, color = GaColors.Ink, modifier = Modifier.testTag("padKeys_${d.id}"))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Stick("L", d.axes[PadTester.Axis.LX] ?: 0f, d.axes[PadTester.Axis.LY] ?: 0f)

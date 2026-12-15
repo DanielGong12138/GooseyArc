@@ -13,6 +13,7 @@
  */
 #include "ga_core.h"
 #include "ga_rom_fd.h"
+#include "mp2k_music.h"
 
 #include <mgba/core/blip_buf.h>
 #include <mgba/core/cheats.h>
@@ -55,6 +56,7 @@ struct ga_core {
     struct VFile* save_vf;     /* in-memory save file attached to the core */
     uint32_t save_crc_clean;   /* checksum of the save RAM when it was last marked clean */
     int16_t audio[AUDIO_CHUNK * 2];
+    struct MusicPlayer music;
     uint32_t platform;
     int save_type;             /* GBA save type from set_option (enum SavedataType); SAVEDATA_AUTODETECT = mGBA decides */
     struct mCheatSet* cheats[GA_MGBA_CHEATS]; /* one mGBA cheat set per host cheat index (owned by the core's cheat device) */
@@ -157,6 +159,7 @@ static ga_core* create(const ga_callbacks* callbacks) {
 
 static void unload_game(ga_core* c) {
     if (!c) return;
+    music_stop(&c->music);
     /* the cheat sets belong to the core's cheat device, which the core frees on deinit */
     memset(c->cheats, 0, sizeof(c->cheats));
     if (c->core) {
@@ -250,7 +253,7 @@ static int install_rom(ga_core* c, uint8_t* data, size_t size) {
     return GA_OK;
 }
 
-static void reset(ga_core* c) { if (c && c->core) { c->core->reset(c->core); apply_extra_hw(c, c->core); } }
+static void reset(ga_core* c) { if (c && c->core) { music_stop(&c->music); c->core->reset(c->core); apply_extra_hw(c, c->core); } }
 
 static void get_av_info(ga_core* c, ga_av_info* out) {
     if (!out) return;
@@ -290,6 +293,12 @@ static void emit_audio(ga_core* c) {
     }
 }
 
+static struct MusicMemory music_memory(ga_core* c) {
+    struct GBAMemory* mem = &((struct GBA*) c->core->board)->memory;
+    return (struct MusicMemory){ (const uint8_t*)mem->wram, (const uint8_t*)mem->iwram,
+        c->rom, c->rom_size, mem->dma[1].source, mem->dma[2].source };
+}
+
 static int run_frame(ga_core* c, const ga_input_state* in) {
     if (!c || !c->core) return GA_ERR_STATE;
     /* GA_BTN_* bits 0..9 use the same order as mGBA's keys (A B Select Start Right Left Up Down R L) */
@@ -297,6 +306,10 @@ static int run_frame(ga_core* c, const ga_input_state* in) {
     c->core->setKeys(c->core, keys);
     motion_from_input(c, in);
     c->core->runFrame(c->core);
+    if (c->music.speed && c->platform == mPLATFORM_GBA) {
+        struct MusicMemory mem = music_memory(c);
+        music_step(&c->music, &mem);
+    }
     emit_video(c);
     emit_audio(c);
     return GA_OK;
@@ -313,6 +326,7 @@ static int state_save(ga_core* c, void* buffer, size_t size) {
 static int state_load(ga_core* c, const void* buffer, size_t size) {
     if (!c || !c->core) return GA_ERR_STATE;
     if (size < c->core->stateSize(c->core)) return GA_ERR_INVALID;
+    music_stop(&c->music);
     return c->core->loadState(c->core, buffer) ? GA_OK : GA_ERR_INVALID;
 }
 
@@ -344,6 +358,7 @@ static int save_ram_load(ga_core* c, const uint8_t* data, size_t size) {
     if (!vf) return GA_ERR_NOMEM;
     if (!c->core->loadSave(c->core, vf)) { vf->close(vf); return GA_ERR_INVALID; }
     c->save_vf = vf;
+    music_stop(&c->music);
     c->core->reset(c->core);
     c->save_crc_clean = save_crc(c);
     return GA_OK;
@@ -453,6 +468,24 @@ static int memory_read(ga_core* c, uint32_t region, uint32_t offset, void* out, 
  * the new type). GB / GBC games ignore it. */
 static int set_option(ga_core* c, const char* key, const char* value) {
     if (!c || !key || !value) return GA_ERR_INVALID;
+    if (strcmp(key, "gba.musicBatch") == 0) {
+        if (!c->core || c->platform != mPLATFORM_GBA || !c->cb.audio) return GA_ERR_UNSUPPORTED;
+        if (strcmp(value, "stop") == 0) { music_stop(&c->music); return GA_OK; }
+        if (strcmp(value, "mix") == 0) {
+            /* The normal batch was already drained. Emit a second, real-time
+             * batch only when every emulated frame could be identified. */
+            struct MusicMemory mem = music_memory(c);
+            int frames = music_render(&c->music, &mem, c->audio);
+            if (!frames) return GA_ERR_UNSUPPORTED;
+            c->cb.audio(c->cb.user, c->audio, (size_t)frames);
+            return GA_OK;
+        }
+        char *end;
+        long n = strtol(value, &end, 10);
+        if (*end || n < 1 || n > 16) return GA_ERR_INVALID;
+        music_begin(&c->music, (int)n);
+        return GA_OK;
+    }
     if (strcmp(key, GA_OPT_HOST_MOTION) == 0) { c->host_motion = strcmp(value, "1") == 0; return GA_OK; }
     if (strcmp(key, "gba.hardware") == 0) { /* D-126: "tilt", "gyro", "tilt,gyro" or "none"; set before load_game */
         int hw = 0;

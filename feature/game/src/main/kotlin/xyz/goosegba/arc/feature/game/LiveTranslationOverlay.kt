@@ -144,13 +144,94 @@ private class FrameReader(
 
 // OCR lines may be soft wraps within one dialogue box. Do not cross an explicit
 // sentence break, a new speaker, a blank row, a menu term or a screen boundary.
-private fun continuesDialogue(left: String, right: String, cjk: Boolean, wrapped: Boolean): Boolean {
+private fun continuesDialogue(left: String, right: String, cjk: Boolean, english: Boolean, wrapped: Boolean): Boolean {
     if (left.last() in ".!?…。！？:：;；」』”" || right.first() in "「『“¿¡•→—") return false
     if (left.last() in ",，、") return true
     // Once a soft wrap is established, a short middle line need not repeat the
     // opening quote or contain another space. Explicit breaks still win above.
     if (cjk) return wrapped || left.first() in "「『“" || right.last() in "。！？!?」』”"
+    if (english && right.first().isUpperCase() && namePrefix.containsMatchIn(left + " ")) return true
     return right.first().isLowerCase() && (wrapped || ' ' in left)
+}
+
+/** Proper names in compact English dialogue. Capitalization alone is insufficient
+ * at a sentence boundary. Keep the exact spelling for possessives, subjects of
+ * common dialogue verbs and direct objects of verbs addressing a person. */
+private val nameWord = Regex("""\b[A-Z][a-z]{1,24}\b""")
+private val nameSuffix = Regex("""^(?:'s\b|:\s| (?:lives|says|asks|wants|tells|gave|gives|said|went|has|is waiting)\b)""")
+private val namePrefix = Regex("""(?i)\b(?:ask|tell|meet|find|talk to|speak to|called|named|with|thanks,|hello,)\s+$""")
+private val notNames = setOf("It", "He", "She", "Who", "That", "What", "Here", "There", "Where",
+    "This", "You", "They", "We", "How", "Let", "When", "Everyone", "Someone", "Nobody")
+private val apostropheSpacing = Regex("""(?<=[A-Za-z]) *' *(?=[a-z])""")
+private val englishStop = Regex("""(?<=[.!?]) +(?=[A-Z])""")
+private val abbreviation = Regex("""(?i)\b(?:mr|mrs|ms|dr|prof|st|no|[a-z])\.$""")
+
+internal suspend fun translateEnglish(
+    text: String, dst: String, offline: suspend (String) -> String?,
+): String? {
+    val normalized = text.replace('’', '\'').replace(apostropheSpacing, "'")
+    val names = nameWord.findAll(normalized).filter {
+        it.value !in notNames && (nameSuffix.containsMatchIn(normalized.substring(it.range.last + 1)) ||
+            namePrefix.containsMatchIn(normalized.substring(0, it.range.first)))
+    }.map { it.value }.toSet()
+    suspend fun sentence(s: String): String? {
+        if (names.isEmpty()) return offline(s)
+        val matches = nameWord.findAll(s).filter { it.value in names }.toList()
+        if (matches.isEmpty() || matches.size > 8) return offline(s)
+        if (matches.size == 1 && dst.startsWith("zh") && s.startsWith(matches.first().value + "'s ")) {
+            val noun = offline(s.substringAfter("'s "))?.takeIf { it.isNotBlank() } ?: return null
+            return matches.first().value + "的" + noun
+        }
+        // Keep the entire clause together when the model can carry numeric markers.
+        val start = (5100..5900 step 10).firstOrNull { n -> matches.indices.none { (n + it).toString() in s } }
+        if (start != null) {
+            var masked = s
+            for (i in matches.indices.reversed()) masked = masked.replaceRange(matches[i].range, "[${start + i}]")
+            var rendered = offline(masked).orEmpty()
+            var intact = true
+            for ((i, m) in matches.withIndex()) {
+                val marker = "[${start + i}]"
+                if (rendered.indexOf(marker) < 0 || rendered.indexOf(marker) != rendered.lastIndexOf(marker)) {
+                    intact = false
+                    break
+                }
+                rendered = rendered.replace(marker, m.value)
+            }
+            if (intact && (!dst.startsWith("zh") || rendered.any { it in '\u3400'..'\u9fff' })) return rendered
+        }
+        // If the model dropped a marker, translate only the surrounding prose.
+        val output = StringBuilder()
+        var pos = 0
+        for (m in matches) {
+            val part = s.substring(pos, m.range.first)
+            if (part.any { it.isLetter() }) {
+                output.append(offline(part.trim())?.takeIf { it.isNotBlank() } ?: return null)
+                if (part.endsWith(' ') && !dst.startsWith("zh")) output.append(' ')
+            } else output.append(part)
+            output.append(m.value)
+            pos = m.range.last + 1
+            if (dst.startsWith("zh") && s.startsWith("'s ", pos)) {
+                output.append('的')
+                pos += 3
+            }
+        }
+        val tail = s.substring(pos)
+        if (tail.any { it.isLetter() }) {
+            if (tail.startsWith(' ') && !dst.startsWith("zh")) output.append(' ')
+            output.append(offline(tail.trim())?.takeIf { it.isNotBlank() } ?: return null)
+        } else output.append(tail)
+        return output.toString()
+    }
+    val parts = mutableListOf<String>()
+    var pos = 0
+    for (stop in englishStop.findAll(normalized)) {
+        val s = normalized.substring(pos, stop.range.first)
+        if (abbreviation.containsMatchIn(s)) continue
+        parts.add(sentence(s)?.takeIf { it.isNotBlank() } ?: return null)
+        pos = stop.range.last + 1
+    }
+    parts.add(sentence(normalized.substring(pos))?.takeIf { it.isNotBlank() } ?: return null)
+    return parts.joinToString(if (dst.startsWith("zh") || dst == "ja") "" else " ")
 }
 
 internal suspend fun translateLiveLines(
@@ -163,6 +244,7 @@ internal suspend fun translateLiveLines(
         if (line.isEmpty()) "" else (MenuTerms.translate(line, src, dst) as? AssistResult.Text)?.text
     }
     val cjk = src == "ja" || src.startsWith("zh")
+    suspend fun translate(s: String) = if (src == "en") translateEnglish(s, dst, offline) else offline(s)
     val output = mutableListOf<String>()
     var i = 0
     while (i < lines.size) {
@@ -174,12 +256,12 @@ internal suspend fun translateLiveLines(
         }
         var end = i + 1
         while (end < lines.size && fixed[end] == null &&
-            continuesDialogue(lines[end - 1], lines[end], cjk, wrapped = end > i + 1)
+            continuesDialogue(lines[end - 1], lines[end], cjk, src == "en", wrapped = end > i + 1)
         ) end++
         val group = lines.subList(i, end)
-        val joined = if (group.size > 1) offline(group.joinToString(if (cjk) "" else " ")) else null
+        val joined = if (group.size > 1) translate(group.joinToString(if (cjk) "" else " ")) else null
         if (!joined.isNullOrBlank()) output.add(joined)
-        else for (line in group) output.add(offline(line)?.takeIf { it.isNotBlank() } ?: return null)
+        else for (line in group) output.add(translate(line)?.takeIf { it.isNotBlank() } ?: return null)
         i = end
     }
     return output.joinToString("\n")

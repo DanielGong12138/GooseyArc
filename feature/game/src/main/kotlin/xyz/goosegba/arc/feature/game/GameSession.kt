@@ -666,6 +666,7 @@ class GameSession(
 
     /** The open cheat format of this platform on a real core; null: no cheats (NDS, test platforms). */
     val cheatKind: xyz.goosegba.arc.core.gamedata.CheatLines.Kind? = when (platform.filterGroup) {
+        Platform.NDS -> xyz.goosegba.arc.core.gamedata.CheatLines.Kind.NDS_AR
         Platform.GBA -> xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GBA_RAW
         Platform.GB, Platform.GBC -> xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GB_GAMESHARK
         else -> null
@@ -681,6 +682,7 @@ class GameSession(
         s.clearCheats()
         val kind = cheatKind
         val fmt = when (kind) {
+            xyz.goosegba.arc.core.gamedata.CheatLines.Kind.NDS_AR -> xyz.goosegba.arc.engine.api.CheatFormat.NDS_AR
             xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GBA_RAW -> xyz.goosegba.arc.engine.api.CheatFormat.GBA_RAW
             xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GB_GAMESHARK -> xyz.goosegba.arc.engine.api.CheatFormat.GB_GAMESHARK
             null -> 0

@@ -59,7 +59,8 @@ struct Session {
 
 void on_video(void* user, const ga_video_frame* f) {
     auto* s = static_cast<Session*>(user);
-    if (!s || !f || f->format != GA_PIXEL_RGBA8888 || !f->pixels) return;
+    if (!s || !f || !f->pixels) return;
+    if (f->format != GA_PIXEL_RGBA8888 && f->format != GA_PIXEL_BGRX8888) return;
     if (f->screen >= 2 || f->width == 0 || f->height == 0 || f->width > 4096 || f->height > 4096 || f->pitch_bytes < f->width * 4) return;
     std::lock_guard<std::mutex> lock(s->frame_mutex);
     const uint32_t row0 = f->screen * f->height;
@@ -75,6 +76,10 @@ void on_video(void* user, const ga_video_frame* f) {
     for (uint32_t y = 0; y < f->height; ++y) {
         const auto* row = reinterpret_cast<const uint32_t*>(src + static_cast<size_t>(y) * f->pitch_bytes);
         uint32_t* dst = s->frame_argb.data() + static_cast<size_t>(row0 + y) * f->width;
+        if (f->format == GA_PIXEL_BGRX8888) {
+            for (uint32_t x = 0; x < f->width; ++x) dst[x] = row[x] | 0xFF000000u;
+            continue;
+        }
         for (uint32_t x = 0; x < f->width; ++x) {
             const uint32_t p = row[x];  // memory order R,G,B,A (little endian 0xAABBGGRR)
             const uint32_t r = p & 0xFFu, g = (p >> 8) & 0xFFu, b = (p >> 16) & 0xFFu, a = (p >> 24) & 0xFFu;
@@ -145,7 +150,10 @@ Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeOpen(JNIEnv* env, jobjec
     ga_callbacks cb{s, on_video, on_audio};
     s->core = api->create(&cb);
     // D-126: this host passes the appended motion fields of ga_input_state (a core that does not know the option ignores it)
-    if (s->core && api->set_option) api->set_option(s->core, GA_OPT_HOST_MOTION, "1");
+    if (s->core && api->set_option) {
+        api->set_option(s->core, GA_OPT_HOST_MOTION, "1");
+        api->set_option(s->core, GA_OPT_HOST_BGRX, "1");
+    }
     if (!s->core) {
         dlclose(lib);
         delete s;

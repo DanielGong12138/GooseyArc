@@ -39,6 +39,28 @@ class MelonDsCoreTest {
 
     private fun run(s: NativeCoreSession, n: Int, input: InputState = InputState()) = repeat(n) { assertEquals(CoreResult.OK, s.runFrame(input)) }
 
+    @Test fun ndsArMainRamAndKeyTrigger() {
+        open().use { s ->
+            val fmt = xyz.goosegba.arc.engine.api.CheatFormat.NDS_AR
+            fun bytes() = s.readMemory(MemoryRegion.WORK_RAM, 0x202000, 4)!!
+            run(s, 3)
+            assertEquals(CoreResult.OK, s.setCheat(0, true, "02202000 12345678", fmt))
+            assertEquals(CoreResult.INVALID, s.setCheat(0, true, "04000130 00000000", fmt))
+            run(s, 1)
+            assertArrayEquals(byteArrayOf(0x78,0x56,0x34,0x12), bytes())
+            val keys = "94000130 FFFE0000\n12202000 00000075\n22202002 00000055\nD2000000 00000000"
+            assertEquals(CoreResult.OK, s.setCheat(0, true, keys, fmt))
+            run(s, 1)
+            assertArrayEquals(byteArrayOf(0x78,0x56,0x34,0x12), bytes())
+            run(s, 1, InputState(buttons = Buttons.A))
+            assertArrayEquals(byteArrayOf(0x75,0,0x55,0x12), bytes())
+            assertEquals(CoreResult.OK, s.setCheat(0, false, "02202000 00000000", fmt))
+            run(s, 1)
+            assertArrayEquals(byteArrayOf(0x75,0,0x55,0x12), bytes())
+            s.clearCheats()
+        }
+    }
+
     private fun frame(s: NativeCoreSession): IntArray {
         val px = IntArray(256 * 384)
         assertEquals(px.size, s.readFrame(px))
@@ -67,9 +89,9 @@ class MelonDsCoreTest {
             assertEquals("melonds", s.info.id)
             assertEquals("GPL-3.0-or-later", s.info.licenseSpdx)
             assertFalse(s.info.isTestCore)
-            // declared = implemented and tested here (G-IF-6); not declared: cheats, memory search, motion
+            // declared = implemented and tested here (G-IF-6); not declared: memory search, motion
             assertEquals(setOf(CoreCapability.SAVESTATE, CoreCapability.SAVE_RAM, CoreCapability.FORCE_FLUSH, CoreCapability.MULTI_SCREEN, CoreCapability.TOUCH,
-                CoreCapability.MICROPHONE, CoreCapability.LID), s.info.capabilities)
+                CoreCapability.MICROPHONE, CoreCapability.LID, CoreCapability.CHEATS), s.info.capabilities)
             val av = s.avInfo()
             assertEquals(256, av.width); assertEquals(384, av.height); assertEquals(2, av.screens)
             val want = 33_513_982.0 / 560_190.0

@@ -21,7 +21,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,9 +69,10 @@ fun PadMappingDialog(store: SettingsStore, onDismiss: () -> Unit) {
     val w = waiting
     if (w != null) {
         val fname = functionName(w)
-        DisposableEffect(w) {
-            val binder: (android.view.KeyEvent) -> Boolean = { e ->
-                if (e.action == android.view.KeyEvent.ACTION_DOWN && GamepadMapping.fromRealDevice(e) && GamepadMapping.isControllerSource(e.source) &&
+        val binder: (android.view.KeyEvent) -> Boolean = remember(w, fam) {
+            { e ->
+                if (waiting == w && e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0 &&
+                    e.keyCode != android.view.KeyEvent.KEYCODE_UNKNOWN && GamepadMapping.fromRealDevice(e) && GamepadMapping.isControllerSource(e.source) &&
                     e.keyCode != android.view.KeyEvent.KEYCODE_BACK
                 ) {
                     val code = e.keyCode
@@ -79,6 +82,8 @@ fun PadMappingDialog(store: SettingsStore, onDismiss: () -> Unit) {
                     true
                 } else e.action == android.view.KeyEvent.ACTION_UP && e.keyCode != android.view.KeyEvent.KEYCODE_BACK
             }
+        }
+        DisposableEffect(binder) {
             GamepadHub.binder = binder
             onDispose { if (GamepadHub.binder === binder) GamepadHub.binder = null }
         }
@@ -86,7 +91,17 @@ fun PadMappingDialog(store: SettingsStore, onDismiss: () -> Unit) {
             stringResource(R.string.pm_bind_wait_title, fname),
             listOf(DialogButton(stringResource(R.string.cancel), tag = "pmBindCancel") { waiting = null }),
             onDismiss = { waiting = null }, tag = "padBindWait",
-        ) { Text(stringResource(R.string.pm_bind_wait), fontSize = 16.sp, color = GaColors.Ink) }
+        ) {
+            // The modal owns a separate Android Window. Its keys never reach MainActivity.
+            // Capture before Compose translates A, Enter or the d-pad into focus actions.
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            DisposableEffect(window, binder) {
+                val dialog = window?.callback as? android.app.Dialog
+                dialog?.setOnKeyListener { _, _, event -> binder(event) }
+                onDispose { dialog?.setOnKeyListener(null) }
+            }
+            Text(stringResource(R.string.pm_bind_wait), fontSize = 16.sp, color = GaColors.Ink)
+        }
         return
     }
     GaDialogFrame(
@@ -114,9 +129,21 @@ fun PadMappingDialog(store: SettingsStore, onDismiss: () -> Unit) {
                 }
             }
             last?.let { Text(it, color = GaColors.Accent, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp).testTag("pmBindLast")) }
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                for (xy in listOf(false, true)) {
+                    if (xy && fam != "NDS") continue
+                    if (GamepadMapping.swapFaces(custom, xy) == null) continue
+                    Text(if (xy) "X ↔ Y" else "A ↔ B", color = GaColors.Accent, fontSize = 16.sp,
+                        modifier = Modifier.clickable {
+                            scope.launch { store.swapPadFaces(fam, xy) }
+                            last = null
+                        }.padding(12.dp).testTag(if (xy) "pmSwapXY" else "pmSwapAB"))
+                }
+            }
             for (f in PadFunction.bindable) {
+                if ((f == PadFunction.X || f == PadFunction.Y) && fam != "NDS") continue
                 val mine = custom.filterValues { it == f }.keys
-                val keys = (mine.ifEmpty { defaultKeys(f).filterNot { it in custom.keys } }).joinToString(" / ") { GamepadMapping.keyName(it) }
+                val keys = (mine + defaultKeys(f).filterNot { it in custom.keys }).joinToString(" / ") { GamepadMapping.keyName(it) }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { waiting = f }.padding(vertical = 6.dp).testTag("pmBind_${f.name}"),
                     verticalAlignment = Alignment.CenterVertically,

@@ -47,8 +47,8 @@ object GlyphReader {
     }
 
     // Original uppercase grid for low-resolution dialogue. Each row holds five pixels.
-    private val pixelLetters by lazy {
-        val rows = listOf(
+    private val capitals by lazy {
+        listOf(
             intArrayOf(14, 17, 17, 31, 17, 17, 17),
             intArrayOf(30, 17, 17, 30, 17, 17, 30),
             intArrayOf(15, 16, 16, 16, 16, 16, 15),
@@ -76,7 +76,10 @@ object GlyphReader {
             intArrayOf(17, 17, 10, 4, 4, 4, 4),
             intArrayOf(31, 1, 2, 4, 8, 16, 31),
         )
-        rows.map { glyph ->
+    }
+
+    private val pixelLetters by lazy {
+        capitals.map { glyph ->
             val mask = BooleanArray(35) { glyph[it / 5] and (16 shr (it % 5)) != 0 }
             requireNotNull(shape(mask, 5, 0, 5, 0, 7))
         }
@@ -116,6 +119,7 @@ object GlyphReader {
         val rows = spans(h) { y -> (0 until w).any { mask[y * w + it] } }
         if (rows.size !in 1..12) return@withContext no
         val latin = source in listOf("en", "es", "fr", "de")
+        if (latin) SmallLatin.read(mask, w, rows, capitals)?.let { return@withContext AssistResult.Text(it) }
         val lines = rows.map { row ->
             val height = row.last - row.first + 1
             if (height !in 6..54) return@withContext no

@@ -89,6 +89,7 @@ data class InputState(
 object CheatFormat {
     const val GBA_RAW = 1
     const val GB_GAMESHARK = 2
+    const val NDS_AR = 3
 }
 
 object CoreResult {

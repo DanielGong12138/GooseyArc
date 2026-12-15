@@ -39,6 +39,7 @@ import xyz.goosegba.arc.core.designsystem.SliderRow
 import xyz.goosegba.arc.core.designsystem.SwitchRow
 import xyz.goosegba.arc.core.i18n.R
 import xyz.goosegba.arc.core.model.SettingKeys
+import xyz.goosegba.arc.feature.game.R as GameR
 
 /** Device-test probe: how often a volume was written (a drag must write once, on release). */
 object AudioUiStats { @Volatile @JvmField var volumeSaves = 0 }
@@ -80,6 +81,7 @@ fun rememberGameAudioSettings(settings: SettingsStore, audio: GameAudio, prefs: 
     val volume by settings.int(SettingKeys.volume).collectAsState(initial = SettingKeys.volume.default)
     val muted = settings.bool(SettingKeys.muted).collectAsState(initial = false)
     val normal by settings.bool(SettingKeys.normalAudio).collectAsState(initial = true)
+    val music by settings.bool(SettingKeys.gbaMusic).collectAsState(initial = false)
     val quietAt by settings.int(SettingKeys.quiet).collectAsState(initial = SettingKeys.quiet.default)
     val buffer by settings.string(SettingKeys.audioBuffer).collectAsState(initial = SettingKeys.audioBuffer.default)
     val scope = rememberCoroutineScope()
@@ -90,6 +92,7 @@ fun rememberGameAudioSettings(settings: SettingsStore, audio: GameAudio, prefs: 
     LaunchedEffect(audio, volume) { audio.volumePercent = volume }
     LaunchedEffect(audio, muted.value) { audio.muted = muted.value }
     LaunchedEffect(audio, normal, quietAt) { audio.normalAudio = normal; audio.quietAt = quietAt }
+    LaunchedEffect(audio, music) { audio.gbaMusic = music }
     LaunchedEffect(audio, buffer) { audio.buffer = AudioBuffer.fromString(buffer) }
     return remember(muted, game) { AudioCtl(muted, game) }
 }
@@ -105,6 +108,7 @@ fun AudioRows(settings: SettingsStore, audio: GameAudio?, testCore: Boolean, gam
     val volume by settings.int(SettingKeys.volume).asState(SettingKeys.volume.default)
     val muted by settings.bool(SettingKeys.muted).asState(false)
     val normal by settings.bool(SettingKeys.normalAudio).asState(true)
+    val music by settings.bool(SettingKeys.gbaMusic).asState(false)
     val quiet by settings.int(SettingKeys.quiet).asState(SettingKeys.quiet.default)
     val bufferOpt by settings.string(SettingKeys.audioBuffer).asState(SettingKeys.audioBuffer.default)
     var dragVol by remember { mutableStateOf<Int?>(null) }
@@ -167,6 +171,11 @@ fun AudioRows(settings: SettingsStore, audio: GameAudio?, testCore: Boolean, gam
         }
         Box(Modifier.testTag("auNormal")) {
             SwitchRow(stringResource(R.string.s_normal_audio), null, normal) { on -> scope.launch { settings.setBool(SettingKeys.normalAudio, on) } }
+        }
+        if (normal) Box(Modifier.testTag("auGbaMusic")) {
+            SwitchRow(stringResource(GameR.string.music104_title), stringResource(GameR.string.music104_hint), music) { on ->
+                scope.launch { settings.setBool(SettingKeys.gbaMusic, on) }
+            }
         }
         val q = dragQuiet ?: quiet
         Box(Modifier.testTag("auQuiet")) {

@@ -23,7 +23,7 @@ enum class PadFunction(val game: Boolean) {
     RESET(false);
 
     companion object {
-        val bindable = entries.take(15) + RESET
+        val bindable = entries.take(15) + RESET + X + Y
     }
 }
 
@@ -46,7 +46,22 @@ object GamepadMapping {
     }
 
     /** Custom bindings win over the defaults (INPUT_SPEC §6.2). */
-    fun resolve(keyCode: Int, custom: Map<Int, PadFunction>, nds: Boolean): PadFunction? = custom[keyCode] ?: default(keyCode, nds)
+    fun resolve(keyCode: Int, custom: Map<Int, PadFunction>, nds: Boolean): PadFunction? {
+        val f = custom[keyCode] ?: return default(keyCode, nds)
+        if (!nds && (f == PadFunction.X || f == PadFunction.Y)) return default(keyCode, false)
+        return f
+    }
+
+    /** Exchange the two physical face buttons only. Never replace an unrelated custom shortcut. */
+    fun swapFaces(custom: Map<Int, PadFunction>, xy: Boolean): Map<Int, PadFunction>? {
+        val a = if (xy) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_A
+        val b = if (xy) KeyEvent.KEYCODE_BUTTON_Y else KeyEvent.KEYCODE_BUTTON_B
+        val fa = default(a, true)!!
+        val fb = default(b, true)!!
+        if (custom.any { (key, value) -> (key == a || key == b) != (value == fa || value == fb) }) return null
+        val rest = custom - a - b
+        return if (custom[a] == fb && custom[b] == fa) rest else rest + (a to fb) + (b to fa)
+    }
 
     fun encode(m: Map<Int, PadFunction>): String = m.entries.sortedBy { it.key }.joinToString(";") { "${it.key}=${it.value.name}" }
     fun decode(s: String?): Map<Int, PadFunction> = s.orEmpty().split(';').mapNotNull { e ->
