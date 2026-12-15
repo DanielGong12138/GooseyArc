@@ -6,9 +6,9 @@ Copyright © 2026 Little Goosey
 
 ## 2026-12-15 · Changes / 修改说明
 
-仅官网版新增购买邮箱首次验证。每次安装验证一次，之后离线可用。重装或清除应用数据需要重新验证，不限制设备数量。Play 的入口未加入此验证。没有修改模拟器核心、模型或游戏文件格式。
+仅官网版新增购买邮箱首次验证。每个购买邮箱可同时绑定 2 台设备。每次安装验证一次，之后永久离线可用。重装或清除应用数据需重新验证。同一签名、设备和 Android 用户下的同一设备标识不重复占位。应用发送 Android ID 的域分隔 SHA-256 摘要用于匹配，不发送原始标识。可在我的订单验证邮箱后自助解绑，解绑不远程停用以前的离线副本。Play 的入口未加入此验证。没有修改模拟器核心、模型或游戏文件格式。
 
-The website build verifies a purchase email on the first launch of each installation. It stores a local result without a device identifier. Subsequent starts work offline. Reinstallation or clearing app data requires a fresh verification. Play keeps its own entry point. The cores, models and save formats are unchanged.
+The website build verifies a purchase email on the first launch of each installation. Two linked devices per purchase email. The service matches a domain-separated SHA-256 digest of the Android ID scoped to the signing key, Android user and device. The original identifier stays on the device. Verified buyers can unlink devices in My orders. This frees a slot without remotely deactivating offline installations. Subsequent starts work offline. Reinstallation or clearing app data requires a fresh verification. Play keeps its own entry point. The cores, models and save formats are unchanged.
 
 ## 自行构建 / Independent builds
 

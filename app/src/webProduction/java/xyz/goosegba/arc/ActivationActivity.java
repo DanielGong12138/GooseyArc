@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.util.AtomicFile;
@@ -32,6 +33,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Locale;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,7 +44,7 @@ import javax.net.ssl.HttpsURLConnection;
 public final class ActivationActivity extends Activity {
     private static final String ORIGIN = "https://gooseyarc.com";
     private static final int BG = 0xff10151c, ACCENT = 0xffff993d, TEXT = 0xfff5f6f8, SUB = 0xffbec7d3;
-    private static final byte[] RECEIPT = "GooseyArc/web/verified-v1".getBytes(StandardCharsets.US_ASCII);
+    private String device;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private EditText email, pin;
     private Button send, activate;
@@ -54,10 +57,34 @@ public final class ActivationActivity extends Activity {
         zh = getResources().getConfiguration().getLocales().get(0).getLanguage().equals("zh");
         // Private per-install state, never in game exports, backups or shared storage.
         // This is NOT a licence for the code or a restriction on source builds.
+        device=deviceDigest();
+        if(device==null){
+            TextView message=new TextView(this);
+            message.setGravity(Gravity.CENTER); message.setTextColor(TEXT); message.setBackgroundColor(BG);
+            message.setText(t("无法读取此 Android 用户的设备标识，请联系支持。","Device identity unavailable. Please contact support.")+"\ng07849090920@gmail.com");
+            setContentView(message);
+            return;
+        }
         try {
-            if (Arrays.equals(receipt().readFully(), RECEIPT)) { enter(); return; }
+            if (Arrays.equals(receipt().readFully(), localRecord())) { enter(); return; }
         } catch (java.io.IOException absent) { /* fresh install */ }
         showForm();
+    }
+
+    private String deviceDigest() {
+        try {
+            String id=Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+            if(id==null || !id.matches("[0-9a-fA-F]{1,16}"))return null;
+            byte[] digest=MessageDigest.getInstance("SHA-256").digest(
+                ("com.gooseyarc.emulator/web-device/v1/"+id.toLowerCase(Locale.ROOT)).getBytes(StandardCharsets.UTF_8));
+            StringBuilder result=new StringBuilder(64);
+            for(byte b:digest)result.append(Integer.toHexString(256+(b&255)).substring(1));
+            return result.toString();
+        }catch(java.security.NoSuchAlgorithmException | SecurityException unavailable){return null;}
+    }
+
+    private byte[] localRecord() {
+        return ("GooseyArc/web/verified-v2/"+device).getBytes(StandardCharsets.US_ASCII);
     }
 
     private AtomicFile receipt() {
@@ -68,13 +95,13 @@ public final class ActivationActivity extends Activity {
         AtomicFile file = receipt();
         FileOutputStream stream = file.startWrite();
         try {
-            stream.write(RECEIPT);
+            stream.write(localRecord());
             file.finishWrite(stream);
         } catch (java.io.IOException e) {
             file.failWrite(stream);
             throw e;
         }
-        if (!Arrays.equals(file.readFully(), RECEIPT)) throw new java.io.IOException();
+        if (!Arrays.equals(file.readFully(), localRecord())) throw new java.io.IOException();
     }
 
     private void enter() {
@@ -147,8 +174,9 @@ public final class ActivationActivity extends Activity {
         brand.addView(logo,dp(38),dp(38));
         text(brand,"   GooseyArc   /   "+t("官网版","Website edition"),16,ACCENT,0).setTypeface(Typeface.DEFAULT_BOLD);
         text(panel,t("验证购买邮箱","Verify your purchase"),26,TEXT,15).setTypeface(Typeface.DEFAULT_BOLD);
-        text(panel,t("首次启动需联网验证官网订单。成功后可以离线使用，重装或清除数据后需重新验证。",
-            "Use your website purchase email once per installation. You can then play offline. Reinstalling or clearing app data requires verification again."),15,SUB,6);
+        text(panel,t("每个购买邮箱可绑定 2 台设备。首次验证需联网并发送设备标识摘要，成功后可永久离线。重装需重新验证。",
+            "Up to two devices per purchase email. Verification sends a device ID hash once per install. You can then play offline indefinitely."),15,SUB,6);
+        text(panel,t("本机编号 · ","This device · ")+device.substring(56).toUpperCase(Locale.ROOT),14,ACCENT,5);
         email = add(panel,input(t("购买邮箱","Purchase email"),InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,254),18);
         email.setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS);
         LinearLayout row = add(panel,new LinearLayout(this),10);
@@ -164,16 +192,18 @@ public final class ActivationActivity extends Activity {
         activate=add(panel,button(t("验证并进入","Verify and continue"),true,v->submit(true)),14);
         pin.setOnEditorActionListener((v,a,e)->{ if(!busy)submit(true);return true; });
         LinearLayout links=add(panel,new LinearLayout(this),10);
+        add(panel,button(t("我的订单 · 解绑旧设备","My orders · Unlink a device"),false,v->open("orders")),10);
         for(String[] pair : new String[][]{{"app-privacy",t("隐私","Privacy")},{"support",t("帮助","Help")},{"source",t("源码","Source")}}) {
-            Button b=button(pair[1],false,v->{
-                try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ORIGIN+(zh?"/zh/":"/en/")+pair[0]+"/"))); }
-                catch (android.content.ActivityNotFoundException e) { status.setText("g07849090920@gmail.com"); }
-            });
+            Button b=button(pair[1],false,v->open(pair[0]));
             b.setBackgroundColor(Color.TRANSPARENT);
             links.addView(b,new LinearLayout.LayoutParams(0,-2,1));
         }
         setContentView(scroll);
         update();
+    }
+    private void open(String page) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ORIGIN+(zh?"/zh/":"/en/")+page+"/"))); }
+        catch (android.content.ActivityNotFoundException e) { status.setText("g07849090920@gmail.com"); }
     }
     private final Runnable countdown=this::update;
     private void update() {
@@ -224,6 +254,9 @@ public final class ActivationActivity extends Activity {
                     status.setText(t("验证码错误或已过期。请使用最新的激活邮件。","Invalid or expired code. Use the latest activation email."));
                 }else if(response==403&&verify){
                     status.setText(t("该邮箱暂无有效官网订单。请核对购买邮箱，或联系支持。","No eligible website order found. Check your purchase email or contact support."));
+                }else if(response==409){
+                    status.setText(t("已绑定 2 台设备。请在“我的订单”验证邮箱、解绑旧设备后，获取新激活码。",
+                        "Two devices are linked. Verify your email in My orders, unlink an old device and request a new code."));
                 }else if(response==400){
                     status.setText(t("请核对邮箱和验证码。","Check your email address and code."));
                 }else if(response==429){
@@ -237,7 +270,7 @@ public final class ActivationActivity extends Activity {
         });
     }
 
-    private static int request(String email,String code) throws Exception {
+    private int request(String email,String code) throws Exception {
         String endpoint=ORIGIN+"/api/store/activation/"+(code==null?"code":"verify");
         HttpsURLConnection c=(HttpsURLConnection)new URL(endpoint).openConnection();
         try {
@@ -251,7 +284,7 @@ public final class ActivationActivity extends Activity {
             c.setConnectTimeout(10000);c.setReadTimeout(15000);
             c.setDoOutput(true);
             JSONObject payload=new JSONObject().put("email",email);
-            if(code!=null)payload.put("pin",code);
+            if(code!=null)payload.put("pin",code).put("device",device);
             byte[] body=payload.toString().getBytes(StandardCharsets.UTF_8);
             c.setFixedLengthStreamingMode(body.length);
             try(OutputStream output=c.getOutputStream()){output.write(body);}
@@ -270,6 +303,7 @@ public final class ActivationActivity extends Activity {
                 if(code==null)return Boolean.TRUE.equals(result.opt("sent"))?200:0;
                 return Boolean.TRUE.equals(result.opt("activated"))
                     &&"com.gooseyarc.emulator".equals(result.opt("product"))
+                    &&device.substring(56).equals(result.opt("deviceRef"))
                     &&"web".equals(result.opt("channel"))?200:0;
             }
         }finally{c.disconnect();}
