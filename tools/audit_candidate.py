@@ -120,7 +120,7 @@ def bom(profile, apk, graph, *, verified_manifest=None):
     meta.pop("timestamp", None)
     meta["component"]["hashes"] = [{"alg": "SHA-256", "content": digest}]
     if production:
-        expected = ("1.0.2","3") if profile == "webProduction" else ("1.0.0", None)
+        expected = ("1.0.3","4") if profile == "webProduction" else ("1.0.0", None)
         require(verified_manifest and verified_manifest["versionName"] == expected[0] and
                 (expected[1] is None or str(verified_manifest["versionCode"]) == expected[1]) and
                 verified_manifest["package"] == "com.gooseyarc.emulator", "production manifest required")

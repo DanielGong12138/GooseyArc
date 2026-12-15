@@ -198,7 +198,7 @@ class TimedPcm(capacity: Int) {
 enum class FastAudio {
     /** 1×: every sample. */
     ALL,
-    /** "倍速保持原音频" on: original speed and pitch; what does not fit in the queue is skipped. */
+    /** Original pitch with overlapping grains at the current game speed. */
     ORIGINAL,
     /**
      * Off: the accelerated sound, continuous, pitch raised n times (D-133, AV-CLICK-02: [FastForwardDecimator]; was
@@ -297,6 +297,8 @@ class GameAudio(private val factory: PcmSinkFactory = AudioTrackSink, queueMs: I
     @Volatile var tap: ((ShortArray, Int, Long) -> Unit)? = null
     private var recScratch = ShortArray(0)
     private val decimator = FastForwardDecimator()
+    private val originalPitch = PitchPreservingAudio()
+    @Volatile private var resetPitch = false
     private var fastBuf = ShortArray(0)
     private var fastLen = -1 // shorts of [fastBuf] made for the current feed, -1 = none
 
@@ -340,7 +342,7 @@ class GameAudio(private val factory: PcmSinkFactory = AudioTrackSink, queueMs: I
         thread = Thread({ pump() }, "ga-audio").apply { isDaemon = true; start() }
     }
 
-    override fun pause() { paused = true; flushWanted = true; sink?.let { it.pause(); it.flush() } }
+    override fun pause() { paused = true; resetPitch = true; flushWanted = true; sink?.let { it.pause(); it.flush() } }
 
     override fun resume() { paused = false; sink?.play() }
 
@@ -354,31 +356,36 @@ class GameAudio(private val factory: PcmSinkFactory = AudioTrackSink, queueMs: I
 
     override fun setVolume(percent: Int) { volumePercent = percent }
 
-    override fun flush() { flushWanted = true; thread?.let { LockSupport.unpark(it) } }
+    override fun flush() { resetPitch = true; flushWanted = true; thread?.let { LockSupport.unpark(it) } }
 
     /** Core thread, after each run of [speed] core frames: never waits. */
     override fun feed(pcm: ShortArray, samples: Int, speed: Int) {
         val r = ring ?: return
         val f = FastAudio.of(speed, normalAudio, quietAt)
+        if (resetPitch || lastSpeed != speed || fast != f) {
+            resetPitch = false
+            originalPitch.reset()
+            decimator.reset()
+        }
         fast = f
         if (lastSpeed > 1 && speed <= 1) flushWanted = true // back to 1×: no backlog of fast-forward sound
-        if (speed <= 1 || lastSpeed != speed) decimator.reset()
         lastSpeed = speed
         fastLen = -1
-        if (speed > 1 && f != FastAudio.QUIET && (f == FastAudio.PITCHED || tap != null)) {
+        if (f == FastAudio.ORIGINAL) {
+            val (b, n) = originalPitch.process(pcm, samples, speed, fastBuf); fastBuf = b; fastLen = n
+        } else if (f == FastAudio.PITCHED) {
             val (b, n) = decimator.process(pcm, samples, speed, fastBuf); fastBuf = b; fastLen = n
         }
         tap?.let { t -> runCatching { recordTap(t, pcm, samples, speed, f) } }
         when (f) {
             FastAudio.ALL -> { val n = r.write(pcm, 0, samples); fed += n / 2; if (n < samples) dropped += (samples - n) / 2 }
-            FastAudio.ORIGINAL -> { val n = r.write(pcm, 0, samples); fed += n / 2; skipped += (samples - n) / 2 }
             FastAudio.QUIET -> {
                 val keep = (samples / speed) and 1.inv()
                 if (scratch.size < keep) scratch = ShortArray(keep)
                 java.util.Arrays.fill(scratch, 0, keep, 0)
                 fed += r.write(scratch, 0, keep) / 2; skipped += (samples - keep) / 2
             }
-            FastAudio.PITCHED -> {
+            FastAudio.ORIGINAL, FastAudio.PITCHED -> {
                 val keep = fastLen.coerceAtLeast(0)
                 fed += r.write(fastBuf, 0, keep) / 2; skipped += (samples - keep) / 2
             }
@@ -398,7 +405,7 @@ class GameAudio(private val factory: PcmSinkFactory = AudioTrackSink, queueMs: I
         val keep = (samples / speed) and 1.inv()
         if (recScratch.size < keep) recScratch = ShortArray(keep)
         if (f == FastAudio.QUIET) { java.util.Arrays.fill(recScratch, 0, keep, 0); t(recScratch, keep, now); return }
-        // D-133: the whole run, decimated (continuous); same length as before, so the D-129 timing is unchanged.
+        // The tap gets the same pitch treatment and sample count as playback.
         t(fastBuf, fastLen.coerceAtLeast(0), now)
     }
 

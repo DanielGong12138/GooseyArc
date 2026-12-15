@@ -11,7 +11,9 @@
     <string name="live_tr_showing_original">Showing originals. Touch and hold to move.</string>
     <string name="model_title">Offline language pack</string>
     <string name="model_info">English, Japanese, Spanish and Chinese · M2M100 v1 · 486.76 MB. Menu terms and braille recognition are built in.</string>
-    <string name="model_get">Download from GitHub</string>
+    <string name="model_get">Download or resume from GooseyArc</string>
+    <string name="model_github">Alternative · GitHub (restart)</string>
+    <string name="model_scan_translate">Read and translate this screen</string>
     <string name="model_import">Import weights.gam</string>
     <string name="model_remove">Remove language pack</string>
     <string name="model_basic">Use menu terms only</string>
@@ -26,5 +28,5 @@
     <string name="model_confirm">Remove this model? You can import or download it again. Your saves will stay on this device.</string>
     <string name="model_keep">Keep</string>
     <string name="model_transfer">Transferring %1$d%%</string>
-    <string name="model_privacy">GitHub receives the file request and IP address. No game data is sent.</string>
+    <string name="model_privacy">The selected host (GooseyArc or GitHub) receives the file request and IP address. No game data is sent.</string>
 </resources>

@@ -191,20 +191,27 @@ private suspend fun watch(
 ) {
     var last = emptyList<Reading>()
     val translated = mutableMapOf<String, String?>()
+    val retried = mutableSetOf<String>()
     while (currentCoroutineContext().isActive) {
         val current = reader.read()
         val stable = current.filter { row -> last.any { it.region.screen == row.region.screen && it.text == row.text } }
         translated.keys.retainAll(current.map { it.text }.toSet())
+        retried.retainAll(current.map { it.text }.toSet())
         fun ready() = stable.mapNotNull { row -> translated[row.text]?.let { Replacement(row, it) } }
         show(ready())
         last = current
         val next = stable.firstOrNull { it.text !in translated }
         if (next != null) {
             // Automatic mode never delegates recognized text to the system service.
-            translated[next.text] = withTimeoutOrNull(15_000L) {
+            val translation = withTimeoutOrNull(15_000L) {
                 translateLiveLines(next.text, src, dst) { line -> translateOffline(context, line, src, dst) }
             }?.takeIf { it.isNotBlank() }
             currentCoroutineContext().ensureActive()
+            translated[next.text] = translation
+            if (translation == null && TranslationPack.status.value.phase == TranslationPack.Phase.READY && retried.add(next.text)) {
+                delay(550L)
+                translated.remove(next.text)
+            }
             continue // read again before displaying, including when translation took several seconds
         }
         delay(if (stable.size < current.size) 350L else 550L)

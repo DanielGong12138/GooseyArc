@@ -282,7 +282,7 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("product
             check(!playId.contains(".internal.") && playId.matches(Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+")))
             check(output.versionCode.get() == code && code > 0)
             check(output.versionName.get() == releaseName && !releaseName.contains("dev", ignoreCase = true))
-            if (web) check(code == 3 && releaseName == "1.0.2" && code > playCode)
+            if (web) check(code == 4 && releaseName == "1.0.3" && code > playCode)
             check(android.buildTypes.getByName("production").signingConfig == null)
             println("Unsigned production identity $playId $code $releaseName")
         }

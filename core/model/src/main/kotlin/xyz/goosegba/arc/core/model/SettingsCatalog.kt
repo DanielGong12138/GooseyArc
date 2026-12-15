@@ -70,8 +70,8 @@ object SettingKeys {
     val ffStyle = SettingDef.Choice("ffStyle", "dial", listOf("dial", "segmented"))
     val rewindEnabled = SettingDef.Toggle("rewindEnabled", false, SettingScope.PER_GAME)
     val rewindSeconds = SettingDef.Range("rewindSeconds", 5, 1, 30, unit = "s")
-    val holdBoost = SettingDef.Toggle("holdBoost", true, SettingScope.PER_GAME)
-    val holdRate = SettingDef.Range("holdRate", 4, 2, 16, unit = "×", scope = SettingScope.PER_GAME)
+    val holdBoost = SettingDef.Toggle("holdBoost", true, SettingScope.PER_GAME, wired = true)
+    val holdRate = SettingDef.Range("holdRate", 4, 2, 16, unit = "×", scope = SettingScope.PER_GAME, wired = true)
     /** E5-B (X-PERF-02): performance mode — scheduling and front-end choices only, never the emulation speed. */
     val powerMode = SettingDef.Choice("powerMode", "balanced", listOf("performance", "balanced", "saver"), wired = true)
 

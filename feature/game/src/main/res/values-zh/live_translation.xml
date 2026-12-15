@@ -11,7 +11,9 @@
     <string name="live_tr_showing_original">正在显示原文，长按可拖动</string>
     <string name="model_title">离线语言包</string>
     <string name="model_info">英、日、西、中互译 · M2M100 v1 · 486.76 MB。已内置菜单词表和盲文识别。</string>
-    <string name="model_get">从 GitHub 下载</string>
+    <string name="model_get">官网加速下载 / 续传</string>
+    <string name="model_github">备用下载 · GitHub（从头开始）</string>
+    <string name="model_scan_translate">识别并翻译当前画面</string>
     <string name="model_import">导入 weights.gam</string>
     <string name="model_remove">移除语言包</string>
     <string name="model_basic">仅使用菜单词表</string>
@@ -26,5 +28,5 @@
     <string name="model_confirm">移除后可重新导入或下载。游戏存档将保留。</string>
     <string name="model_keep">保留</string>
     <string name="model_transfer">正在传输 %1$d%%</string>
-    <string name="model_privacy">GitHub 会收到文件请求及 IP 地址。不会发送游戏数据。</string>
+    <string name="model_privacy">所选下载站点（官网或 GitHub）会收到文件请求和 IP 地址。不会发送游戏数据。</string>
 </resources>

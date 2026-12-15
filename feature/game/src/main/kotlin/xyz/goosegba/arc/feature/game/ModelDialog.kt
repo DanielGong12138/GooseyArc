@@ -62,6 +62,7 @@ internal fun ModelDialog(close: () -> Unit, start: (() -> Unit)? = null) {
                         if (TranslationPack.downloadUrl.isNotEmpty()) {
                             Text(stringResource(R.string.model_privacy))
                             TextButton(onClick = { TranslationPack.obtain(ctx, null) }) { Text(stringResource(R.string.model_get)) }
+                            TextButton(onClick = { TranslationPack.obtain(ctx, null, github = true) }) { Text(stringResource(R.string.model_github)) }
                         }
                         TextButton(modifier = Modifier.testTag("importModel"), onClick = { picker.launch(arrayOf("*/*")) }) {
                             Text(stringResource(R.string.model_import))

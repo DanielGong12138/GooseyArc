@@ -1,8 +1,14 @@
-# GooseyArc 1.0.2 · Android website edition
+# GooseyArc 1.0.3 · Android website edition
 
 Copyright © 2026 Little Goosey
 
-**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 3
+**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 4
+
+## 1.0.3 · 2026-12-15
+
+官网版新增空白处长按临时加速，改善保调播放及录音。翻译页可直接识别当前画面并翻译。语言包可从官网下载并续传，也可从 GitHub 获取或手动导入，整包 SHA-256 保持不变。1.0.2 用户从激活页或关于页检查更新，进入原订单覆盖安装。无需卸载或重复购买。
+
+Hold an unused area to speed up temporarily. Original-pitch mode now applies to both playback and recording. Scan and translate a frame in one step. The optional pack uses verified 16 MiB blocks from GooseyArc with resume, GitHub and file import remain available. The complete model hash is unchanged. Use Check for updates in 1.0.2 to open your order and install over the existing app.
 
 ## 1.0.2 · 2026-12-15
 

@@ -20,6 +20,7 @@ import javax.net.ssl.HttpsURLConnection
 internal class ModelFiles(private val dir: File, val sha: String, val size: Long) {
     val current = File(dir, "$sha.gam")
     private val part = File(dir, "incoming.part")
+    internal val resume = File(dir, "$sha.partial")
 
     private fun checkedStream(input: InputStream, output: java.io.OutputStream?, tick: (Long) -> Unit): Boolean {
         val hash = MessageDigest.getInstance("SHA-256")
@@ -55,6 +56,7 @@ internal class ModelFiles(private val dir: File, val sha: String, val size: Long
 
     fun clean(includeCurrent: Boolean) {
         part.delete()
+        if (includeCurrent || current.isFile) resume.delete()
         for (file in dir.listFiles().orEmpty()) {
             if ((includeCurrent || file != current) && file.name.matches(Regex("[a-f0-9]{64}[.]gam")) && !file.delete())
                 throw IOException()
@@ -95,7 +97,7 @@ object TranslationPack {
         }
     }
 
-    @Synchronized private fun run(initial: Phase, action: (ModelFiles, (Long) -> Unit) -> Phase) {
+    @Synchronized private fun run(initial: Phase, action: suspend (ModelFiles, (Long) -> Unit) -> Phase) {
         val files = root ?: return
         if (job?.isCompleted == false) return
         state.value = Status(initial)
@@ -127,14 +129,18 @@ object TranslationPack {
         }
     }
 
-    internal fun obtain(context: Context, uri: Uri?) {
+    internal fun obtain(context: Context, uri: Uri?, github: Boolean = false) {
         val app = context.applicationContext
         run(Phase.TRANSFER) { files, tick ->
-            if (app.noBackupFilesDir.usableSpace < BYTES + 16L * 1024 * 1024) return@run Phase.NO_SPACE
+            val segmented = uri == null && !github
+            if (!segmented) files.resume.delete()
+            val existing = if (segmented) files.resume.length().coerceAtMost(BYTES) else 0L
+            if (app.noBackupFilesDir.usableSpace < BYTES - existing + 16L * 1024 * 1024) return@run Phase.NO_SPACE
             if (uri != null) {
                 if (uri.scheme != "content") throw IOException()
                 (app.contentResolver.openInputStream(uri) ?: throw IOException()).use { files.install(it, tick) }
-            } else download(files, URL(downloadUrl), tick)
+            } else if (segmented) downloadSegments(files, modelSegments, 16 * 1024 * 1024, tick)
+            else download(files, URL(downloadUrl), tick)
             Phase.READY
         }
     }

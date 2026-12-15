@@ -366,6 +366,12 @@ fun GameScreen(
     }
     val padMap by settings.padMappingFor(family.name).collectAsState(initial = emptyMap()) // E6-C: per platform
     val holdRateNow by settings.int(SettingKeys.holdRate).collectAsState(initial = SettingKeys.holdRate.default)
+    val holdEnabled by settings.bool(SettingKeys.holdBoost).collectAsState(initial = SettingKeys.holdBoost.default)
+    val holdSlop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop
+    val blank = remember(runtime) { BlankHold() }
+    var blankPointer by remember(runtime) { mutableStateOf<Long?>(null) }
+    var blankActive by remember(runtime) { mutableStateOf(false) }
+    fun endBlank() { blank.clear(); blankPointer = null; blankActive = false }
     var slots by remember { mutableStateOf<List<SlotInfo>>(emptyList()) }
     var order by remember { mutableStateOf((0 until SlotStore.COUNT).toList()) }
     var cheatCount by remember { mutableIntStateOf(0) }
@@ -523,6 +529,7 @@ fun GameScreen(
         releaseLocks("hold")
         gpState.releaseAll(); live.clear(); gpBits = 0; padBits = 0; buttons = 0
         if (gpBoost != null && !gpToggle) gpBoost = null
+        endBlank()
         submitButtons(0); runtime.setTurbo(0); runtime.releaseTouch(); stylus = null; touchPoint = null
         runtime.pause()
     }
@@ -662,7 +669,17 @@ fun GameScreen(
         // Resume also follows every real change of the controller: a pause made inside an event (background, screen off)
         // and cleared before the next frame leaves holdGame false on both sides, and the core must still run again.
         LaunchedEffect(holdGame, pcVer) { if (!holdGame && !pc.ended) { inputGate.set(false); runtime.resume() } }
-        LaunchedEffect(speedIndex, gpBoost) { runtime.speed = gpBoost ?: FF_STOPS[speedIndex] }
+        val mayBoost = holdEnabled && !holdGame && !gdLocked(QuickAction.SPEED) && !lidClosed
+        LaunchedEffect(blankPointer, mayBoost, landscape) {
+            val pointer = blankPointer ?: return@LaunchedEffect
+            if (!mayBoost) { endBlank(); return@LaunchedEffect }
+            kotlinx.coroutines.delay(300L)
+            if (blankPointer == pointer && !inputGate.get()) blankActive = true
+        }
+        LaunchedEffect(speedIndex, gpBoost, blankActive, mayBoost, holdRateNow) {
+            val baseSpeed = gpBoost ?: FF_STOPS[speedIndex]
+            runtime.speed = if (mayBoost && blankActive) maxOf(baseSpeed, holdRateNow.coerceIn(2, 16)) else baseSpeed
+        }
         LaunchedEffect(rewindOn, state) {
             if (state == RuntimeState.Running || state == RuntimeState.Paused) session.setRewind(rewindOn, availableMemory(ctx))
         }
@@ -1355,6 +1372,10 @@ fun GameScreen(
                     // "触控笔设置": with "沿边缘继续" off, sliding off the lower screen lets go instead.
                     onFreePointer = { id, x, y, phase ->
                         val b = rectsNow[NdsScreen.BOTTOM]
+                        val lowerScreen = nds && NdsScreens.screenAt(ndsNow, rectsNow, x, y) == NdsScreen.BOTTOM
+                        if (phase == 0 && !lowerScreen && holdEnabled && !holdGame && !inputGate.get() &&
+                            !gdLocked(QuickAction.SPEED) && blank.begin(id, x, y)) blankPointer = id
+                        if (blank.release(id, x, y, phase, holdSlop)) endBlank()
                         fun at(x: Float, y: Float, b: ScreenRect) {
                             val (cx, cy) = NdsScreens.toCore(x, y, b); runtime.setTouch(cx, cy, true)
                             touchPoint = androidx.compose.ui.geometry.Offset(x.coerceIn(b.left, b.right), y.coerceIn(b.top, b.bottom))

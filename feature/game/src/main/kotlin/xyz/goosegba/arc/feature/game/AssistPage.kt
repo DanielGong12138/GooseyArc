@@ -241,19 +241,34 @@ internal fun AssistPage(
             androidx.compose.runtime.LaunchedEffect(src, dst) { translated = null; failed = false }
             LangRow(stringResource(R.string.as_tr_from), src, "assistSrc") { t -> scope.launch { settings.setString(SettingKeys.assistSrcLang, t) } }
             LangRow(stringResource(R.string.as_tr_to), dst, "assistDst") { t -> scope.launch { settings.setString(SettingKeys.assistDstLang, t) } }
-            Btn(stringResource(R.string.as_translate), "assistTranslate", enabled = !translating && !reading && translator.available && text.isNotBlank()) {
-                val original = text
+            val automatic = text.isBlank() && frame != null && recognizer.available
+            val label = if (automatic) xyz.goosegba.arc.feature.game.R.string.model_scan_translate else R.string.as_translate
+            Btn(stringResource(label), "assistTranslate", enabled = !translating && !reading && translator.available && (text.isNotBlank() || automatic)) {
+                val before = text
                 val from = src
                 val to = dst
                 val capture = frame
                 scope.launch {
                     translating = true
                     try {
+                        val original = if (automatic && capture != null) {
+                            val scanned = capture.recognizeAll(ctx.applicationContext, dual, from, recognizer)
+                                .joinToString("\n").take(TEXT_MAX)
+                            if (text != before || src != from || dst != to || frame !== capture) return@launch
+                            failed = scanned.isBlank()
+                            translated = null
+                            if (failed) return@launch
+                            text = scanned
+                            copied = false
+                            scanned
+                        } else before
                         val glossary = translator.translate(original, from, to)
                         val result = (glossary as? AssistResult.Text)?.text
                             ?: if (translator === MenuTerms) {
                                 if (original.contains(PINYIN_LABEL)) null
-                                else translateOffline(ctx, original, from, to) ?: translateOnDevice(ctx, original, from, to)
+                                else (if (original.length > 512) translateOffline(ctx, original, from, to)
+                                    else translateLiveLines(original, from, to) { line -> translateOffline(ctx, line, from, to) })
+                                    ?: translateOnDevice(ctx, original, from, to)
                             } else null
                         if (original == text && from == src && to == dst && frame === capture) {
                             translated = result
@@ -264,6 +279,9 @@ internal fun AssistPage(
                 }
             }
             if (!translator.available) Text(stringResource(R.string.as_tr_unavailable), fontSize = 13.sp, color = GaColors.Accent, modifier = Modifier.testTag("assistTrUnavailable"))
+            if (failed && text.isBlank()) Text(stringResource(R.string.menu_no_match), color = GaColors.Accent)
+            if (translationFailed && TranslationPack.available && TranslationPack.status.value.phase != TranslationPack.Phase.READY)
+                Btn(stringResource(xyz.goosegba.arc.feature.game.R.string.model_title), "assistGetPack") { manage = true }
             if (translationFailed) Text(stringResource(R.string.tr_device_unavailable), color = GaColors.Accent,
                 modifier = Modifier.testTag("menuNoMatch"))
             translated?.let { Text(it, fontSize = 15.sp, color = GaColors.Ink, modifier = Modifier.testTag("assistTranslated")) }
