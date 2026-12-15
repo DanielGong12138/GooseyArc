@@ -38,7 +38,7 @@ object FittedLayouts {
     /** Centre distance of the NDS face diamond's neighbours (dp, along each axis): diagonal 80.6 dp > the 73 dp keys. */
     const val FACE_D = 57f
 
-    // Keep the default NDS pair inside two control columns. Use the same
+    // Fit the keys independently. The pair uses the full safe width. Use the same
     // rectangles for drawing, stylus input, OCR and the layout editor.
     data class PairFit(val keys: PadLayout, val screens: Map<NdsScreen, ScreenRect?>)
 
@@ -73,51 +73,8 @@ object FittedLayouts {
         key(PadKey.FF, center - 71 * unit, bottom - 24 * unit)
         key(PadKey.SWAP, center + 64 * unit, bottom - 24 * unit)
         key(PadKey.MENU, center + 159 * unit, bottom - 24 * unit)
-        val sw = min((right - left - 384 * unit) / 2, (bottom - top - 58 * unit) * 4 / 3)
-        val sh = sw * 0.75f
-        val sy = (top + bottom - 58 * unit - sh) / 2
-        val first = ScreenRect(center - sw - 5 * unit, sy, sw, sh)
-        val second = ScreenRect(center + 5 * unit, sy, sw, sh)
-        return PairFit(PadLayout(keys), mapOf(
-            NdsScreen.TOP to if (config.swapped) second else first,
-            NdsScreen.BOTTOM to if (config.swapped) first else second,
-        ))
-    }
-
-    // A saved controller can coexist with automatic screens. Keep every saved key and any
-    // explicitly placed screen unchanged. Search for the widest empty pair between controls.
-    fun aroundSavedKeys(c: LayoutCanvas, cfg: NdsConfig, pad: PadLayout): Map<NdsScreen, ScreenRect?>? {
-        if (cfg.kind != NdsLayoutKind.SIDE_BY_SIDE || cfg.custom.isNotEmpty() || c.w <= c.h || c.h <= 0) return null
-        val gap = 3f * c.dp
-        val keys = resolveSlots(pad, LayoutFamily.NDS, true, c.w, c.h, c.dp, 1f).map { it.rect.inflate(gap) }
-        val left = max(c.safeLeft, gap)
-        val right = c.w - max(c.safeRight, gap)
-        val top = max(c.safeTop, gap)
-        val bottom = c.h - max(c.safeBottom, gap)
-        var best = 0f
-        var x = 0f
-        var y = 0f
-        // The left/top edge of a maximal empty rectangle touches an inset or a key.
-        for (t in listOf(top) + keys.map { it.bottom }.filter { it > top && it < bottom }) {
-            for (l in listOf(left) + keys.map { it.right }.filter { it > left && it < right }) {
-                var r = right
-                for (key in keys.filter { it.bottom > t && it.right > l }.sortedBy { it.top } + Rect(left, bottom, right, bottom)) {
-                    val b = min(key.top, bottom)
-                    val sw = min((r - l - gap) / 2f, (b - t) * 4f / 3f)
-                    if (sw > best) {
-                        best = sw
-                        x = (l + r - gap) / 2f - sw
-                        y = (b + t - sw * .75f) / 2f
-                    }
-                    r = min(r, key.left)
-                    if (r <= l || b == bottom) break
-                }
-            }
-        }
-        if (best < c.w * .15f) return null
-        val a = ScreenRect(x, y, best, best * .75f)
-        val b = a.copy(left = a.right + gap)
-        return mapOf(NdsScreen.TOP to if (cfg.swapped) b else a, NdsScreen.BOTTOM to if (cfg.swapped) a else b)
+        return PairFit(PadLayout(keys), NdsScreens.rects(config, c.w, c.h, c.dp, true,
+            c.safeTop, c.safeBottom, c.safeLeft, c.safeRight))
     }
 
     /** The fitted default for [family] and direction on [canvas]; [ndsScreens] = the NDS screens shown (landscape). */

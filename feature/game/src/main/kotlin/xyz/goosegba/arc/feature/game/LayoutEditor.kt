@@ -534,11 +534,10 @@ fun LayoutEditorScreen(
             work = PadLayout.fromJson(r.json, preset?.defaults ?: PadLayout.default(family, landscape))
             val n = r.nds
             // E4-E: PIP places are not applied to the eight standard layouts nor theirs to PIP (the standard layouts keep
-            // their import as before). PIP keeps roles: a file made with the other swap state has its two places
-            // exchanged, so the floating screen stays the floating one.
+            // their import as before). Keep saved positions in their original slots across swaps.
             val pipMismatch = n != null && n.kind != null && ((n.kind == NdsLayoutKind.PIP) != (ndsKind == NdsLayoutKind.PIP))
             if (ndsScreens != null && n != null && n.screens.isNotEmpty() && !pipMismatch) {
-                val roles = if (ndsKind == NdsLayoutKind.PIP && n.swapped != ndsScreens.swapped) n.screens.mapKeys { (k, _) -> NdsScreens.other(k) } else n.screens
+                val roles = if (ndsKind != NdsLayoutKind.SINGLE && n.swapped != ndsScreens.swapped) n.screens.mapKeys { (k, _) -> NdsScreens.other(k) } else n.screens
                 ndsWork = ndsWork + roles.map { (k, v) -> k to NdsScreens.fromNorm(v, canvas.width.toFloat(), canvas.height.toFloat()) }
             }
             if (ndsScreens?.pipAlpha != null && n?.pipAlpha != null && n.kind == NdsLayoutKind.PIP) alphaWork = n.pipAlpha

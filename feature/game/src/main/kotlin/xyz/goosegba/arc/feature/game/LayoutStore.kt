@@ -76,6 +76,9 @@ class LayoutStore(context: Context) {
     suspend fun resetPreset(kind: NdsLayoutKind) = store.edit { it.remove(presetKey(kind)) }
 
     // ---- NDS stylus / touch screen ("触控笔设置"): global, every NDS layout.
+    private val touchFirst = booleanPreferencesKey("nds_touch_first")
+    val ndsTouchFirst: Flow<Boolean> = store.data.map { it[touchFirst] ?: false }
+    suspend fun setNdsTouchFirst(on: Boolean) = store.edit { it[touchFirst] = on }
     private val stylusDot = booleanPreferencesKey("nds_stylus_dot")
     private val stylusEdge = booleanPreferencesKey("nds_stylus_edge")
     val ndsStylusDot: Flow<Boolean> = store.data.map { it[stylusDot] ?: false }

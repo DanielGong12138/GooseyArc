@@ -237,6 +237,14 @@ fun rememberPadMotion(): PadMotion {
     return remember { PadMotion(scope) }
 }
 
+// Invisible hit padding must not take touches intended for the lower LCD.
+// Ownership is decided once on DOWN, so dragging across a key stays a stylus stroke.
+internal fun preferLowerTouch(keys: List<KeySlot>, p: Offset, priority: Boolean) =
+    priority || keys.none { k ->
+        k.alpha > 0f && if (k.round) (p - k.center).getDistance() <= min(k.size.width, k.size.height) / 2f
+        else k.rect.contains(p)
+    }
+
 /** Which buttons a finger at [p] presses (INPUT_SPEC §3): enlarged zones, nearest wins, A+B together in between. */
 fun hitTest(slots: List<KeySlot>, p: Offset, dp: Float): List<KeySlot> {
     val extra = 12f * dp
@@ -303,6 +311,7 @@ class PadEvents(
     val onRewind: () -> Unit,
     val onSpeed: (Int) -> Unit,
     val onSwap: () -> Unit = {},
+    val preferStylus: (Offset, List<KeySlot>) -> Boolean = { _, _ -> false },
     /** E3-C: a locked function key was used (the fast-forward dial pushed past its allowed stop): show why. */
     val onLocked: (PadKey) -> Unit = {},
     /**
@@ -454,6 +463,12 @@ fun VirtualPad(
                     for (c in event.changes) {
                         val id = c.id
                         if (c.pressed && !c.previousPressed) {
+                            if (!capture && !picking && ev.preferStylus(c.position, current)) {
+                                free += id
+                                ev.onFreePointer(id.value, c.position.x, c.position.y, 0)
+                                c.consume()
+                                continue
+                            }
                             // New finger.
                             val menuHit = if (ev.onMenuGesture != null && menuPointer == null && !picking) hitTest(current, c.position, density).firstOrNull { it.key == PadKey.MENU } else null
                             if (menuHit != null) {

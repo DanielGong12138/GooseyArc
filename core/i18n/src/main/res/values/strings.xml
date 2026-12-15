@@ -685,6 +685,8 @@
     <string name="nds_c_restore">Two screens</string>
     <string name="nds_h_enlarged">Top screen enlarged for now · the touch screen is paused until you go back</string>
     <string name="nds_p_classic_eq">Classic Handheld · equal screens</string>
+    <string name="nds_touch_first">Prioritize lower-screen touch</string>
+    <string name="nds_touch_first_hint">Touch through overlay buttons on the lower screen. Use Back to open the menu.</string>
     <string name="nds_stylus_title">Stylus &amp; touch screen</string>
     <string name="nds_stylus_dot">Show the touch point</string>
     <string name="nds_stylus_edge">Keep touching along the edge</string>

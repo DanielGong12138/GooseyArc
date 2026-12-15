@@ -1,12 +1,12 @@
 08206640088a7e9b820a7a7962c31f4c20a96031cb98f4a91456478eee49e268  .gitignore
 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  LICENSE
 a9578bdac7ed857f31011666ff3c760ebf15fdd5419ee9b40d27ec72dcaf508d  MGBA-NOTICES.md
-2ba4d6366f7dc27188a96a7166e4292841c1ba7edcc9b2d770f038e4a14852ae  README.md
+83cb23426daaf164b4de19624d32f02b14d58d086b48e46482e6b8d1630e8f1c  README.md
 91e856da18f480839bfbdafc91373761e59f1c09f1b42201956f9b81f8b8f26c  REUSE.toml
 de28b59bec3c621fbf14b9335bc909587700cebf14fd95a146d041bf93a7c3d1  TEAKRA-CHANGES.csv
 b97e80c64455f1be695dd73014545bf8384f5518cd70fd0e6ca5582ac082b423  TEAKRA-NOTICE.md
 1270d283189cda1d6b32b53d7b0aca064268ab763481fdf83d3d37ef8e1e8e94  THIRD_PARTY_NOTICES.md
-fb1207faa39ef751fccf4ea92606d3b4e76a7bb66f7ec782b51cb359179e17c1  app/build.gradle.kts
+81097168988910f763a0f0530c3171cef1b101ec5fb26d259fe7877ea060c412  app/build.gradle.kts
 bfbb89b95bc7d995c7d9ae91e852fe04ab760451e00f7503fda9411a1413d22b  app/proguard-androidtest.pro
 3fc42ca0a8c7a7026fdf82c0dc225c425643a4390836fb524ad6e5e3a807d575  app/proguard-rules.pro
 b4393593b4ccc246e8ca0ef7027c388f9ace93501225698d7ecafbfb7f4b7721  app/proguard-test-keep.pro
@@ -170,13 +170,13 @@ eeaa5328180d230a7f93727b1c906e0ec8712162b3163b32e79a59c440d5a9da  core/i18n/src/
 40b8b75bd9bc93892a8d4b47a423b53be53b170538055561bd09db1c9f3502c2  core/i18n/src/main/res/values-zh/dsi_files.xml
 75b4b5f6927510a26fbe41234ea10e0ebd64c312994151a07f231c54637b01a9  core/i18n/src/main/res/values-zh/feedback.xml
 357ebb3d9ad4d148a4e4a175043753df2eeeac49eb2614a1f4adf62e278414a9  core/i18n/src/main/res/values-zh/nds_final.xml
-8dd502fed2f49d65ab2f8a8f6b068671168b85f2758227845cd089e870c69647  core/i18n/src/main/res/values-zh/strings.xml
+c449ba7e4f55ce49ffbe6a4e4d1a75a21ae36795ca9e06f7396d9822df3ecfdf  core/i18n/src/main/res/values-zh/strings.xml
 47da7824bffd101919e0b20ea41b8bd01da618b885d4d3154409eab8af8c950f  core/i18n/src/main/res/values-zh/strings_licenses.xml
 a91ed881af2290f2ecab60b04870fc484272d889657de366198179e2a723c29c  core/i18n/src/main/res/values/d135.xml
 f854b7b03bc96de7cd1276737ebef4b0edde4d3ca3c6ef9ec0be69aa7fcfa79d  core/i18n/src/main/res/values/dsi_files.xml
 994c2f8a68e05135881c97168d8c03ef8f0c96bcda6f990774f268527cef4e5c  core/i18n/src/main/res/values/feedback.xml
 01d12da75a02c88aef2f0edb5f01a55cd98c1489709cb48183b63df9a6417b48  core/i18n/src/main/res/values/nds_final.xml
-1d532b149e77bb1c581b80868f7918667bd22c12c7b8d54f4d97a11fd43618f8  core/i18n/src/main/res/values/strings.xml
+4330ef7eb5f059fa1fbfbd9e48c1ce3763ce943ef48e2e1c49cb7b071033f50d  core/i18n/src/main/res/values/strings.xml
 a6d0a7bcd766bfeee103bb59587a04e4e968f71531ce36c48f9ec49ec434edb2  core/i18n/src/main/res/values/strings_licenses.xml
 5c2734e8314faf7cef9bafe4ca5ed22984a119bfb89ceedcdc9cad4dcda13e5a  core/i18n/src/main/res/xml/locales_config.xml
 d6e65101be56de19e8a7ec73438608f407e6a474adc3795bd700e7673f37845e  core/model/build.gradle.kts
@@ -246,9 +246,9 @@ e80ce2cc3cd00cea784be25863807cf9b6561b58274c6b7105a6f2e58989aae5  cores/melonds/
 7565517f29660e346b11830db8a9bc34319a427cb653df1d0b06f30ea630d249  cores/melonds/src/main/cpp/melonds_core.cpp
 835d4e2a577f7ec56c9878c9072e5a13b1659e0b3b7d2a9a527f9e16763227f9  cores/mgba/build.gradle.kts
 daa0fb1f32ba7ea85a07ef6302ab3d58c3407d7fd2aa03ec132cb9e38e8d9849  cores/mgba/src/main/AndroidManifest.xml
-6af8edba5d62fd53eb99f8a83f5f0e2e68a1f5b10d02ab3ac668542e90217f83  cores/mgba/src/main/cpp/CMakeLists.txt
+daa66e259415bae2e601deeb8c258c41558a557221ede7e2630d52df6698c677  cores/mgba/src/main/cpp/CMakeLists.txt
 f9bf7bdeff153d37a3d0bf4453f0e5e4e5787c374eb140266a20f4ac5e442ca9  cores/mgba/src/main/cpp/local_link.inc
-7d4ff315f081b1cf492a9d8d83ca659f66ff37fa7165dcfac5fea5f9849fafeb  cores/mgba/src/main/cpp/mgba_core.c
+e14c86be71839fd41b5d94e91b1dac9199ba815bd6a5639954ddc18cbace0280  cores/mgba/src/main/cpp/mgba_core.c
 970d913ffb7389783d6693428e4de72d90f0cb883f9176c3ddd1a0e530c9860d  cores/mgba/src/main/cpp/mp2k_music.h
 2c413fa1041666aa3306f2fe563cd7be82b959db8cdf98923ab22c0d7583f0e5  cores/mgba/src/main/cpp/version.c
 ab75f45dfc63c965bcb75b934739f0c37a7b889e58fe288625aa9334b87de50c  cores/mgba/src/test/cpp/mp2k_music_test.c
@@ -270,6 +270,7 @@ f11bb1bf99e49256b0a0c8a6d394f331e47bf8c844797455bcbe542b595544b8  engine/runtime
 5b741b24e9f19cde31840edb1003e0dfe5bc81f47ec8c4276733be7718ef84f9  engine/runtime/src/androidTest/kotlin/xyz/goosegba/arc/engine/runtime/LocalLinkSessionTest.kt
 d9caae4f5d3b8e015bf3b6a94c590fdb6a81bfc8a4280ab4c3749c04c624633e  engine/runtime/src/androidTest/kotlin/xyz/goosegba/arc/engine/runtime/MelonDsCoreTest.kt
 ff61ea0b2b5cb313f0fa85c99979c2dd9269b7372b1460c5dc2a429ce92d12dc  engine/runtime/src/androidTest/kotlin/xyz/goosegba/arc/engine/runtime/MelonDsSaveTest.kt
+de2ca39abb1e7076470d0da21fb05ee57c103040ac7bd2df8fc216a22ad9223d  engine/runtime/src/androidTest/kotlin/xyz/goosegba/arc/engine/runtime/MgbaClockTest.kt
 2420c6b488862ea5d550f4f9a3478b69bcc4e500fcdd485068b258cf26ed38f4  engine/runtime/src/androidTest/kotlin/xyz/goosegba/arc/engine/runtime/MgbaDiagTest.kt
 6eb7bdb663729c1ac35454f089a5f8c5e04522d60c29209e69e3b3e6c72f9083  engine/runtime/src/androidTest/kotlin/xyz/goosegba/arc/engine/runtime/MgbaInputTest.kt
 965a0d015980895aa6da14a81d0bbe837066bbdaa774dfc008e78aa882d19a80  engine/runtime/src/androidTest/kotlin/xyz/goosegba/arc/engine/runtime/MgbaMotionTest.kt
@@ -331,7 +332,7 @@ c56749b851a67ef653811f5d28fac0d1c831632b2b41eddb254d93f1f8dcb524  feature/game/s
 a3e2640313c96282d7fbcb11fd5bde27c80ab8f055eaa61d133fd435cfc5caed  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/FastForwardDecimator.kt
 7e0d7747ebd0863070f695083b67a09631c386e43afea2b48ffe0292dfbb2a22  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/FilterMath.kt
 f0d1f9bd343ff09c39b4b55b0a3bf7d7ab6b59c89a41d1d03d66d11d1f229fae  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/FilterPipe.kt
-6b17210ad99644b22426b8ac9aad892ed24e26002e9f2fa98963b1bb9eda8404  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/FittedLayouts.kt
+30dba7c3ac2d2da96a1f0203efc0a65a1eac8ea67448a3401c50a0d6880518c0  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/FittedLayouts.kt
 9120535d23811d6ae5bea91032089a319768922c886e3c416177e24923f46874  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/FrameView.kt
 9958be8f7b523722d41ba3fdd1283fa499a409fa18f0b7f70a37c02e1df163aa  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameAudio.kt
 a1356af1a22e913d4597f64113a21e8b1ca89a14aed358fdc7c1045e4c69e9b4  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameBackGuard.kt
@@ -339,7 +340,7 @@ d1dc2a7328f139e967f8a5e0251347b3a527ac915f570763b3a8136bac87f8c1  feature/game/s
 8b945850fd99a7c5ad13fdbbc98f00260d9b5527a9174e919287ef841f0da383  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameRecorder.kt
 ae99c3ada43bf5414a1f0f171fbc233fd702e033b5c9356e89916d14be6841cc  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameReset.kt
 f89103d216afe16035960e74e50de3478f8d469545cbb533721ff6cb8f2a8109  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameRuntime.kt
-ce25477385b8707eb7d70ed2dbaff4fb3c026a620df423137cc015ec0b292caa  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameScreen.kt
+0d0f1e94b37ded7051131839890bc2ceeccc4ddf94403d01ed898f2ee611bea7  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameScreen.kt
 c01db664a9636806eea00181c7546c72441c43f57d00417465d2f629f4e9cf0d  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameScreenPart.kt
 5144f1943c491a3b9e8984caf87b32edfab7d0dc20052af55ee4cde18178c713  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameScreenPrefs.kt
 934633ad486cf04ae6937fe6745795891e16ba658868ed769c248489f41f923f  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/GameSession.kt
@@ -360,9 +361,9 @@ d710216e8c106b16520a83f2654cd616d69226fe00cedc6d140cd9a284be9570  feature/game/s
 aae502dd6213bf44a9deefcea0133b3fe957fe5c446f80e493c0e2101c25707d  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LanPlay.kt
 f2c42a5b1549f0c16a7f402b28ecd91e9d62db301ffd074c2264262844e876ff  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LanTransport.kt
 8dbf1ad95d70ce40c99bbe93d40f9b1280e0fca8dbc11b2a4b6ac937ee58fd4b  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LatinBraille.kt
-0d6a11391faeef4849bc987927df272a748932660e6bc104db791d2b575a5847  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LayoutEditor.kt
+08435fddaa9f774e662b4c40eb8ab7176da7b017b4fcbecb83bf9c3227490856  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LayoutEditor.kt
 a2a4baa0be0a3e7216fc21c6339075d94ce87da6fe29e8fb7db26356c1ab9d4a  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LayoutFile.kt
-7fed9d44be85a286e1c720dfa3ed8dc30e77c7484b3b20e4a1d7a9b6ccea8629  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LayoutStore.kt
+36d81f0be387864bd8cd9c066e7567e9e5dd945ea6381ab4be1d83e798175395  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LayoutStore.kt
 fcfe4185b248d49346fc7ae05c4703febc1c5c2151edcc2e41f892689867f1d1  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LayoutSync.kt
 b62281d91685972623fda3dab1a120fd2f3fa06339eccffc2aa87152961fbc42  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LiveTextRegion.kt
 fc67b28be1e9d688ffd66332829179e94ecab5e1c56d7410665f028187248ff3  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/LiveTranslationOverlay.kt
@@ -379,8 +380,8 @@ dac5d6f8210fab1ab3930cdf3f05f6e0333e0a08f022ef7adf3877d435d5e72e  feature/game/s
 f22e87c0ec64e2f616fdd3515700aeed8da8d9fae18c6a6e52aa390d476630a3  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/MotionUi.kt
 811bc4d502881d4fb7cc6081d9d6d70f3f5ea537a00e5ae3f7ef721200d27017  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/NdsMic.kt
 3387cf1e54a5b0b3d43dae6dd6749400ab86c20e4751e7c8586c1c3cf8a16697  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/NdsPortraitPresets.kt
-8450b9d29c2972a75a73b2111abd024870071ab96e4a39d6a5ccf43a75f37dc9  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/NdsPresetChrome.kt
-d1f2f525869abe1dc0fb8a80de0663afd908ed6370ebd5872ad65784aca97555  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/NdsScreens.kt
+5b1b3924cde446152071db38b3c81a115f2dc9192e52e01e0f4ec5b8150989e5  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/NdsPresetChrome.kt
+83f8550750fea1e8528dcceb03c48c8c4dcccfb34a2f8e43694cec71454af9fb  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/NdsScreens.kt
 2b63eead84d72a95fcbe998a92d551f99b4482d3b8c5ce0201db57e305375743  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/NdsUi.kt
 d14b8f9adf894fe8577f32dbee4bfda5d46c486aa57e4ed046c4770e86850cf4  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/OfflineModel.kt
 64c01e1b57755f572c85fd2c87ab291a343118b1b5c42c0bccb20ccc253a4a52  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/OneHand.kt
@@ -420,7 +421,7 @@ f57dd825d08dad203510aba39f39da62ed66fb06dd956ef518770ae9adc26f2a  feature/game/s
 34456a09fc7600dcd1b149089ed950c604f3c541f8ede12398d952213280ce24  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/ToolSheets.kt
 9f85c7d80acee60fb628994ed82ba8eb8a31b0d31c210aac6d9cfb77b664013d  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/TranslationPack.kt
 ef03ac3eacaa2c543ffee6e64e8700c4fb5f637443ee5ff3de3c150007438a56  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/TurboClock.kt
-5c59e917e569f201d2cf2612fcf428606dc039bf60e7bd7a5fe023c2d6ac3206  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/VirtualPad.kt
+bd00a691a9a70b54bf63207d20ff5eddb82c8d4a0a2528c21407c91ed002b22e  feature/game/src/main/kotlin/xyz/goosegba/arc/feature/game/VirtualPad.kt
 f488698dec07ce21f877b61ea84d4ae411a2badd44d6d747df3d11d6b33566b7  feature/game/src/main/res/values-zh/live_translation.xml
 f20053be370d753a5eb276492df9e1b80bd9ff6bc30aefc1e6b866519e98d67f  feature/game/src/main/res/values-zh/local_link.xml
 e1176851eb68fb68df2da9dae32fe56f6d875c3f61eb7f3069ca419a7993098d  feature/game/src/main/res/values-zh/music104.xml
@@ -438,6 +439,7 @@ ef4ae391567dda91dbc84c28fb64c9601907868e2e4913f8719010b87f5efcc6  feature/game/s
 c6c5c56e6f0cf829988d43af5a53f5bcd30170334cd8483e3146fbe3f957880e  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/DisplayFitTest.kt
 1e379c25423c0cfb66311b255a0c70e2803474c8b41ea824309f3df714da8470  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/FastForwardDecimatorTest.kt
 7be8bc85091e8cc43a697796151f9a09199bdef57d2f73b0b6e8e9cc16be97f8  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/FilterMathTest.kt
+ef873e88cca2faa72b7b5071f81c6e3cef4f0a922c5a8774f1f4ee4e78a7676b  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/FittedLayoutsTest.kt
 e5b005a8588c54d07cd8e5eda79cd99b1944695dec13ac783eee471912f45058  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/GameAudioTest.kt
 381f57507f4bfa7d08b219633a6bc69eb439f8b880cc58cbe2cd59852fa83d3b  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/GameSwitchLogicTest.kt
 551c13e92cad4024583ca0c0d5e90c650f5d61b9f385064f5ae2406b5b8373b4  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/GamepadMappingTest.kt
@@ -454,7 +456,7 @@ de9f11e610f0b254d6f8c14a0de6e77eb4481d7c3f1a29953dee3fc562d84275  feature/game/s
 8b649423b05b1d28492166b2ee5424c1ded7a2e9804b39b95e5f196738eed63a  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/MotionMergeTest.kt
 a1ff7e16e9a37ec9a28fc039f42a2983881b426826eb1f2f550358347421c2db  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/NdsPipTest.kt
 fe9f420ff95656b351837a340cfd50ea16c0f21b735057054e56bfbbf2f9db31  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/NdsPortraitPresetsTest.kt
-897e253ed8f32e393fcaae9a4559be038f6dc7bf01adaf71ca5de4b88bb80823  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/NdsScreensTest.kt
+6ae4dbd013617b9b53988f07e65bc66034eac6b7234ad668c07e0959b9f2f3be  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/NdsScreensTest.kt
 b4480894d7a07feef4b4646f4a749435908264b0f823f88aef1ae0c4f8d9c08a  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/NdsTouchMappingTest.kt
 ee0cd75b6194294c851d766dd82ba00e5b745ff28a5da212fae8aca218184a1e  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/OneHandMirrorTest.kt
 8587d9c7dde6236689f029d12efff3208ebdcc3e9e0bd337ccfc7881e2c6f551  feature/game/src/test/kotlin/xyz/goosegba/arc/feature/game/PadLogicTest.kt
@@ -527,7 +529,7 @@ fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85  licenses/MPL-2
 c0ab0080b7c61c4ca7351d4af7fef1d804529c42727297d9454df705f0adba60  licenses/PublicDomain-declarations.txt
 1598e5f9c52be902531c6089ef9a7795ae81a62251cf68df4df410e37dd19453  licenses/README.md
 7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c  licenses/Unlicense-tiny-AES-c.txt
-68f3338d6b6f7d21786f7729e36b8844fd832ea0c13fda88a6aed9c000d62220  release-config/channels.properties
+69e63f753c1a4f884e63a795ea89d8116ec0759d0ead5f39490c603ece20c9a2  release-config/channels.properties
 465d214b6d7ec37c95d98c569b5eaf633d6afaaeed6caf080d84b61847b92a58  settings.gradle.kts
 8627c6a17042837b5b71cb046964f1e118443e538e9eca73b97aff65c9c98484  third_party/melonds/GOOSEYARC_MODIFICATIONS.md
 368972bc66ff66c1d394572db9823d094fd7cf0a6f3b49b54dd60a3c963fbe0e  third_party/melonds/GOOSEYARC_PATCHES/0001-s2-zero-dsi-key-constants.patch
@@ -1106,7 +1108,7 @@ a5572f969bd358a1ce14b779d423a4f7af928766dc9b124ff0bbb4e7fe67c15c  third_party/mg
 1365f822040c899d225179ba2847eabc6981f16b8c5016fc216eba44d31a3646  third_party/mgba/src/util/vfs/vfs-mem.c
 2214d532ddef8a990b99dceee59869a4e898a03a2fb282f7c684295bf94261c6  third_party/mgba/src/util/vfs/vfs-zip.c
 a66b6006169259debb0cea30ddc336d33a8ae983cab621278beaacaf9cafc0af  third_party/mgba/version.cmake
-7feb2cf59b8624d4d76b70213066ca1ddf264d5939a4ad3238988e827f029129  tools/audit_candidate.py
+079b1152e68cb51d4f56ca7428f0f23c38b4383ede174d9bec7f2f2a1c98e82b  tools/audit_candidate.py
 5aab26458cfb26e87c7e18502a2dea57f0a282be6967fc02044cdc7a9ecd164c  tools/brand/build_brand.py
 fd5e47359b0729209493947c6f65cfaf4f2c1222c46f856a428c3464d60c3a41  tools/brand/make_brand_sheets.py
 37e5d489fe6fd9e4391310e5f618e499921466134f4fa8770df531f52b4a34dc  tools/candidate.py

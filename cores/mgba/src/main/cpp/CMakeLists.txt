@@ -43,7 +43,7 @@ set(MGBA_SRC
 
 add_library(ga_mgba SHARED mgba_core.c version.c ${MGBA_SRC})
 target_include_directories(ga_mgba PRIVATE ${GA_ROOT}/engine/abi/include ${M}/include ${M}/src ${M}/src/third-party/inih)
-target_compile_definitions(ga_mgba PRIVATE GA_LOCAL_LINK M_CORE_GB M_CORE_GBA DISABLE_THREADING HAVE_LOCALE HAVE_STRDUP HAVE_STRNDUP _GNU_SOURCE
+target_compile_definitions(ga_mgba PRIVATE GA_LOCAL_LINK M_CORE_GB M_CORE_GBA DISABLE_THREADING HAVE_LOCALE HAVE_LOCALTIME_R HAVE_STRDUP HAVE_STRNDUP _GNU_SOURCE
     "BUILD_STATIC" "MGBA_STANDALONE")
 # Upstream code is compiled as it is: its own warnings are not ours to fix, so -Werror stays on the adapter only.
 target_compile_options(ga_mgba PRIVATE -std=gnu11 -O2 -fvisibility=hidden -w -ffile-prefix-map=${GA_ROOT}=.)

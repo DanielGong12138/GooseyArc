@@ -1,8 +1,14 @@
-# GooseyArc 1.0.4 · Android website edition
+# GooseyArc 1.0.5 · Android website edition
 
 Copyright © 2026 Little Goosey
 
-**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 5
+**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 6
+
+## 1.0.5 · 2026-12-15
+
+横屏并排显示的两块 NDS 屏幕按安全区放大，保留按键透明度和自定义位置。大小屏可互换，在触控笔设置里可开启下屏触控优先。修复安卓系统时间读取，并补充部分 GBA 改版卡带的时钟识别。遇到旧的时钟警告请先在游戏内保存，再从普通存档重新启动。
+
+Side-by-side DS screens now use the available landscape width. Swap adjusted displays and enable lower-screen touch priority in Stylus settings to tap through buttons. This update fixes Android clock reads and recognizes additional GBA clock cartridges. Save in the game and restart from the normal save if a previous warning persists.
 
 ## 1.0.4 · 2026-12-15
 

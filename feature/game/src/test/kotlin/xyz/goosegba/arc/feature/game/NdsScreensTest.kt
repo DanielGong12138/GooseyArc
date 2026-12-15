@@ -74,6 +74,29 @@ class NdsScreensTest {
         assertEquals(NdsLayoutKind.STACKED, NdsScreens.load(emptyMap(), false).kind) // portrait remembered separately
     }
 
+    @Test fun adjustedPairExchangesPositionsAndStylusWithoutChangingItsSlots() {
+        for (kind in listOf(NdsLayoutKind.BIG_SMALL, NdsLayoutKind.STACKED, NdsLayoutKind.SIDE_BY_SIDE,
+            NdsLayoutKind.PORTRAIT_TOUCH_FOCUS, NdsLayoutKind.PIP)) for (land in listOf(false, true)) {
+            if (land && kind == NdsLayoutKind.PORTRAIT_TOUCH_FOCUS) continue
+            val w = if (land) lw else pw
+            val h = if (land) lh else ph
+            val custom = mapOf(NdsScreen.TOP to NormScreen(.35f, .46f, .52f),
+                NdsScreen.BOTTOM to NormScreen(.83f, .28f, .22f))
+            for (slots in listOf(custom, custom - NdsScreen.TOP, custom - NdsScreen.BOTTOM)) {
+                val a = NdsConfig(kind, custom = slots)
+                val b = a.copy(swapped = true)
+                val before = NdsScreens.rects(a, w, h, dp, land)
+                val after = NdsScreens.rects(b, w, h, dp, land)
+                val touch = after.getValue(NdsScreen.BOTTOM)!!
+                assertEquals(before[NdsScreen.TOP], touch)
+                assertEquals(before[NdsScreen.BOTTOM], after[NdsScreen.TOP])
+                assertEquals(128 to 96, NdsScreens.toCore(touch.cx + .1f, touch.cy + .1f, touch))
+                assertEquals(NdsScreen.TOP, NdsScreens.slotOf(b, NdsScreen.BOTTOM))
+                assertEquals(before, NdsScreens.rects(b.copy(swapped = false), w, h, dp, land))
+            }
+        }
+    }
+
     @Test fun touchMappingEdgesAndScale() {
         val b = ScreenRect(1204f, 16f, 1180f, 885f)
         assertEquals(0 to 0, NdsScreens.toCore(b.left, b.top, b))

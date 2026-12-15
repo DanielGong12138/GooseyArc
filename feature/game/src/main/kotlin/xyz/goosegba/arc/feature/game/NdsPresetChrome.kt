@@ -215,10 +215,11 @@ fun StylusDot(p: Offset) {
 
 /** "触控笔设置" (X-NDS-P2 quick action, also under 设置 for every NDS layout). */
 @Composable
-fun NdsStylusSheet(dot: Boolean, edge: Boolean, onDot: (Boolean) -> Unit, onEdge: (Boolean) -> Unit, onDismiss: () -> Unit) {
+fun NdsStylusSheet(dot: Boolean, edge: Boolean, first: Boolean, onFirst: (Boolean) -> Unit, onDot: (Boolean) -> Unit, onEdge: (Boolean) -> Unit, onDismiss: () -> Unit) {
     xyz.goosegba.arc.core.designsystem.GaBottomSheet(
         stringResource(R.string.nds_stylus_title), null, emptyList(), onDismiss, tag = "ndsStylusSheet",
     ) {
+        Box(Modifier.testTag("ndsTouchFirstRow")) { xyz.goosegba.arc.core.designsystem.SwitchRow(stringResource(R.string.nds_touch_first), stringResource(R.string.nds_touch_first_hint), first, onFirst) }
         Box(Modifier.testTag("ndsStylusDotRow")) { xyz.goosegba.arc.core.designsystem.SwitchRow(stringResource(R.string.nds_stylus_dot), null, dot, onDot) }
         Box(Modifier.testTag("ndsStylusEdgeRow")) { xyz.goosegba.arc.core.designsystem.SwitchRow(stringResource(R.string.nds_stylus_edge), null, edge, onEdge) }
     }

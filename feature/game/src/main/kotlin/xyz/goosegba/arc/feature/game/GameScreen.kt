@@ -390,6 +390,7 @@ fun GameScreen(
     var keyEditing by remember { mutableStateOf(false) }
     var enlarged by remember(landscape) { mutableStateOf(false) }
     var touchPoint by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    val touchFirst by layouts.ndsTouchFirst.collectAsState(initial = false)
     val stylusDot by layouts.ndsStylusDot.collectAsState(initial = false)
     val stylusEdge by layouts.ndsStylusEdge.collectAsState(initial = true)
     val singleHintShown by layouts.ndsSingleHintShown.collectAsState(initial = true)
@@ -421,10 +422,7 @@ fun GameScreen(
     }
     val layout = rememberVariantLayout(layouts, family, landscape, familyVariant, safePair?.keys ?: standardLayout, padCanvas,
         screens = if (family == LayoutFamily.NDS) ndsRects.values.filterNotNull() else emptyList())
-    val pairScreens = remember(safePair, custom, nds, landscape, ndsConfig, padCanvas, layout) {
-        safePair?.screens ?: if (nds && landscape && custom && familyVariant == LayoutVariant.STANDARD)
-            FittedLayouts.aroundSavedKeys(padCanvas, ndsConfig, layout) else null
-    }
+    val pairScreens = safePair?.screens // Saved keys never constrain the screen rectangles.
     val opacitySaved by settings.int(SettingKeys.opacity).collectAsState(initial = SettingKeys.opacity.default)
     // Key opacity: while the in-game slider moves, the keys follow it before anything is saved; the value is saved
     // once, when the finger is lifted, and the preview gives way as soon as the stored value arrives (as the E4-C filters).
@@ -767,7 +765,7 @@ fun GameScreen(
         // E4-E: while the floating screen is hidden the key shows it again (the swap itself waits for the next tap)
         if (ndsConfig.kind == NdsLayoutKind.PIP && pipHidden) { pipHidden = false; return }
         val c = ndsConfig.copy(swapped = !ndsConfig.swapped)
-        ndsConfig = c.copy(custom = NdsScreens.load(data.prefs.all() + (NdsScreens.swapKey(landscape, c.kind) to c.swapped.toString()), landscape).custom)
+        ndsConfig = c // Keep the current layout, including changes still being saved.
         saveNds { it[NdsScreens.swapKey(landscape, c.kind)] = c.swapped.toString() }
         val msg = when (c.kind) {
             NdsLayoutKind.BIG_SMALL -> if (c.swapped) tMainBottom else tMainTop
@@ -1370,6 +1368,10 @@ fun GameScreen(
                     // F-NDS-04: a finger that lands on no key inside the visible lower screen becomes the stylus;
                     // it keeps control when it slides off the screen (coordinates clamp to the edge).
                     // "触控笔设置": with "沿边缘继续" off, sliding off the lower screen lets go instead.
+                    preferStylus = { pos, keys ->
+                        nds && NdsScreens.screenAt(ndsNow, rectsNow, pos.x, pos.y) == NdsScreen.BOTTOM &&
+                            preferLowerTouch(keys, pos, touchFirst)
+                    },
                     onFreePointer = { id, x, y, phase ->
                         val b = rectsNow[NdsScreen.BOTTOM]
                         val lowerScreen = nds && NdsScreens.screenAt(ndsNow, rectsNow, x, y) == NdsScreen.BOTTOM
@@ -1974,7 +1976,7 @@ fun GameScreen(
                     onDismiss = { panel = Panel.Menu },
                     landscape = landscape,
                 )
-                Panel.NdsStylus -> NdsStylusSheet(stylusDot, stylusEdge, onDot = { v -> scope.launch { layouts.setNdsStylusDot(v) } }, onEdge = { v -> scope.launch { layouts.setNdsStylusEdge(v) } }, onDismiss = { panel = null })
+                Panel.NdsStylus -> NdsStylusSheet(stylusDot, stylusEdge, touchFirst, onFirst = { v -> scope.launch { layouts.setNdsTouchFirst(v) } }, onDot = { v -> scope.launch { layouts.setNdsStylusDot(v) } }, onEdge = { v -> scope.launch { layouts.setNdsStylusEdge(v) } }, onDismiss = { panel = null })
             }
         }
 

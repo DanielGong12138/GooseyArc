@@ -112,10 +112,10 @@ object NdsScreens {
     fun pipMain(c: NdsConfig) = if (c.swapped) NdsScreen.BOTTOM else NdsScreen.TOP
     fun pipSub(c: NdsConfig) = if (c.swapped) NdsScreen.TOP else NdsScreen.BOTTOM
     /**
-     * PIP keeps adjusted places by role, not by screen, so after a swap the floating screen is where the floating
-     * screen was: the stored "TOP" slot holds the main picture, "BOTTOM" the floating one.
+     * In a pair the saved rectangles are slots. Swapping changes which LCD occupies each slot.
+     * Single-screen mode retains an independent position for each LCD.
      */
-    fun slotOf(c: NdsConfig, s: NdsScreen): NdsScreen = if (c.kind == NdsLayoutKind.PIP && c.swapped) other(s) else s
+    fun slotOf(c: NdsConfig, s: NdsScreen): NdsScreen = if (c.kind != NdsLayoutKind.SINGLE && c.swapped) other(s) else s
     fun other(s: NdsScreen) = if (s == NdsScreen.TOP) NdsScreen.BOTTOM else NdsScreen.TOP
 
     /** Drawing order, bottom-most first: PIP draws the main picture, then the floating screen; the others top, then bottom. */
@@ -172,8 +172,10 @@ object NdsScreens {
         // "first" / "second" before swapping; first = top screen.
         val (first, second) = when (kind) {
             NdsLayoutKind.SIDE_BY_SIDE -> {
-                val sw = (w - l - rt - gap) / 2f
-                r(l, top, sw) to r(l + sw + gap, top, sw)
+                val half = (w - l - rt - gap) / 2f
+                // Preserve both 4:3 LCDs even on an ultra-wide viewport. Controls are overlays.
+                val sw = if (landscape) min(half, (h - top - bottomPad) * 4f / 3f) else half
+                r(midX - gap / 2f - sw, top, sw) to r(midX + gap / 2f, top, sw)
             }
             NdsLayoutKind.STACKED -> if (landscape) {
                 val sh = (h - top - bottomPad - gap) / 2f

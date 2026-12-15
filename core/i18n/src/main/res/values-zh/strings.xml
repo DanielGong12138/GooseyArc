@@ -678,6 +678,8 @@
     <string name="nds_c_restore">恢复双屏</string>
     <string name="nds_h_enlarged">已临时放大上屏，返回双屏前下屏触控暂停</string>
     <string name="nds_p_classic_eq">经典双屏掌机 · 等大对照</string>
+    <string name="nds_touch_first">下屏触控优先</string>
+    <string name="nds_touch_first_hint">开启后，触摸下屏会穿透覆盖的按键。可按系统返回键打开菜单。</string>
     <string name="nds_stylus_title">触控笔与触摸屏</string>
     <string name="nds_stylus_dot">显示触点</string>
     <string name="nds_stylus_edge">拖出下屏时沿边缘继续</string>

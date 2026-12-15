@@ -64,6 +64,7 @@ struct ga_core {
     struct ga_rumble { struct mRumble device; int active, pulse; } rumble;
     struct ga_rotation { struct mRotationSource d; ga_core* c; } rotation;
     int32_t tilt_x, tilt_y, gyro_z; /* in mGBA's mRotationSource units (see motion_from_input) */
+    int cart_rtc;                  /* ROM-specific, never inherited by the next cartridge */
     int extra_hw;                   /* HW_TILT / HW_GYRO from set_option("gba.hardware"), applied after every reset */
     int host_motion;                /* the host passes the D-126 input fields (set_option GA_OPT_HOST_MOTION) */
 };
@@ -125,10 +126,38 @@ static int32_t rot_tilt_x(struct mRotationSource* s) { return ((struct ga_rotati
 static int32_t rot_tilt_y(struct mRotationSource* s) { return ((struct ga_rotation*) s)->c->tilt_y; }
 static int32_t rot_gyro_z(struct mRotationSource* s) { return ((struct ga_rotation*) s)->c->gyro_z; }
 
+/* Some GBA derivatives keep a non-RTC game ID or replace the original ID
+ * and header string entirely. Detect their clock separately from flash type.
+ * Never force a save size, change a ROM header, or replace a known sensor. */
+static int cart_uses_rtc(const uint8_t* rom, size_t len) {
+    if (len < 0xCA) return 0;
+    const uint8_t* id = rom + 0xAC;
+    if (!memcmp(id, "BPR", 3) || !memcmp(id, "BPG", 3) || !memcmp(id, "BPE", 3) ||
+        !memcmp(id, "AXV", 3) || !memcmp(id, "AXP", 3)) return 1;
+    const uint8_t* p = rom;
+    const uint8_t* end = rom + len;
+    while ((size_t)(end - p) >= 8) {
+        p = memchr(p, 'S', (size_t)(end - p) - 7);
+        if (!p) break;
+        if (!memcmp(p, "SIIRTC_V", 8)) return 1;
+        ++p;
+    }
+    return 0;
+}
+
+static void attach_cart_clock(ga_core* c, struct mCore* core) {
+    if (!c->cart_rtc || c->extra_hw || core->platform(core) != mPLATFORM_GBA) return;
+    struct GBA* gba = core->board;
+    if (gba->memory.hw.devices & ~(HW_GB_PLAYER_DETECTION | HW_GB_PLAYER)) return;
+    GBAHardwareInitRTC(&gba->memory.hw);
+}
+
 /* set_option("gba.hardware") for self-made test programs / homebrew without a known game code: mGBA otherwise only
  * adds tilt / gyro hardware for the game codes in its own override table. */
 static void apply_extra_hw(ga_core* c, struct mCore* core) {
-    if (!core || core->platform(core) != mPLATFORM_GBA || !c->extra_hw) return;
+    if (!core || core->platform(core) != mPLATFORM_GBA) return;
+    attach_cart_clock(c, core);
+    if (!c->extra_hw) return;
     struct GBA* gba = core->board;
     if (c->extra_hw & HW_TILT) GBAHardwareInitTilt(&gba->memory.hw);
     if (c->extra_hw & HW_GYRO) GBAHardwareInitGyro(&gba->memory.hw);
@@ -235,6 +264,7 @@ static int install_rom(ga_core* c, uint8_t* data, size_t size) {
     c->save_vf = VFileMemChunk(NULL, 0);
     if (c->save_vf) core->loadSave(core, c->save_vf);
     c->platform = core->platform(core);
+    c->cart_rtc = c->platform == mPLATFORM_GBA && cart_uses_rtc(data, size);
     /* a chosen GBA save type replaces mGBA's detection; loadSave keeps it afterwards (GBALoadSave) */
     if (c->platform == mPLATFORM_GBA && c->save_type != SAVEDATA_AUTODETECT)
         GBASavedataForceType(&((struct GBA*) core->board)->memory.savedata, (enum SavedataType) c->save_type);
@@ -327,7 +357,9 @@ static int state_load(ga_core* c, const void* buffer, size_t size) {
     if (!c || !c->core) return GA_ERR_STATE;
     if (size < c->core->stateSize(c->core)) return GA_ERR_INVALID;
     music_stop(&c->music);
-    return c->core->loadState(c->core, buffer) ? GA_OK : GA_ERR_INVALID;
+    if (!c->core->loadState(c->core, buffer)) return GA_ERR_INVALID;
+    attach_cart_clock(c, c->core); /* old states can restore HW_NONE */
+    return GA_OK;
 }
 
 static size_t save_ram_size(ga_core* c) {
@@ -360,6 +392,7 @@ static int save_ram_load(ga_core* c, const uint8_t* data, size_t size) {
     c->save_vf = vf;
     music_stop(&c->music);
     c->core->reset(c->core);
+    apply_extra_hw(c, c->core);
     c->save_crc_clean = save_crc(c);
     return GA_OK;
 }
