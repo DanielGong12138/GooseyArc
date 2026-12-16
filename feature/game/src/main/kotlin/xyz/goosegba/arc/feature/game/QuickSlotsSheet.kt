@@ -137,16 +137,25 @@ private fun <T> kotlinx.coroutines.flow.Flow<T>.collectAsStateCompat2(initial: T
 
 /** E3-B: after a load that kept the progress before it, a short-lived chip brings that progress back. */
 @Composable
-fun UndoLoadChip(key: Int, label: String, onUndo: () -> Unit, onGone: () -> Unit, onBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {}) {
+fun UndoLoadChip(
+    key: Int, label: String, onUndo: () -> Unit, onGone: () -> Unit,
+    onBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    ndsObstacles: (() -> List<PerfObstacle>)? = null,
+) {
     LaunchedEffect(key) { kotlinx.coroutines.delay(UNDO_CHIP_MS); onGone() }
-    // Top centre over the picture, away from every key (corners hold L / R and the saved card): a key press never undoes.
-    Box(Modifier.fillMaxSize().padding(top = 64.dp), contentAlignment = Alignment.TopCenter) {
+    val chip: @Composable () -> Unit = {
         Text(
             "↶ $label", fontSize = 14.sp, color = GaColors.OnAccent,
             // E3-H: its place on screen, so the input display can step aside
             modifier = Modifier.onGloballyPositioned { onBounds(it.boundsInRoot()) }.clip(RoundedCornerShape(50)).background(GaColors.Accent)
                 .clickable(role = Role.Button, onClick = onUndo).padding(horizontal = 14.dp, vertical = 8.dp).testTag("undoLoad"),
         )
+    }
+    if (ndsObstacles == null) {
+        Box(Modifier.fillMaxSize().padding(top = 64.dp), contentAlignment = Alignment.TopCenter) { chip() }
+    } else {
+        // The pause menu also offers undo while this action is armed.
+        NdsTouchOverlay(ndsObstacles, top = 64.dp, content = chip)
     }
 }
 

@@ -8,12 +8,14 @@ internal class PitchPreservingAudio {
     private var valid = 0
     fun reset() { valid = 0 }
 
-    fun process(pcm: ShortArray, samples: Int, speed: Int, reuse: ShortArray): Pair<ShortArray, Int> {
+    fun process(pcm: ShortArray, samples: Int, speed: Int, reuse: ShortArray): Pair<ShortArray, Int> =
+        grain(pcm, samples, samples / 2 / speed, reuse)
+
+    fun grain(pcm: ShortArray, samples: Int, keep: Int, reuse: ShortArray): Pair<ShortArray, Int> {
         val frames = samples / 2
-        val keep = frames / speed
         if (keep == 0) return reuse to 0
         val out = if (reuse.size >= keep * 2) reuse else ShortArray(keep * 2)
-        val fade = minOf(keep / 4, 192)
+        val fade = minOf(keep / 4, 192, frames - keep)
         val end = frames - keep - fade
         var start = end
         if (valid == fade && fade > 0) {

@@ -29,7 +29,7 @@ import compliance_lib as cl  # noqa: E402
 TYPE_BY_KIND = {
     "first-party": "library", "library": "library", "native-runtime": "library", "font": "file",
     "brand": "file", "data": "data", "test-asset": "file", "build-tool": "application",
-    "documentation": "file",
+    "documentation": "file", "core": "library",
 }
 SCOPE_MAP = {"shipped": "required", "internal-test": "optional", "source": "excluded", "build": "excluded"}
 

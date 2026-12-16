@@ -60,7 +60,7 @@ private enum class SwitchFilter { RECENT, ALL, FAVORITES, ALBUM }
  * that does the game screen save, end and release the current session and play the insert animation.
  */
 @Composable
-fun SwitchGameScreen(games: List<Game>, currentId: String, canRun: (Game) -> Boolean, onPick: (Game) -> Unit, onBack: () -> Unit) {
+fun SwitchGameScreen(games: List<Game>, currentId: String, canRun: (Game) -> Boolean, onPick: (Game) -> Unit, onBack: () -> Unit, leaveNotice: String? = null) {
     BackHandler(onBack = onBack)
     val current = games.firstOrNull { it.id == currentId }
     var recent by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -87,7 +87,7 @@ fun SwitchGameScreen(games: List<Game>, currentId: String, canRun: (Game) -> Boo
         SwitchFilter.ALBUM -> runnable.filter { albumGames != null && it.id in albumGames }
     }
     val shown = base.filter { platform == null || it.platform.filterGroup == platform }
-    val present = listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS).filter { p -> runnable.any { it.platform.filterGroup == p } }
+    val present = Platform.libraryGroups.filter { p -> runnable.any { it.platform.filterGroup == p } }
     Box(Modifier.fillMaxSize().background(GaColors.Bg).windowInsetsPadding(WindowInsets.safeDrawing).testTag("switchGame")) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val cols = if (maxWidth > maxHeight) GaDimens.ColumnsLandscape else GaDimens.ColumnsPortrait
@@ -134,18 +134,18 @@ fun SwitchGameScreen(games: List<Game>, currentId: String, canRun: (Game) -> Boo
             }
         }
     }
-    asking?.let { g -> SwitchConfirmDialog(current?.title ?: "", g, onConfirm = { asking = null; onPick(g) }, onDismiss = { asking = null }) }
-    if (random) GameRandomSwitch(games, currentId, canRun, albumScope = if (f == SwitchFilter.ALBUM && album != null && albumGames != null) album.name to albumGames else null, onPick = { g -> random = false; onPick(g) }, onBack = { random = false })
+    asking?.let { g -> SwitchConfirmDialog(current?.title ?: "", g, onConfirm = { asking = null; onPick(g) }, onDismiss = { asking = null }, leaveNotice = leaveNotice) }
+    if (random) GameRandomSwitch(games, currentId, canRun, albumScope = if (f == SwitchFilter.ALBUM && album != null && albumGames != null) album.name to albumGames else null, onPick = { g -> random = false; onPick(g) }, onBack = { random = false }, leaveNotice = leaveNotice)
 }
 
 /** "切换到这款游戏？": the chosen cartridge, what happens to the current game first, and that a failed save stops it. */
 @Composable
-fun SwitchConfirmDialog(currentTitle: String, g: Game, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun SwitchConfirmDialog(currentTitle: String, g: Game, onConfirm: () -> Unit, onDismiss: () -> Unit, leaveNotice: String? = null) {
     GaDialogFrame(
         stringResource(R.string.sw_confirm_title),
         listOf(
             DialogButton(stringResource(R.string.cancel), tag = "switchCancel", onClick = onDismiss),
-            DialogButton(stringResource(R.string.sw_confirm_go), tag = "switchGo", onClick = onConfirm),
+            DialogButton(stringResource(if (leaveNotice == null) R.string.sw_confirm_go else R.string.fc_switch), tag = "switchGo", onClick = onConfirm),
         ),
         onDismiss = onDismiss, tag = "switchConfirm",
     ) {
@@ -154,7 +154,7 @@ fun SwitchConfirmDialog(currentTitle: String, g: Game, onConfirm: () -> Unit, on
             Column(Modifier.padding(start = 18.dp)) {
                 Text(g.title, color = GaColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("switchTitle"))
                 Text(g.platform.shortName, color = GaColors.Muted, fontSize = 13.sp)
-                Text(stringResource(R.string.sw_confirm_body, currentTitle), color = GaColors.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(leaveNotice ?: stringResource(R.string.sw_confirm_body, currentTitle), color = GaColors.Faint, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
@@ -162,10 +162,11 @@ fun SwitchConfirmDialog(currentTitle: String, g: Game, onConfirm: () -> Unit, on
 
 /** "随机游玩" in a game: the library's random card, never drawing the current game; confirming starts the safe switch. */
 @Composable
-fun GameRandomSwitch(games: List<Game>, currentId: String, canRun: (Game) -> Boolean, albumScope: Pair<String, Set<String>>? = null, onPick: (Game) -> Unit, onBack: () -> Unit) {
+fun GameRandomSwitch(games: List<Game>, currentId: String, canRun: (Game) -> Boolean, albumScope: Pair<String, Set<String>>? = null, onPick: (Game) -> Unit, onBack: () -> Unit, leaveNotice: String? = null) {
     val current = games.firstOrNull { it.id == currentId }?.title ?: ""
     RandomPlayDialog(
         games.filter { it.id != currentId }, canRun, albumScope = albumScope, onStart = onPick, onDismiss = onBack,
-        note = stringResource(R.string.sw_random_note, current), startLabel = stringResource(R.string.sw_confirm_go),
+        note = leaveNotice ?: stringResource(R.string.sw_random_note, current),
+        startLabel = stringResource(if (leaveNotice == null) R.string.sw_confirm_go else R.string.fc_switch),
     )
 }

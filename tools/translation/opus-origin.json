@@ -1,0 +1,73 @@
+{
+  "status": "Internal experiment only. Rights and redistribution review incomplete. No production approval.",
+  "provider": "Helsinki-NLP",
+  "model": "Helsinki-NLP/opus-mt-en-zh",
+  "revision": "408d9bc410a388e1d9aef112a2daba955b945255",
+  "model_card": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/blob/408d9bc410a388e1d9aef112a2daba955b945255/README.md",
+  "license_declared_by_model_card": "apache-2.0",
+  "original_weights": {
+    "url": "https://object.pouta.csc.fi/Tatoeba-MT-models/eng-zho/opus-2020-07-17.zip",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "license_entry": "LICENSE",
+    "license_entry_sha256": "945fbcb37deca05bccd7c3ca0e261679f1f5373515504fdbad68f6f3cf6f49b9"
+  },
+  "attribution": {
+    "file": "../../feature/game/src/main/res/raw/opus_en_zh_attribution.txt",
+    "sha256": "170ab642bd706849b14f977c3d39331cf842192505353e2330e870d016eee6a5"
+  },
+  "license_text": {
+    "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+    "file": "../../licenses/Apache-2.0.txt",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "inputs": {
+    "README.md": {
+      "url": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/resolve/408d9bc410a388e1d9aef112a2daba955b945255/README.md",
+      "bytes": 2670,
+      "sha256": "83eee2a6598751f746a057e10d5c9dfd71d6b0cf0146f9e6c1bb3ebd6e90959b"
+    },
+    "config.json": {
+      "url": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/resolve/408d9bc410a388e1d9aef112a2daba955b945255/config.json",
+      "bytes": 1403,
+      "sha256": "bcae8ed74fed77fb51c58462b62397fee6b1a1a34aece79183a0dd02ad329e71"
+    },
+    "pytorch_model.bin": {
+      "url": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/resolve/408d9bc410a388e1d9aef112a2daba955b945255/pytorch_model.bin",
+      "bytes": 312087009,
+      "sha256": "69a1d6ec829cee349360b3b677ac0aa99a7d88822d1a6578370029efffdca3f5"
+    },
+    "source.spm": {
+      "url": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/resolve/408d9bc410a388e1d9aef112a2daba955b945255/source.spm",
+      "bytes": 806435,
+      "sha256": "5775ddc9e3ff2fae91554da56468ad35ff56edaba870fea74447bc7234bfdaa8"
+    },
+    "target.spm": {
+      "url": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/resolve/408d9bc410a388e1d9aef112a2daba955b945255/target.spm",
+      "bytes": 804600,
+      "sha256": "81dc94efa84e4025ef38d25d5d07429fe41e3eb29d44003f1db6fe98487b0052"
+    },
+    "vocab.json": {
+      "url": "https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/resolve/408d9bc410a388e1d9aef112a2daba955b945255/vocab.json",
+      "bytes": 1617791,
+      "sha256": "f1832ca38f7aa158b9a944ff583e4901e6b37d9d4ad9241f03838e636e9cfb03"
+    }
+  },
+  "local_pack": {
+    "bytes": 80722722,
+    "sha256": "7e3881f2a6f21475eb57ce3d8b678ef3d45db266666b97246c5178104e262ad8"
+  },
+  "modifications": "Model matrices quantized to signed int8 with float32 scales per row. Tied embeddings and identical position tables deduplicated. Tokenizer tables exported separately.",
+  "outputs": {
+    "weights-opus.gam": {
+      "exporter": "export_opus.py",
+      "bytes": 79585600,
+      "sha256": "499454abb4398882b1499a91f19e159fc41a6c497a4d688866706352a32adcea"
+    },
+    "tokens.gam": {
+      "exporter": "export_tokens.py",
+      "bytes": 1124360,
+      "sha256": "248af39a4c5df36376d45c12934a5a29df10fd61dda610e6b30d55a7b5b70a7a"
+    }
+  }
+}

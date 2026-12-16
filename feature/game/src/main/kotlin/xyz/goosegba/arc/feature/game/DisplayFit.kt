@@ -49,21 +49,28 @@ data class DisplayConfig(
     val strengths: Map<DisplayFilter, Int> = emptyMap(),
     /** E4-D colour adjustment (neutral by default; stored only when changed). */
     val adj: ColorAdjust = ColorAdjust(),
+    val importedId: String? = null,
+    val importedStrength: Int = 100,
 ) {
     fun strengthOf(f: DisplayFilter): Int = strengths[f] ?: f.defaultPercent
     /** Strength of the chosen filter as 0…1. */
-    val strength: Float get() = strengthOf(filter) / 100f
+    val strength: Float get() = (if (importedId == null) strengthOf(filter) else importedStrength) / 100f
+    fun withImportedFilter(item: ImportedFilter) = copy(filter = DisplayFilter.RAW, importedId = item.id,
+        importedStrength = if (importedId == item.id) importedStrength else 100)
     fun withStrength(f: DisplayFilter, percent: Int) = copy(strengths = strengths + (f to percent.coerceIn(0, 100)))
     /** "恢复默认" of the filter part: 原始像素, every strength back to its default (scaling and colour adjustment are kept). */
-    fun filtersReset() = copy(filter = DisplayFilter.RAW, strengths = emptyMap())
+    fun filtersReset() = copy(filter = DisplayFilter.RAW, strengths = emptyMap(), importedId = null, importedStrength = 100)
     /** E4-D "恢复色彩默认": every colour adjustment back to neutral (scaling and filter are kept). */
     fun adjustReset() = copy(adj = ColorAdjust())
     /** Whether the picture needs the colour / filter stage at all. */
-    val processed get() = filter != DisplayFilter.RAW || !adj.neutral
+    val processed get() = filter != DisplayFilter.RAW || !adj.neutral || importedId != null && importedStrength > 0
 
     fun toJson(): String = buildString {
         append("{\"v\":1,\"scale\":\"${scale.key}\",\"max\":$maxMultiple")
         if (filter != DisplayFilter.RAW) append(",\"filter\":\"${filter.key}\"")
+        if (filter == DisplayFilter.RAW && importedId?.matches(importKey) == true) {
+            append(",\"imported\":\"$importedId\",\"mix\":${importedStrength.coerceIn(0, 100)}")
+        }
         if (strengths.isNotEmpty()) append(",\"fs\":{").append(strengths.entries.sortedBy { it.key.ordinal }.joinToString(",") { "\"${it.key.key}\":${it.value}" }).append("}")
         if (!adj.neutral) {
             val parts = AdjustParam.entries.filter { adj.of(it) != 0 }.map { "\"${it.key}\":${adj.of(it)}" } + (if (adj.grey) listOf("\"grey\":1") else emptyList())
@@ -74,6 +81,7 @@ data class DisplayConfig(
 
     companion object {
         const val MAX_MULTIPLE = 12
+        private val importKey = Regex("[0-9a-f]{64}")
 
         /** Portable key per layout family (GB covers GB and GBC: same output size) and orientation. */
         fun key(family: LayoutFamily, landscape: Boolean) = "display.${family.name}.${if (landscape) "land" else "port"}"
@@ -93,7 +101,11 @@ data class DisplayConfig(
             val adjText = Regex(""""adj"\s*:\s*\{([^}]*)\}""").find(s)?.groupValues?.get(1).orEmpty()
             fun adjInt(k: String) = Regex(""""$k"\s*:\s*(-?\d+)""").find(adjText)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in -100..100 } ?: 0
             val adj = ColorAdjust(adjInt("t"), adjInt("b"), adjInt("c"), adjInt("s"), adjInt("g"), adjInt("grey") == 1)
-            return DisplayConfig(ScaleMode.of(scale), max, filter, strengths, adj)
+            val id = if (filter == DisplayFilter.RAW)
+                Regex(""""imported"\s*:\s*"([a-f0-9]{64})"""").find(s)?.groupValues?.get(1) else null
+            val mix = if (id == null) 100 else Regex(""""mix"\s*:\s*(\d+)""").find(s)?.groupValues
+                ?.get(1)?.toIntOrNull()?.takeIf { it in 0..100 } ?: 100
+            return DisplayConfig(ScaleMode.of(scale), max, filter, strengths, adj, id, mix)
         }
     }
 }

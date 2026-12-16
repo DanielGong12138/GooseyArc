@@ -14,7 +14,7 @@ import xyz.goosegba.arc.feature.game.LayoutStore
 class AppContainer(app: Application) {
     val database: GaDatabase by lazy { GaDatabase.get(app) }
     val covers: CoverStore by lazy { CoverStore(app) }
-    val importer: RomImporter by lazy { RomImporter(app, database.games()) }
+    val importer: RomImporter by lazy { RomImporter(app, database.games(), fcEnabled = cores.fcEnabled) }
     val games: GameRepository by lazy { GameRepository(database.games(), importer, covers) }
     val settings: SettingsStore by lazy { SettingsStore(app) }
     /** Neither production channel may fall through to a test registry. */
@@ -30,13 +30,14 @@ class AppContainer(app: Application) {
             )
         }
         BuildConfig.CANDIDATE.isNotEmpty() -> CoreRegistry.candidate(BuildConfig.CANDIDATE.split(",").toSet())
-        BuildConfig.INTERNAL_CORES -> CoreRegistry.internal()
+        BuildConfig.INTERNAL_CORES -> CoreRegistry.internal(includeFc = BuildConfig.FC_ENABLED)
         else -> CoreRegistry.default()
     }
     val layouts: LayoutStore by lazy { LayoutStore(app) }
 }
 
 class GooseyArcApp : Application() {
+    internal val updates: UpdateController by lazy { ChannelUpdates(this) }
     lateinit var container: AppContainer
         private set
 

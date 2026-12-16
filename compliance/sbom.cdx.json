@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:b44faaca-34d2-5b74-9d9b-68b252190680",
+  "serialNumber": "urn:uuid:f619f8dc-971a-5da2-9823-a623c298bba8",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-14T00:00:00Z",
+    "timestamp": "2026-12-16T00:00:00Z",
     "tools": {
       "components": [
         {
@@ -4648,7 +4648,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:core-mgba",
       "name": "mGBA",
       "version": "0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2)",
@@ -4683,7 +4683,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:mgba-blip-buf",
       "name": "blip_buf 1.1.0 (bundled in mGBA)",
       "version": "as bundled in mGBA 0.10.5",
@@ -4718,7 +4718,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:mgba-inih",
       "name": "inih (bundled in mGBA)",
       "version": "as bundled in mGBA 0.10.5",
@@ -4753,7 +4753,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:mgba-hash-crc32",
       "name": "CRC-32 (Gary S. Brown) and MurmurHash3 / mingw getopt.h (public domain) in mGBA",
       "version": "as bundled in mGBA 0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2)",
@@ -4885,7 +4885,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:core-melonds",
       "name": "melonDS",
       "version": "1.1 (b86390e4428bf38ce4c1ce0e9ca446d6d25955e8)",
@@ -4920,7 +4920,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:melonds-freebios",
       "name": "FreeBIOS (DS ARM7/ARM9 BIOS replacement, in melonDS)",
       "version": "as bundled in melonDS 1.1",
@@ -4955,7 +4955,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:melonds-fatfs",
       "name": "FatFs (in melonDS)",
       "version": "R0.14b (src/fatfs/00history.txt)",
@@ -4988,7 +4988,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:melonds-sha1",
       "name": "SHA-1 in C (Steve Reid, in melonDS)",
       "version": "as bundled in melonDS 1.1",
@@ -5021,7 +5021,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:melonds-tiny-aes-c",
       "name": "tiny-AES-c (in melonDS)",
       "version": "as bundled in melonDS 1.1",
@@ -5056,7 +5056,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:melonds-xxhash",
       "name": "xxHash (in melonDS)",
       "version": "0.8.3 (melonDS 1.1)",
@@ -5091,7 +5091,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:melonds-teakra",
       "name": "Teakra (in melonDS)",
       "version": "as bundled in melonDS 1.1",
@@ -5124,7 +5124,7 @@
       ]
     },
     {
-      "type": "file",
+      "type": "library",
       "bom-ref": "gooseyarc:melonds-blip-buf",
       "name": "blip_buf (in melonDS)",
       "version": "melonDS 1.1 snapshot b86390e4 (upstream blip_buf version unspecified)",
@@ -5186,6 +5186,70 @@
         }
       ],
       "copyright": "Copyright © 2026 Little Goosey"
+    },
+    {
+      "type": "library",
+      "bom-ref": "gooseyarc:core-binjnes",
+      "name": "binjnes (FC / NES)",
+      "version": "e2f5871a28ff189daa82b70be9324a42e2aaf9fd",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "core-binjnes"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ],
+      "copyright": "Copyright 2021 Ben Smith. File headers: Copyright (C) 2017 Ben Smith, Copyright (C) 2018 Ben Smith, Copyright (C) 2021 Ben Smith.",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/binji/binjnes/tree/e2f5871a28ff189daa82b70be9324a42e2aaf9fd"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "gooseyarc:fc-adapter",
+      "name": "GooseyArc FC adapter",
+      "version": "ABI 2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-only"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "gooseyarc:component",
+          "value": "fc-adapter"
+        },
+        {
+          "name": "gooseyarc:status",
+          "value": "APPROVED"
+        },
+        {
+          "name": "gooseyarc:scope",
+          "value": "shipped"
+        }
+      ],
+      "copyright": "Copyright © 2026 Little Goosey"
     }
   ],
   "dependencies": [
@@ -5194,8 +5258,10 @@
       "dependsOn": [
         "gooseyarc:braille-ml-v2",
         "gooseyarc:brand-artwork",
+        "gooseyarc:core-binjnes",
         "gooseyarc:core-melonds",
         "gooseyarc:core-mgba",
+        "gooseyarc:fc-adapter",
         "gooseyarc:llvm-libcxx",
         "gooseyarc:m2m100-418m",
         "gooseyarc:melonds-adapter",

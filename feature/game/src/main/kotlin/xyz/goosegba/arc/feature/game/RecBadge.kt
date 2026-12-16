@@ -50,6 +50,19 @@ object RecBadgeMath {
         return placePanel(base, w, h, pw, ph, avoid, gap)
     }
 
+    /** A small button can accept a tap outside the drawn badge. Bound the
+     * enlarged touch target on either side, including graphics-layer scale. */
+    internal fun clearOfStylus(
+        x: Float, y: Float, pw: Float, ph: Float, obstacles: List<PerfObstacle>,
+        minimum: Float, scale: Float,
+    ): Boolean {
+        if (pw <= 0f || ph <= 0f) return false
+        val pad = minimum * maxOf(scale, 1f) / 2f + 1f
+        return obstacles.none {
+            it.weight >= PerfAutoPlace.KEY && it.area.hits(x - pad, y - pad, pw + 2 * pad, ph + 2 * pad)
+        }
+    }
+
     /** The buttons work only when the badge covers no key and no touch screen (obstacles of [PerfAutoPlace.KEY] weight). */
     fun buttonsLive(x: Float, y: Float, pw: Float, ph: Float, obstacles: List<PerfObstacle>): Boolean = PerfAutoPlace.keyOverlap(x, y, pw, ph, obstacles) < 0.5
 }

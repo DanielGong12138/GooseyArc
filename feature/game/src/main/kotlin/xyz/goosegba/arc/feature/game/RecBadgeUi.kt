@@ -95,8 +95,8 @@ fun RecBadgeSettingsScreen(settings: SettingsStore, family: LayoutFamily, landsc
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IdSeg(listOf(stringResource(R.string.qms_landscape), stringResource(R.string.qms_portrait)), if (land) 0 else 1, "rbOrient") { land = it == 0 }
-                IdSeg(listOf("GBA", "GB / GBC", "NDS"), when (fam) { LayoutFamily.GBA -> 0; LayoutFamily.GB -> 1; else -> 2 }, "rbFamily") {
-                    fam = when (it) { 0 -> LayoutFamily.GBA; 1 -> LayoutFamily.GB; else -> LayoutFamily.NDS }
+                IdSeg(LayoutFamily.settingsOrder.map { it.label }, LayoutFamily.settingsOrder.indexOf(fam), "rbFamily") {
+                    fam = LayoutFamily.settingsOrder[it]
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -155,5 +155,6 @@ fun GameRecordingBadge(
         rec, Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(6.dp), cfg,
         obstacles = { layoutObstacles() + panels().map { PerfObstacle(AvoidArea(it.left, it.top, it.right, it.bottom), PerfAutoPlace.NOTE) } },
         avoid = avoid,
+        protectStylus = family == LayoutFamily.NDS,
     )
 }

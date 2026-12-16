@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import xyz.goosegba.arc.core.designsystem.GaBottomSheet
+import xyz.goosegba.arc.core.designsystem.CheatIcon
 import xyz.goosegba.arc.core.designsystem.GaColors
 import xyz.goosegba.arc.core.designsystem.GaOverlay
 import xyz.goosegba.arc.core.gamedata.SlotInfo
@@ -66,6 +67,7 @@ sealed interface PauseAction {
     data object Translate : PauseAction
     data object Motion : PauseAction
     data object Notes : PauseAction
+    data object Feedback : PauseAction
     data object Guard : PauseAction
     data object Resume : PauseAction
     data object QuickSave : PauseAction
@@ -132,38 +134,27 @@ fun PauseMenu(
      * perform is not offered — save states (quick save / load, timeline), memory search, SAV export, microphone, lid.
      */
     caps: Set<xyz.goosegba.arc.engine.api.CoreCapability>? = null,
-    speedIndex: Int = 0,
-    onSpeed: ((Int) -> Unit)? = null,
+    speedContent: (@Composable () -> Unit)? = null,
     onRewind: (() -> Unit)? = null,
     onRecord: (() -> Unit)? = null,
     recording: Boolean = false,
     hasNotes: Boolean = false,
     testTools: Boolean = false,
     deviceMic: Boolean? = null,
+    onUndoLoad: (() -> Unit)? = null,
 ) {
     val states = caps == null || xyz.goosegba.arc.engine.api.CoreCapability.SAVESTATE in caps
     GaBottomSheet(title, subtitle, emptyList(), onDismiss, tag = "pauseSheet", hint = hint, onHintGone = onHintGone) { close ->
         if (note != null) Text(note, fontSize = 11.sp, color = GaColors.Accent, modifier = Modifier.padding(bottom = 8.dp).testTag("pauseMockNote"))
         val more = remember { BringIntoViewRequester() }
         val scope = rememberCoroutineScope()
-        if (onSpeed != null) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                FF_STOPS.forEachIndexed { index, rate ->
-                    val selected = speedIndex == index
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) GaColors.Accent.copy(alpha = .18f) else SaveColors.Button)
-                        .clickable { onSpeed(index) }.testTag("pauseSpeed$rate").heightIn(min = 48.dp),
-                        contentAlignment = Alignment.Center) {
-                        Text("${rate}×", fontWeight = FontWeight.Bold, color = if (selected) GaColors.Accent else GaColors.Ink)
-                    }
-                }
-            }
-        }
+        speedContent?.invoke()
         val entries = buildList {
             add(MenuTile("▶", stringResource(R.string.pm_resume), "pauseResume") { close { onAction(PauseAction.Resume) } })
             if (states) {
                 add(MenuTile("⇩", stringResource(R.string.pm_quick_save), "pauseQuickSave") { onAction(PauseAction.QuickSave) })
                 add(MenuTile("⇧", stringResource(R.string.pm_quick_load), "pauseQuickLoad") { onAction(PauseAction.QuickLoad) })
+                if (onUndoLoad != null) add(MenuTile("↶", stringResource(R.string.qs_undo), "pauseUndoLoad", onUndoLoad))
                 if (onRewind != null) add(MenuTile("↶", stringResource(R.string.qa_rewind), "pauseRewind", onRewind))
             }
             add(MenuTile("✎", stringResource(R.string.ui_studio), "pmStudio") { onAction(PauseAction.Studio) })
@@ -203,6 +194,7 @@ fun PauseMenu(
         Column(Modifier.fillMaxWidth().bringIntoViewRequester(more).testTag("pauseMoreSection")) {
             Text(stringResource(R.string.ui_more), fontSize = 13.sp, color = GaColors.Muted, modifier = Modifier.padding(bottom = 8.dp))
             val items = gridItems(platform, cheatCount, ndsLidClosed, muted, hasNotes, testTools, deviceMic).filter {
+                if (platform == Platform.FC && !states && it.action == PauseAction.SaveManager) return@filter capable(PauseAction.ExportSav, caps)
                 (testTools && it.action == PauseAction.Cheats) || capable(it.action, caps)
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -210,7 +202,7 @@ fun PauseMenu(
                 Column {
                     for (line in items.chunked(columns)) {
                         Row(Modifier.fillMaxWidth().padding(bottom = PauseDims.CellGap), horizontalArrangement = Arrangement.spacedBy(PauseDims.CellGap)) {
-                            for (item in line) GridCell(item.icon, item.label, Modifier.weight(1f), item.tag) { onAction(item.action) }
+                            for (item in line) GridCell(item.icon, item.label, Modifier.weight(1f), item.tag, item.iconContent) { onAction(item.action) }
                             repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
@@ -230,10 +222,18 @@ fun PauseMenu(
             Text("⌂", fontSize = 20.sp, color = GaColors.Ink, textAlign = TextAlign.Center, modifier = Modifier.width(40.dp))
             Column {
                 Text(stringResource(R.string.pm_exit), fontSize = 17.sp, color = GaColors.Ink)
-                Text(stringResource(R.string.pm_exit_desc), fontSize = 13.sp, color = GaColors.Muted)
+                val notice = fcLeaveNotice(platform, states, caps?.contains(xyz.goosegba.arc.engine.api.CoreCapability.SAVE_RAM) == true)
+                Text(stringResource(notice ?: R.string.pm_exit_desc), fontSize = 13.sp, color = GaColors.Muted)
             }
         }
     }
+}
+
+/** A core without snapshots can keep only the current cartridge's battery RAM. */
+internal fun fcLeaveNotice(platform: Platform, states: Boolean, battery: Boolean): Int? = when {
+    platform != Platform.FC || states -> null
+    battery -> R.string.fc_leave_battery
+    else -> R.string.fc_leave_volatile
 }
 
 /** D-133 §七.3: whether the core can perform the menu [a] (null caps = not known: offered). */
@@ -252,7 +252,8 @@ internal fun capable(a: PauseAction, caps: Set<xyz.goosegba.arc.engine.api.CoreC
 }
 
 private data class MenuTile(val icon: String, val label: String, val tag: String, val run: () -> Unit)
-private data class GridItem(val icon: String, val label: String, val action: PauseAction, val tag: String)
+private data class GridItem(val icon: String, val label: String, val action: PauseAction, val tag: String,
+                            val iconContent: (@Composable () -> Unit)? = null)
 
 @Composable
 private fun gridItems(p: Platform, cheats: Int, lidClosed: Boolean, muted: Boolean?, hasNotes: Boolean, testTools: Boolean, deviceMic: Boolean?): List<GridItem> = buildList {
@@ -260,7 +261,7 @@ private fun gridItems(p: Platform, cheats: Int, lidClosed: Boolean, muted: Boole
     add(GridItem("◉", stringResource(R.string.pm_screenshot), PauseAction.Screenshot, "pauseScreenshot"))
     add(GridItem("▥", stringResource(R.string.pm_save_manage), PauseAction.SaveManager, "pmSaveManage"))
     add(GridItem("⇡", stringResource(R.string.pm_export_sav), PauseAction.ExportSav, "pmExportSav"))
-    add(GridItem("✦", if (cheats > 0) stringResource(R.string.pm_cheats_n, cheats) else stringResource(R.string.pm_cheats), PauseAction.Cheats, "pmCheats"))
+    add(GridItem("", if (cheats > 0) stringResource(R.string.pm_cheats_n, cheats) else stringResource(R.string.pm_cheats), PauseAction.Cheats, "pmCheats") { CheatIcon() })
     if (p.filterGroup == Platform.NDS) {
         add(GridItem("▧", stringResource(R.string.pm_nds_adjust), PauseAction.NdsAdjust, "pmNdsAdjust"))
         add(GridItem("◍", stringResource(R.string.pm_nds_mic), PauseAction.NdsMic, "pmNdsMic"))
@@ -273,6 +274,7 @@ private fun gridItems(p: Platform, cheats: Int, lidClosed: Boolean, muted: Boole
         add(GridItem("⌕", stringResource(R.string.pm_memsearch), PauseAction.MemorySearch, "pmMemSearch"))
         if (p.filterGroup == Platform.GBA) add(GridItem("▣", stringResource(R.string.pm_gba_type), PauseAction.GbaSaveType, "pmGbaType"))
     }
+    add(GridItem("?", stringResource(R.string.pm_feedback), PauseAction.Feedback, "pmFeedback"))
     if (hasNotes) add(GridItem("✎", stringResource(R.string.qa_notes), PauseAction.Notes, "pmNotes"))
     add(GridItem("文", stringResource(R.string.menu_translate), PauseAction.Translate, "pmTranslate"))
     add(GridItem("◉", stringResource(R.string.mt_settings_row), PauseAction.Motion, "pmMotion"))
@@ -297,14 +299,14 @@ private fun BigButton(icon: String, label: String, primary: Boolean, modifier: M
 }
 
 @Composable
-private fun GridCell(icon: String, label: String, modifier: Modifier, tag: String, onClick: () -> Unit) {
+private fun GridCell(icon: String, label: String, modifier: Modifier, tag: String, iconContent: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier.heightIn(min = PauseDims.CellHeight).clip(shape).background(SaveColors.Button).border(1.dp, SaveColors.ButtonEdge, shape)
             .clickable(onClick = onClick).testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Text(icon, fontSize = 20.sp, lineHeight = 22.sp, color = GaColors.Ink)
+        if (iconContent != null) iconContent() else Text(icon, fontSize = 20.sp, lineHeight = 22.sp, color = GaColors.Ink)
         Text(label, fontSize = 12.sp, color = GaColors.Ink, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
@@ -330,7 +332,11 @@ private fun SlotCard(s: SlotInfo, onAction: (PauseAction) -> Unit) {
  * down, fades out after 2.5 s; tapping it opens the pause menu timeline.
  */
 @Composable
-fun SavedToast(thumbnail: ByteArray, slotLabel: String, onTap: () -> Unit, onGone: () -> Unit, onBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {}) {
+fun SavedToast(
+    thumbnail: ByteArray, slotLabel: String, onTap: () -> Unit, onGone: () -> Unit,
+    onBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    ndsObstacles: (() -> List<PerfObstacle>)? = null,
+) {
     val p = remember(thumbnail) { Animatable(0f) }
     LaunchedEffect(thumbnail) {
         p.animateTo(1f, tween(180))
@@ -339,11 +345,12 @@ fun SavedToast(thumbnail: ByteArray, slotLabel: String, onTap: () -> Unit, onGon
         onGone()
     }
     val thumb = rememberThumb(thumbnail)
-    Box(Modifier.fillMaxSize().padding(start = 14.dp, top = 10.dp)) {
+    val card: @Composable (Boolean) -> Unit = { interactive ->
         Row(
             Modifier.onGloballyPositioned { onBounds(it.boundsInRoot()) }.graphicsLayer { alpha = p.value; translationY = (p.value * 8f - 8f) * density }
                 .clip(RoundedCornerShape(12.dp)).background(Color(0xEE17202B)).border(1.dp, GaOverlay.Edge, RoundedCornerShape(12.dp))
-                .clickable(onClick = onTap).padding(8.dp).testTag("savedToast"),
+                .then(if (interactive) Modifier.clickable(onClick = onTap) else Modifier)
+                .padding(8.dp).testTag(if (interactive) "savedToast" else "savedToastPassive"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SlotWell(thumb, 60.dp, 40.dp, radius = 6.dp)
@@ -353,5 +360,10 @@ fun SavedToast(thumbnail: ByteArray, slotLabel: String, onTap: () -> Unit, onGon
                 Text(slotLabel, fontSize = 12.sp, color = GaColors.Ink)
             }
         }
+    }
+    if (ndsObstacles == null) {
+        Box(Modifier.fillMaxSize().padding(start = 14.dp, top = 10.dp)) { card(true) }
+    } else {
+        NdsTouchOverlay(ndsObstacles, top = 10.dp, start = 14.dp, rise = 8.dp, passive = { card(false) }) { card(true) }
     }
 }

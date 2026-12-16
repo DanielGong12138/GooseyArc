@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="data_management_page">Data management</string>
+    <string name="s_migrate_saves">Import and migrate saves</string>
+    <string name="s_feedback">User feedback</string>
+    <string name="pm_feedback">Report a problem</string>
+</resources>

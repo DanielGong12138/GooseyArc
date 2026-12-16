@@ -28,12 +28,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,21 +48,21 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.goosegba.arc.core.datastore.SettingsStore
-import xyz.goosegba.arc.core.designsystem.DialogButton
+import xyz.goosegba.arc.core.designsystem.CheatIcon
 import xyz.goosegba.arc.core.designsystem.GaBottomSheet
 import xyz.goosegba.arc.core.designsystem.GaColors
-import xyz.goosegba.arc.core.designsystem.GaDialogFrame
 import xyz.goosegba.arc.core.designsystem.GaFullScreenLayer
 import xyz.goosegba.arc.core.designsystem.GaHintBar
 import xyz.goosegba.arc.core.designsystem.SheetAction
 import xyz.goosegba.arc.core.designsystem.SliderRow
 import xyz.goosegba.arc.core.designsystem.SwitchRow
 import xyz.goosegba.arc.core.gamedata.Cheat
-import xyz.goosegba.arc.core.gamedata.GameDataStore
+import xyz.goosegba.arc.core.gamedata.CheatLines
 import xyz.goosegba.arc.core.gamedata.MemorySearch
 import xyz.goosegba.arc.core.gamedata.PrefsStore
 import xyz.goosegba.arc.core.i18n.R
@@ -91,11 +93,11 @@ import kotlin.math.roundToInt
  */
 suspend fun saveScreenshot(
     frame: Bitmap?, contentId: String, title: String, platform: xyz.goosegba.arc.core.model.Platform,
-    filter: DisplayFilter = DisplayFilter.RAW, strength: Float = 1f, screens: Int = 1, adjust: ColorAdjust = ColorAdjust(),
+    filter: DisplayFilter = DisplayFilter.RAW, strength: Float = 1f, screens: Int = 1, adjust: ColorAdjust = ColorAdjust(), effect: ImportedEffect? = null,
 ): MediaResult = withContext(Dispatchers.IO) {
     if (frame == null || !StorageHub.initialized) return@withContext MediaResult.Failed(needsGrant = false, noSpace = false)
-    val big = if (filter == DisplayFilter.RAW && adjust.neutral) Bitmap.createScaledBitmap(frame, frame.width * SHOT_SCALE, frame.height * SHOT_SCALE, false)
-    else FilterStage.still(frame, screens, filter, strength, SHOT_SCALE, adjust)
+    val big = if (filter == DisplayFilter.RAW && adjust.neutral && effect == null) Bitmap.createScaledBitmap(frame, frame.width * SHOT_SCALE, frame.height * SHOT_SCALE, false)
+    else FilterStage.still(frame, screens, filter, strength, SHOT_SCALE, adjust, effect)
     val bytes = java.io.ByteArrayOutputStream().also { big.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
     StorageHub.saveMedia(Kind.SCREENSHOTS, StorageHub.refFor(contentId, title, platform), stamp, "png", "image/png", bytes).also { r ->
@@ -111,29 +113,27 @@ const val SHOT_SCALE = 3
 
 /**
  * Full-screen cheat page (S07-01). Cheats are stored per game; whether they act depends on the core's
- * CHEATS capability — MockCore has none, so the page says they are saved but not applied yet. Only
- * neutral code formats are offered (automatic, RAW address:value); third-party format names stay out
- * until reviewed (R-07).
+ * CHEATS capability. MockCore stores entries without applying them.
  */
 @Composable
-fun CheatsScreen(
-    title: String, data: GameDataStore, coreSupportsCheats: Boolean, onMemorySearch: () -> Unit, onClose: () -> Unit,
-    /** D-124 M-5: the format open on this real core (null: MockCore / no cheats; the old free input stays). */
-    kind: xyz.goosegba.arc.core.gamedata.CheatLines.Kind? = null,
+internal fun CheatsScreen(
+    title: String, edits: CheatEdits, coreSupportsCheats: Boolean, onMemorySearch: () -> Unit, onClose: () -> Unit,
+    kind: CheatLines.Kind? = null,
+    checkProgram: suspend (CheatLines.Check.Ok) -> Boolean = { false },
     /** Result of the last apply per index ([xyz.goosegba.arc.engine.api.CoreResult]). */
     status: Map<Int, Int> = emptyMap(),
-    /** The stored list changed: the session sets the core's cheats again. */
-    onChanged: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    var cheats by remember { mutableStateOf<List<Cheat>>(emptyList()) }
-    var version by remember { mutableIntStateOf(0) }
+    val cheats by edits.rows.collectAsState()
     var adding by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Int?>(null) }
+    var editing by remember { mutableStateOf<CheatEdits.Row?>(null) }
     val real = coreSupportsCheats && kind != null
-    fun store(list: List<Cheat>) = scope.launch { withContext(Dispatchers.IO) { data.cheats.save(list) }; version++; onChanged() }
     var hint by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(version) { cheats = withContext(Dispatchers.IO) { data.cheats.list() } }
+    val full = stringResource(R.string.ch_full, CHEAT_SLOTS)
+    val failed = stringResource(R.string.ch_save_failed)
+    fun store(row: CheatEdits.Row, edit: (Cheat) -> Cheat?) = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        if (edits.update(row, edit) != CheatSave.SAVED) hint = failed
+    }
     val savedMsg = stringResource(if (coreSupportsCheats) R.string.ch_saved else R.string.ch_saved_inactive)
     GaFullScreenLayer(onBack = onClose) {
         Box(Modifier.fillMaxSize().background(GaColors.Bg).testTag("cheatsScreen")) {
@@ -147,7 +147,9 @@ fun CheatsScreen(
                             .padding(horizontal = 18.dp, vertical = 10.dp).testTag("cheatsBack"),
                     )
                 }
-                WideButton("＋ " + stringResource(R.string.ch_add), primary = true, tag = "cheatsAdd") { adding = true }
+                WideButton(stringResource(R.string.ch_add), primary = true, tag = "cheatsAdd", icon = {
+                    CheatIcon(add = true, onAccent = true)
+                }) { if (cheats.size >= CHEAT_SLOTS) hint = full else adding = true }
                 Spacer(Modifier.height(10.dp))
                 if (kind != xyz.goosegba.arc.core.gamedata.CheatLines.Kind.NDS_AR) WideButton("⌕ " + stringResource(R.string.pm_memsearch), primary = false, tag = "cheatsSearch", onClick = onMemorySearch)
                 if (!coreSupportsCheats) {
@@ -156,25 +158,28 @@ fun CheatsScreen(
                 if (cheats.isEmpty()) {
                     Text(stringResource(R.string.ch_empty), fontSize = 14.sp, color = GaColors.Muted, modifier = Modifier.padding(top = 14.dp))
                 }
-                cheats.forEachIndexed { i, c ->
+                cheats.forEachIndexed { i, row ->
+                    val c = row.cheat
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp).testTag("cheat$i"), verticalAlignment = Alignment.CenterVertically) {
                         // tap the name / code to edit (D-124 M-5)
-                        Column(Modifier.weight(1f).clickable { editing = i }.testTag("cheatEdit$i")) {
+                        Column(Modifier.weight(1f).clickable { editing = row }.testTag("cheatEdit$i")) {
                             Text(c.name, fontSize = 15.sp, color = GaColors.Ink)
                             Text(c.code.lines().first() + if (c.code.lines().size > 1) " …" else "", fontSize = 12.sp, color = GaColors.Muted)
                             val r = status[i]
-                            if (real && r != null && r != xyz.goosegba.arc.engine.api.CoreResult.OK) {
+                            if (real && i >= CHEAT_SLOTS) {
+                                Text(stringResource(R.string.ch_overflow), fontSize = 12.sp, color = GaColors.Danger, modifier = Modifier.testTag("cheatBad$i"))
+                            } else if (real && r != null && r != xyz.goosegba.arc.engine.api.CoreResult.OK) {
                                 Text(stringResource(R.string.ch_not_applied), fontSize = 12.sp, color = GaColors.Danger, modifier = Modifier.testTag("cheatBad$i"))
                             }
                         }
                         Switch(
                             checked = c.enabled,
-                            onCheckedChange = { on -> store(cheats.mapIndexed { j, x -> if (j == i) x.copy(enabled = on) else x }) },
+                            onCheckedChange = { on -> store(row) { it.copy(enabled = on) } },
                             colors = SwitchDefaults.colors(checkedTrackColor = GaColors.Accent),
                             modifier = Modifier.testTag("cheatSwitch$i"),
                         )
                         Text("✕", fontSize = 16.sp, color = GaColors.Danger, modifier = Modifier.clickable {
-                            store(cheats.filterIndexed { j, _ -> j != i })
+                            store(row) { null }
                         }.padding(12.dp).testTag("cheatDelete$i"))
                     }
                 }
@@ -183,97 +188,32 @@ fun CheatsScreen(
         }
     }
     if (adding) AddCheatDialog(onSave = { c ->
-        adding = false
-        scope.launch { withContext(Dispatchers.IO) { data.cheats.add(c) }; version++; hint = savedMsg; onChanged() }
-    }, onDismiss = { adding = false }, kind = if (real) kind else null)
-    editing?.let { i ->
-        val c = cheats.getOrNull(i)
-        if (c == null) editing = null else AddCheatDialog(
-            onSave = { n -> editing = null; store(cheats.mapIndexed { j, x -> if (j == i) n else x }) },
+        edits.add(c).also { if (it == CheatSave.SAVED) hint = savedMsg }
+    }, onDismiss = { adding = false }, kind = if (real) kind else null, checkProgram = checkProgram)
+    editing?.let { row ->
+        val c = row.cheat
+        AddCheatDialog(
+            onSave = { n -> edits.update(row) { n.copy(enabled = it.enabled) } },
             onDismiss = { editing = null }, initialName = c.name, initialCode = c.code, enabled = c.enabled,
             kind = if (real) kind else null, title = stringResource(R.string.ch_edit),
+            initialFormat = kind?.let { CheatLines.storedKind(it, c) }, checkProgram = checkProgram,
         )
     }
 }
 
 @Composable
-private fun WideButton(text: String, primary: Boolean, tag: String, onClick: () -> Unit) {
+private fun WideButton(text: String, primary: Boolean, tag: String, icon: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(30.dp)
     Box(
         Modifier.fillMaxWidth().height(if (primary) 54.dp else 50.dp).clip(shape).background(if (primary) GaColors.Accent else SaveColors.Button)
             .then(if (primary) Modifier else Modifier.border(1.dp, SaveColors.ButtonEdge, shape)).clickable(onClick = onClick).testTag(tag),
         contentAlignment = Alignment.Center,
-    ) { Text(text, fontSize = 16.sp, color = if (primary) GaColors.OnAccent else GaColors.Ink) }
-}
-
-@Composable
-fun AddCheatDialog(
-    onSave: (Cheat) -> Unit, onDismiss: () -> Unit, initialName: String = "", initialCode: String = "", enabled: Boolean = true,
-    /** D-124 M-5: a real core's open format: the code is checked line by line and stored in that format. */
-    kind: xyz.goosegba.arc.core.gamedata.CheatLines.Kind? = null,
-    title: String? = null,
-) {
-    var name by remember { mutableStateOf(initialName) }
-    var code by remember { mutableStateOf(initialCode) }
-    var raw by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val needName = stringResource(R.string.ch_need_name)
-    val needCode = stringResource(R.string.ch_need_code)
-    val badRaw = stringResource(R.string.ch_bad_raw)
-    val badLine = stringResource(R.string.ch_bad_line)
-    GaDialogFrame(
-        title ?: stringResource(R.string.ch_add),
-        listOf(
-            DialogButton(stringResource(R.string.sv_cancel), onClick = onDismiss),
-            DialogButton(stringResource(R.string.ch_save), tag = "cheatSave") {
-                val lines = code.lines().map { it.trim() }.filter { it.isNotEmpty() }
-                if (kind != null) {
-                    val chk = xyz.goosegba.arc.core.gamedata.CheatLines.check(kind, code)
-                    error = when {
-                        name.isBlank() -> needName
-                        chk is xyz.goosegba.arc.core.gamedata.CheatLines.Check.Empty -> needCode
-                        chk is xyz.goosegba.arc.core.gamedata.CheatLines.Check.Bad -> badLine.format(chk.line, chk.text)
-                        else -> null
-                    }
-                    if (error == null) onSave(Cheat(name.trim(), kind.name, (chk as xyz.goosegba.arc.core.gamedata.CheatLines.Check.Ok).lines.joinToString("\n"), enabled))
-                    return@DialogButton
-                }
-                error = when {
-                    name.isBlank() -> needName
-                    lines.isEmpty() -> needCode
-                    raw && lines.any { !Regex("^[0-9A-Fa-f]{1,8}:[0-9A-Fa-f]{1,8}$").matches(it) } -> badRaw
-                    else -> null
-                }
-                if (error == null) onSave(Cheat(name.trim(), if (raw) "RAW" else "AUTO", lines.joinToString("\n"), enabled))
-            },
-        ),
-        onDismiss, tag = "addCheat",
     ) {
-        if (kind != null) {
-            Text(stringResource(when (kind) {
-                xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GBA_RAW -> R.string.ch_real_gba_help
-                xyz.goosegba.arc.core.gamedata.CheatLines.Kind.NDS_AR -> R.string.ch_real_nds_help
-                else -> R.string.ch_real_gb_help
-            }),
-                fontSize = 12.sp, color = GaColors.Faint, modifier = Modifier.testTag("cheatFormatHelp"))
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(stringResource(R.string.ch_fmt_auto), !raw) { raw = false }
-                Chip(stringResource(R.string.ch_fmt_raw), raw) { raw = true }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon?.invoke()
+            Text(text, fontSize = 16.sp, color = if (primary) GaColors.OnAccent else GaColors.Ink)
         }
-        Field(stringResource(R.string.ch_name), name, single = true, tag = "cheatName") { name = it }
-        Field(stringResource(R.string.ch_code), code, single = false, tag = "cheatCode") { code = it }
-        error?.let { Text(it, fontSize = 13.sp, color = GaColors.Danger, modifier = Modifier.padding(top = 4.dp).testTag("cheatError")) }
     }
-}
-
-@Composable
-private fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
-    Text(
-        text, fontSize = 13.sp, color = if (on) GaColors.OnAccent else GaColors.Ink,
-        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) GaColors.Accent else SaveColors.Button).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
-    )
 }
 
 @Composable
@@ -293,7 +233,7 @@ private fun Field(label: String, value: String, single: Boolean, tag: String, on
 class MemorySearchState { var search: MemorySearch? = null }
 
 @Composable
-fun MemorySearchSheet(state: MemorySearchState, isTestCore: Boolean, platform: Platform, read: suspend () -> ByteArray?, onSaveCheat: (Cheat) -> Unit, onBackToGame: () -> Unit, onDismiss: () -> Unit) {
+internal fun MemorySearchSheet(state: MemorySearchState, isTestCore: Boolean, platform: Platform, read: suspend () -> ByteArray?, onSaveCheat: suspend (Cheat) -> CheatSave, onBackToGame: () -> Unit, onDismiss: () -> Unit, checkProgram: suspend (CheatLines.Check.Ok) -> Boolean = { false }) {
     val scope = rememberCoroutineScope()
     var step by remember { mutableIntStateOf(if (state.search == null) 0 else 2) }
     var width by remember { mutableIntStateOf(8) }
@@ -354,10 +294,9 @@ fun MemorySearchSheet(state: MemorySearchState, isTestCore: Boolean, platform: P
     }
     pick?.let { (off, v) ->
         val s = state.search ?: return@let
-        val base = if (platform.filterGroup == Platform.GBA) 0x02000000L else 0xC000L
-        val code = if (platform.filterGroup == Platform.GBA) MemorySearch.gbaRaw(base, off, v, s.width)
-        else MemorySearch.gbGameShark(base.toInt(), off, v, s.width).joinToString("\n")
-        AddCheatDialog(onSave = { c -> pick = null; onSaveCheat(c) }, onDismiss = { pick = null }, initialName = "0x%X".format(base + off), initialCode = code, enabled = false)
+        val draft = CheatSearch.draft(platform, isTestCore, off, v, s.width)
+        AddCheatDialog(onSave = onSaveCheat, onDismiss = { pick = null }, initialName = draft.name,
+            initialCode = draft.code, enabled = false, kind = draft.kind, checkProgram = checkProgram)
     }
 }
 
@@ -381,33 +320,41 @@ val FILTERS: List<Pair<DisplayFilter, Int>> = listOf(
 fun FilterSheet(
     onDismiss: () -> Unit, config: DisplayConfig, scaleAreas: ScaleAreas?, onSave: (DisplayPatch) -> Unit,
     onPreview: (DisplayConfig?) -> Unit = {}, shotFiltered: Boolean = false, onShotFiltered: (Boolean) -> Unit = {},
+    previewFrame: Bitmap? = null, previewScreens: Int = 1,
 ) {
     var dragging by remember { mutableStateOf<Int?>(null) }
+    var showImports by rememberSaveable { mutableStateOf(false) }
     // E4-D: the colour adjustment being dragged (preview only; saved when the finger lifts)
     var adjDrag by remember { mutableStateOf<ColorAdjust?>(null) }
     // the colour preview starts from the config as it is when the finger moves
     val latest by rememberUpdatedState(config)
     val adj = adjDrag ?: config.adj
     val f = config.filter
-    val shown = dragging ?: config.strengthOf(f)
+    val imported = config.importedId != null
+    val importedName = importedFilterName(config.importedId)
+    val shown = dragging ?: if (imported) config.importedStrength else config.strengthOf(f)
+    fun choose(patch: DisplayPatch) {
+        dragging = null
+        onPreview(null)
+        onSave(patch)
+    }
+    fun strength(c: DisplayConfig, n: Int) = if (imported) c.copy(importedStrength = n) else c.withStrength(f, n)
     // screen pixels per native pixel of every visible screen, to say when an effect cannot show at the current size
-    val factors = scaleAreas?.areas?.map { (_, a) ->
-        val fit = DisplayFit.fit(0f, 0f, a.first, a.second, scaleAreas.srcW, scaleAreas.srcH, config.scale, config.maxMultiple)
-        if (scaleAreas.srcW > 0) fit.width.toFloat() / scaleAreas.srcW else 0f
-    }.orEmpty()
-    val visible = factors.isEmpty() || factors.any { FilterMath.visibleAt(f, it) }
+    val factors = scaleAreas?.factors(config).orEmpty()
+    val visible = imported || factors.isEmpty() || factors.values.any { FilterMath.visibleAt(f, it) }
     val rec = stringResource(R.string.ft_recommended)
     GaBottomSheet(
         stringResource(R.string.pm_filters), null,
+        listOf(SheetAction(if (imported) "✓" else "＋", stringResource(R.string.ft_import),
+            importedName ?: stringResource(R.string.ft_import_desc), keepOpen = true, tag = "filterImport") { showImports = true }) +
         FILTERS.map { (key, name) ->
             SheetAction(
-                if (key == f) "✓" else "", stringResource(name) + if (key.recommended) " · $rec" else "",
+                if (!imported && key == f) "✓" else "", stringResource(name) + if (key.recommended) " · $rec" else "",
                 if (key.hasStrength) "${config.strengthOf(key)}%" else null,
                 keepOpen = true, tag = "filter_${key.key}",
-            ) { dragging = null; onPreview(null); onSave { it.copy(filter = key) } }
-        } + SheetAction("＋", stringResource(R.string.ft_import), stringResource(R.string.ft_import_desc), enabled = false, divider = true) {} +
-            SheetAction("↺", stringResource(R.string.ft_reset), stringResource(R.string.ft_reset_desc), keepOpen = true, tag = "filterReset") {
-                dragging = null; onPreview(null); onSave { it.filtersReset() }
+            ) { choose { it.withBuiltInFilter(key) } }
+        } + SheetAction("↺", stringResource(R.string.ft_reset), stringResource(R.string.ft_reset_desc), divider = true, keepOpen = true, tag = "filterReset") {
+                choose { it.filtersReset() }
             },
         onDismiss, tag = "filterSheet",
     ) {
@@ -427,12 +374,13 @@ fun FilterSheet(
         // the "画面滤镜" heading (and the strength of the chosen filter) therefore comes last here, right above them,
         // instead of first with only the colour adjustment under it.
         Text(stringResource(R.string.ft_section), fontSize = 13.sp, color = GaColors.Muted, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp).testTag("filterSection"))
-        if (f.hasStrength) {
+        if (imported || f.hasStrength) {
             if (visible) Box(Modifier.testTag("filterStrength")) {
+                val name = if (imported) importedName ?: stringResource(R.string.ft_imported) else stringResource(FILTERS.first { it.first == f }.second)
                 SliderRow(
-                    stringResource(R.string.ft_strength) + " · " + stringResource(FILTERS.first { it.first == f }.second), "$shown%", shown.toFloat(), 0f..100f, 0,
-                    { v -> val n = v.toInt(); dragging = n; onPreview(config.withStrength(f, n)) },
-                ) { val n = dragging ?: return@SliderRow; dragging = null; onSave { it.withStrength(f, n) } }
+                    stringResource(R.string.ft_strength) + " · " + name, "$shown%", shown.toFloat(), 0f..100f, 0,
+                    { v -> val n = v.toInt(); dragging = n; onPreview(strength(config, n)) },
+                ) { val n = dragging ?: return@SliderRow; dragging = null; onSave { strength(it, n) } }
             }
             if (!visible) {
                 Text(
@@ -442,6 +390,11 @@ fun FilterSheet(
             }
         }
     }
+    if (showImports) FilterImportSheet(config.activeImportId,
+        frame = previewFrame, screens = previewScreens, adjust = config.adj, shaderFactors = factors,
+        onApply = { item -> choose { it.enableImport(item) }; showImports = false },
+        onRemoved = { id -> if (config.importedId == id) choose { it.withBuiltInFilter(DisplayFilter.RAW) } },
+        onDismiss = { showImports = false })
 }
 
 /** E4-D (X-DISPLAY-04) sliders in processing order, with their names. */

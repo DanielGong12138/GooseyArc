@@ -18,6 +18,52 @@ class NdsTouchMappingTest {
         Triple(1920f, 1200f, 2f), Triple(1200f, 1920f, 2f),
     )
 
+    @Test fun lowerScreenCornersAreReachableInsideTheWindowAfterSwapping() {
+        // Testing toCore(rect.right, rect.bottom) alone passes even for off-window coordinates.
+        val windows = listOf(1280f to 960f, 1920f to 1200f, 1080f to 1100f, 2400f to 1080f)
+        for ((w, h) in windows) for (left in listOf(0f, 90f)) for (right in listOf(0f, 90f)) {
+            val land = w > h
+            val top = if (land) 0f else 86f
+            val bottom = if (land) 0f else 36f
+            for (kind in listOf(NdsLayoutKind.BIG_SMALL, NdsLayoutKind.SINGLE, NdsLayoutKind.PIP)) {
+                for (swapped in listOf(true, false)) for (mode in ScaleMode.entries) {
+                    val c = NdsConfig(kind, swapped)
+                    val raw = NdsScreens.rects(c, w, h, 2f, land, top, bottom, left, right)
+                    val rects = DisplayFit.ndsRects(raw, mode)
+                    val lcd = rects[NdsScreen.BOTTOM] ?: continue
+                    val what = "$kind swapped=$swapped $mode ${w}x$h [$left,$right] $lcd"
+                    if (kind == NdsLayoutKind.BIG_SMALL) {
+                        val other = rects.getValue(NdsScreen.TOP)!!
+                        assertTrue(what, if (land) lcd.right <= other.left || other.right <= lcd.left
+                            else lcd.bottom <= other.top || other.bottom <= lcd.top)
+                    }
+                    // Hit actual pixel centres, skipping only the part deliberately covered by the top PIP.
+                    for (x in listOf(0, 255)) for (y in listOf(0, 191)) {
+                        val px = lcd.left + (x + .5f) * lcd.width / 256f
+                        val py = lcd.top + (y + .5f) * lcd.height / 192f
+                        assertTrue(what, px >= left && px < w - right && py >= top && py < h - bottom)
+                        if (kind == NdsLayoutKind.PIP && swapped && rects[NdsScreen.TOP]?.contains(px, py) == true) continue
+                        val pen = NdsPen()
+                        pen.dispatch(0, 0, px, py, c, rects, true, 0f)
+                        assertEquals(what, NdsPen.Sample(x, y, true), pen.sample())
+                        pen.dispatch(0, 2, px, py, c, rects, true, 0f)
+                        assertTrue(what, !pen.sample().down)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun resizingFullscreenPipCannotInvertTheVerticalClamp() {
+        val c = NdsConfig(NdsLayoutKind.PIP, swapped = true,
+            custom = mapOf(NdsScreen.TOP to NormScreen(.5f, .7f, 1f)))
+        for ((w, h) in listOf(2400f to 960f, 2688f to 1048f, 2560f to 1000f)) {
+            val b = NdsScreens.rects(c, w, h, 2f, true).getValue(NdsScreen.BOTTOM)!!
+            assertEquals(0f, b.top, .001f)
+            assertEquals(h, b.bottom, .001f)
+        }
+    }
+
     private fun all(): List<Pair<String, Map<NdsScreen, ScreenRect?>>> {
         val out = ArrayList<Pair<String, Map<NdsScreen, ScreenRect?>>>()
         for ((w, h, d) in views) {

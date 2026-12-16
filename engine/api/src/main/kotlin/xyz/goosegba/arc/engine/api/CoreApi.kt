@@ -81,15 +81,21 @@ data class InputState(
     val motion: MotionInput? = null,
 )
 
-/** Result codes shared with ga_core.h (GA_OK / GA_ERR_*). */
-/**
- * D-124 M-5: `format` of ga_core_api.cheat_set. Not numbered in ga_core.h (ABI v1 unchanged; registered as a gap):
- * these are the values the mGBA adapter understands; other cores return [CoreResult.UNSUPPORTED].
- */
+/** Stable format numbers carried by ga_core_api.cheat_set. */
 object CheatFormat {
     const val GBA_RAW = 1
     const val GB_GAMESHARK = 2
     const val NDS_AR = 3
+    const val GBA_CB = 4
+    const val GBA_GS_V12 = 5
+    const val GBA_GS_V12_RAW = 6
+    const val GBA_AR_V3 = 7
+    const val GBA_AR_V3_RAW = 8
+    const val GBA_AUTO = 9
+    const val GBA_V12 = 10
+    const val GBA_V3 = 11
+    const val FC_GAME_GENIE = 12
+    const val FC_RAW = 13
 }
 
 object CoreResult {
@@ -150,6 +156,10 @@ interface CoreSession : AutoCloseable {
      * [CoreResult.UNSUPPORTED]: no cheats or not this format. Core thread only.
      */
     fun setCheat(index: Int, enabled: Boolean, code: String?, format: Int): Int = CoreResult.UNSUPPORTED
+    /** Parse an NDS, GBA or FC set on the core thread without replacing or enabling any slot. */
+    fun checkCheat(code: String, format: Int): Int =
+        if (format in CheatFormat.NDS_AR..CheatFormat.FC_RAW) setCheat(0, false, code, format or 0x100)
+        else CoreResult.UNSUPPORTED
     /** Removes every cheat (ga_core_api.cheat_clear). */
     fun clearCheats() {}
     /**

@@ -23,6 +23,7 @@ import xyz.goosegba.arc.core.model.LibraryEngine
 import xyz.goosegba.arc.core.model.LibraryItem
 import xyz.goosegba.arc.core.model.LibraryQuery
 import xyz.goosegba.arc.core.model.LibraryResult
+import xyz.goosegba.arc.core.model.Platform
 import xyz.goosegba.arc.engine.api.CoreRegistry
 import xyz.goosegba.arc.engine.api.CoreSelection
 
@@ -50,8 +51,10 @@ class LibraryViewModel(
     /** Search text is kept in the ViewModel so it survives rotation (F-LIB-01) but is not persisted. */
     private val search = MutableStateFlow("")
 
-    val state: StateFlow<LibraryUiState> = combine(repo.games, settings.libraryQuery, search) { games, q, s ->
-        val query = q.copy(search = s)
+    val fcEnabled = registry.fcEnabled
+    val state: StateFlow<LibraryUiState> = combine(repo.games, settings.libraryQuery, search) { stored, q, s ->
+        val games = if (fcEnabled) stored else stored.filterNot { it.platform == Platform.FC }
+        val query = q.copy(search = s, platform = q.platform?.takeUnless { it == Platform.FC && !fcEnabled })
         val (last, recent) = LibraryEngine.recent(games)
         LibraryUiState(true, games, query, LibraryEngine.apply(games, query), last, recent)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())

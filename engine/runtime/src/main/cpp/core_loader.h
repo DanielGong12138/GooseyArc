@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ga_core.h"
+#include "ga_rom_fd.h"
 
 #include <atomic>
 
@@ -24,6 +25,7 @@ struct OpenedCore {
     void* lib = nullptr;
     const ga_core_api* api = nullptr;
     const ga_core_api_v2* v2 = nullptr;
+    ga_load_checked_fd_fn load_checked = nullptr;
 };
 
 /**

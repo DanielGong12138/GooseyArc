@@ -96,7 +96,7 @@ fun RandomPlayDialog(
     var round by remember { mutableIntStateOf(0) }
     var realPlayed by remember { mutableStateOf<Set<String>?>(null) }
     val drawnFor = remember { arrayOfNulls<Any>(1) }
-    val present = remember(games) { listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS).filter { p -> games.any { it.platform.filterGroup == p } } }
+    val present = remember(games) { Platform.libraryGroups.filter { p -> games.any { it.platform.filterGroup == p } } }
     GaDialogFrame(
         stringResource(R.string.rnd_title),
         listOf(

@@ -1,0 +1,30 @@
+GooseyArc · Chinese to English / 中译英离线语言包
+
+Helsinki-NLP/opus-mt-zh-en (OPUS-MT, zho-eng)
+Language Technology Research Group at the University of Helsinki
+Revision cf109095479db38d6df799875e34039d4938aaa6
+https://huggingface.co/Helsinki-NLP/opus-mt-zh-en/tree/cf109095479db38d6df799875e34039d4938aaa6
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+LICENSE.txt contains the full license, including its disclaimer of warranties.
+MODEL-CARD.md preserves the upstream model card, citation and limitations.
+
+Little Goosey converted the checkpoint for local inference in GooseyArc.
+Matrix weights were quantized to signed int8 with float32 scales per row.
+Shared embeddings and identical positional tables were stored once. The
+Marian vocabulary, source SentencePiece scores and normalizer were exported
+as a separate table. No retraining was performed. Outputs may differ from
+the original model. The conversion is also available under CC BY 4.0.
+Please retain attribution and indicate further changes when sharing.
+No endorsement by the original authors or the University of Helsinki is implied.
+
+原模型由赫尔辛基大学语言技术研究组开发。原模型和本次转换成果均按
+知识共享署名 4.0 国际许可协议（CC BY 4.0）提供。原始模型卡、引用、
+局限性及许可全文见 MODEL-CARD.md 和 LICENSE.txt。
+
+Little Goosey 为 GooseyArc 离线推理将矩阵权重按行量化为有符号 8 位整数，
+使用 32 位浮点缩放系数，共享嵌入和相同的位置表仅存一份。另行导出
+Marian 词表、源语言 SentencePiece 分数和归一化表。未经重新训练，
+译文可能与原模型不同。分享时请保留署名并标明后续修改。
+本语言包不代表原作者或赫尔辛基大学的认可或背书。

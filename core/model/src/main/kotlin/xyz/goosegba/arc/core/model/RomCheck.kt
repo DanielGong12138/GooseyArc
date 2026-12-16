@@ -29,8 +29,9 @@ object RomCheck {
     class Cancelled : RuntimeException()
 
     fun header(h: ByteArray, size: Long): Header {
-        val id = RomIdentify.identify(h, size, null, trustExtension = false)
+        val id = RomIdentify.identify(h, size, null, trustExtension = false, fcEnabled = true)
         return when {
+            id?.platform == Platform.FC -> Header(Platform.FC, null, null, null, null, null)
             RomIdentify.isGba(h) -> Header(id?.platform, text(h, 0xA0, 12), text(h, 0xAC, 4), text(h, 0xB0, 2), u8(h, 0xBC), true)
             RomIdentify.isNds(h) -> Header(Platform.NDS, text(h, 0x00, 12), text(h, 0x0C, 4), text(h, 0x10, 2), u8(h, 0x1E), true)
             RomIdentify.isGb(h) -> Header(id?.platform, text(h, 0x134, if (id?.platform == Platform.GBC) 11 else 16), null,
@@ -72,7 +73,7 @@ object RomCheck {
         return Report(
             name, size, sha.digest().joinToString("") { "%02x".format(it) }, "%08x".format(crc.value), h,
             if (gb && gbStored >= 0) (gbSum and 0xFFFF).toInt() == gbStored else null,
-            size <= 0 || !(size and (size - 1) == 0L || size % (1L shl 20) == 0L),
+            h.platform != Platform.FC && (size <= 0 || !(size and (size - 1) == 0L || size % (1L shl 20) == 0L)),
         )
     }
 

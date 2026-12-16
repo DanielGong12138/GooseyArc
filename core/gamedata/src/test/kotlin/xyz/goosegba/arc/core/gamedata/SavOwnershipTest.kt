@@ -8,11 +8,41 @@ import org.junit.rules.TemporaryFolder
 import java.io.IOException
 
 class SavOwnershipTest {
+    @Test fun fcBatteryRequiresAnExactImageAndKnownCartridge() {
+        val image = ByteArray(8192) { it.toByte() }
+        assertArrayEquals(image, (SavRules.importFcBytes(image, 8192) as SavImport.Ok).data)
+        for (size in listOf(null, 0, 4096)) assertTrue(SavRules.importFcBytes(image, size) is SavImport.Rejected)
+        for (size in listOf(0, 8191, 8193, 16384)) {
+            assertTrue(SavRules.importFcBytes(image.copyOf(size), 8192) is SavImport.Rejected)
+        }
+    }
+
     @get:Rule val root = TemporaryFolder()
 
     private fun open(id: String, faults: FaultInjector = FaultInjector.None) = GameDataStore(root.root, id, faults)
     private val first = ByteArray(512) { it.toByte() }
     private val next = ByteArray(8192) { it.inv().toByte() }
+
+    @Test fun fcKeepsOnlyVerifiedBatterySizeAcrossImportAndReopen() {
+        val data = open("fc-cart")
+        data.prepareSavForCore("fc")
+        data.sav.write(ByteArray(8192))
+        assertNull(data.importSavSize("fc", nds = false))
+        data.sav.rememberReportedSize(4096)
+        assertNull(data.importSavSize("fc", nds = false))
+        data.sav.rememberReportedSize(8192)
+        assertTrue(data.importSav(next, "fc"))
+        val reopened = open("fc-cart")
+        assertEquals(8192, reopened.importSavSize("fc", nds = false))
+        assertFalse(reopened.importSav(first, "fc"))
+        assertArrayEquals(next, reopened.sav.read())
+        assertEquals(8192, reopened.sav.reportedSize())
+
+        val other = open("another-cart")
+        other.prepareSavForCore("mock")
+        other.sav.rememberReportedSize(8192)
+        assertNull(other.importSavSize("fc", nds = false))
+    }
 
     @Test fun importBeforeFirstStartSurvivesReopen() {
         for (core in listOf("mgba", "melonds")) {

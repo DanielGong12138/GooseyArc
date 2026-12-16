@@ -21,6 +21,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <cstdarg>
@@ -158,6 +159,7 @@ struct ga_core {
     std::vector<uint32_t> screen[2];
     std::vector<int16_t> audio;
     bool host_bgrx = false;
+    unsigned video_skip = 0;       // host-only frames remaining before the next two-screen transfer
     // state_size serialises once; the following state_save of the same frame copies that result (one serialisation per
     // snapshot instead of two). Cleared whenever the emulated state may have changed.
     std::unique_ptr<melonDS::Savestate> pending;
@@ -191,6 +193,7 @@ void convert(const uint32_t* src, uint32_t* dst) {
 }
 
 void emit_video(ga_core* c) {
+    if (c->video_skip) { --c->video_skip; return; }
     if (!c->cb.video) return;
     melonDS::GPU& gpu = c->nds->GPU;
     const int front = gpu.FrontBuffer;
@@ -217,6 +220,7 @@ void emit_audio(ga_core* c) {
 }
 
 void boot(ga_core* c) {
+    c->video_skip = 0;
     c->nds->Reset();
     if (c->nds->NeedsDirectBoot()) c->nds->SetupDirectBoot("game.nds");
     c->nds->Start();
@@ -266,12 +270,12 @@ void md_destroy(ga_core* c) {
 
 // Validate against the original extent before ParseROM pads it, and before replacing a live cart.
 // SetupDirectBoot reads aligned words and Checksum also reads the optional enhanced binaries.
-int md_check_rom(const uint8_t* data, size_t size) {
-    if (!data || size < sizeof(melonDS::NDSHeader) || size > (512u << 20)) return GA_ERR_INVALID;
-    melonDS::NDSHeader h;
-    std::memcpy(&h, data, sizeof(h));
+int md_check_rom(const melonDS::NDSHeader& h, size_t size) {
     if (h.UnitCode == 3 || h.IsDSiWare()) return GA_ERR_UNSUPPORTED;
     if (h.UnitCode != 0 && h.UnitCode != 2) return GA_ERR_INVALID;
+    // Retail carts need a bank starting at 0x8000 after power-of-two padding.
+    // Compact homebrew uses a different cart implementation.
+    if (size <= 0x8000 && !h.IsHomebrew()) return GA_ERR_INVALID;
     const auto fits = [size](uint32_t start, uint32_t length) {
         return start < size && length <= size - start;
     };
@@ -289,17 +293,36 @@ int md_check_rom(const uint8_t* data, size_t size) {
     return GA_OK;
 }
 
+// melonDS rounds to a power of two. Allocate that final buffer once, especially
+// for a trimmed 1 GiB cart, instead of retaining the original during padding.
+constexpr size_t md_capacity(size_t size) {
+    size_t capacity = 1;
+    while (capacity < size) capacity <<= 1;
+    return capacity;
+}
+static_assert(md_capacity((512u << 20) + 1) == GA_ROM_MAX_BYTES);
+static_assert(md_capacity(512u << 20) == (512u << 20));
+
 int md_install_rom(ga_core* c, const uint8_t* data, size_t size, std::unique_ptr<uint8_t[]> owned) {
-    if (!c || !c->nds) return GA_ERR_INVALID;
-    const int result = md_check_rom(data, size);
+    if (!c || !c->nds || !data || size < sizeof(melonDS::NDSHeader) || size > GA_ROM_MAX_BYTES)
+        return GA_ERR_INVALID;
+    melonDS::NDSHeader header;
+    std::memcpy(&header, data, sizeof(header));
+    const int result = md_check_rom(header, size);
     if (result != GA_OK) return result;
     try {
+        const auto capacity = md_capacity(size);
+        if (!owned) {
+            owned.reset(new (std::nothrow) uint8_t[capacity]);
+            if (!owned) return GA_ERR_NOMEM;
+            std::memcpy(owned.get(), data, size);
+        }
+        if (size < capacity) std::memset(owned.get() + size, 0, capacity - size);
+        set_current(c);
+        auto cart = melonDS::NDSCart::ParseROM(std::move(owned), static_cast<uint32_t>(capacity), c, std::nullopt);
+        if (!cart) return GA_ERR_INVALID;
         if (c->loaded) md_unload_game(c);
         set_current(c);
-        auto cart = owned
-            ? melonDS::NDSCart::ParseROM(std::move(owned), static_cast<uint32_t>(size), c, std::nullopt)
-            : melonDS::NDSCart::ParseROM(data, static_cast<uint32_t>(size), c, std::nullopt);
-        if (!cart) return GA_ERR_INVALID;
         c->nds->SetNDSCart(std::move(cart));
         c->save_dirty = false;
         boot(c);
@@ -320,16 +343,33 @@ int md_load_game(ga_core* c, const uint8_t* data, size_t size) {
     return md_install_rom(c, data, size, nullptr);
 }
 
-int md_load_game_fd(ga_core* c, int fd, uint64_t bytes) {
+int md_load_checked_fd(ga_core* c, int fd, uint64_t bytes, ga_check_image_fn verify, void* user) {
     if (!c || bytes < sizeof(melonDS::NDSHeader) || ga_check_rom_fd(fd, bytes) != GA_OK)
         return GA_ERR_INVALID;
     const auto size = static_cast<size_t>(bytes);
-    std::unique_ptr<uint8_t[]> owned(new (std::nothrow) uint8_t[size]);
+    // Reject damaged or unsupported images before reserving up to 1 GiB. A provider may
+    // change the file, so md_install_rom still checks the final in-memory header too.
+    melonDS::NDSHeader header;
+    for (size_t pos = 0; pos < sizeof(header);) {
+        const auto n = pread(fd, reinterpret_cast<uint8_t*>(&header) + pos,
+                             sizeof(header) - pos, static_cast<off_t>(pos));
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return GA_ERR_IO;
+        pos += static_cast<size_t>(n);
+    }
+    const int check = md_check_rom(header, size);
+    if (check != GA_OK) return check;
+    std::unique_ptr<uint8_t[]> owned(new (std::nothrow) uint8_t[md_capacity(size)]);
     if (!owned) return GA_ERR_NOMEM;
     int result = ga_read_rom_fd(fd, owned.get(), size);
     if (result != GA_OK) return result;
+    if (verify && (result = verify(user, owned.get(), size)) != GA_OK) return result;
     const auto* data = owned.get();
     return md_install_rom(c, data, size, std::move(owned));
+}
+
+int md_load_game_fd(ga_core* c, int fd, uint64_t bytes) {
+    return md_load_checked_fd(c, fd, bytes, nullptr, nullptr);
 }
 
 void md_unload_game(ga_core* c) {
@@ -470,18 +510,61 @@ bool load_from(ga_core* c, const void* buffer, uint32_t len) {
 // section chain before the decoder touches the running guest: FindSection advances
 // by the stored length, so an unfinished section must never reach it. The host can
 // pad the buffer after the declared length (state_size reserves extra room).
-bool valid_state_sections(const uint8_t* data, uint32_t len) {
+struct CartSections {
+    const uint8_t* slot = nullptr;
+    const uint8_t* cart = nullptr;
+    uint32_t slot_size = 0;
+    uint32_t cart_size = 0;
+};
+
+uint32_t state_word(const uint8_t* p) {
+    uint32_t v;
+    std::memcpy(&v, p, sizeof(v));
+    return v;
+}
+
+bool valid_state_sections(const uint8_t* data, uint32_t len, CartSections& out) {
     constexpr uint32_t header = 16;
     if (len < 2 * header || std::memcmp(data, "MELN", 4) != 0) return false;
+    const uint32_t version = state_word(data + 4);
+    if ((version & 0xffffu) != SAVESTATE_MAJOR || (version >> 16) > SAVESTATE_MINOR) return false;
     for (uint32_t pos = header; pos < len;) {
         const uint32_t remaining = len - pos;
         if (remaining < header) return false;
-        uint32_t section;
-        std::memcpy(&section, data + pos + 4, sizeof(section));
+        const uint32_t section = state_word(data + pos + 4);
         if (section < header || section > remaining) return false;
+        if (std::memcmp(data + pos, "NDSC", 4) == 0) {
+            if (out.slot || section < header + 8) return false;
+            out.slot = data + pos;
+            out.slot_size = section;
+        } else if (std::memcmp(data + pos, "NDCS", 4) == 0) {
+            if (out.cart || section < header + 12) return false;
+            out.cart = data + pos;
+            out.cart_size = section;
+        }
         pos += section;
     }
-    return true;
+    return out.slot && out.cart;
+}
+
+// MELN v13 NDSCartSlot ends in type + checksum. The upstream decoder silently
+// skips a mismatched cart after loading the rest of RAM. CartRetail also trusts
+// an embedded SRAM size before allocating, so check it before any guest mutation.
+bool same_cart(const CartSections& from, const CartSections& live, uint32_t save_size) {
+    if (from.slot_size != live.slot_size || from.cart_size != live.cart_size) return false;
+    const auto id = from.slot + from.slot_size - 8;
+    if (std::memcmp(id, live.slot + live.slot_size - 8, 8) != 0) return false;
+    switch (state_word(id)) {
+        case melonDS::NDSCart::Retail:
+        case melonDS::NDSCart::RetailNAND:
+        case melonDS::NDSCart::RetailIR:
+        case melonDS::NDSCart::RetailBT:
+            // Section header, common fields, size, SRAM, then six SPI bytes.
+            return from.cart_size >= 38 && save_size <= from.cart_size - 38 &&
+                   state_word(from.cart + 28) == save_size;
+        default:
+            return save_size == 0;
+    }
 }
 
 int md_state_load(ga_core* c, const void* buffer, size_t size) {
@@ -490,20 +573,29 @@ int md_state_load(ga_core* c, const void* buffer, size_t size) {
     try {
         set_current(c);
         // The state's own length (header offset 8); a larger host buffer is accepted (zero padding after it).
-        uint32_t len = 0;
-        std::memcpy(&len, static_cast<const uint8_t*>(buffer) + 8, 4);
-        if (len > size || !valid_state_sections(static_cast<const uint8_t*>(buffer), len))
+        const auto data = static_cast<const uint8_t*>(buffer);
+        const uint32_t len = state_word(data + 8);
+        CartSections from, live;
+        if (len > size || !valid_state_sections(data, len, from))
             return GA_ERR_INVALID;
         // Snapshot first: a state that fails half-way (or changes the cartridge's save size) must leave the running
         // game exactly as it was, save memory included.
         const uint32_t save_len_before = c->nds->GetNDSSaveLength();
-        melonDS::Savestate snap(c->state_hint);
-        if (snap.Error || !c->nds->DoSavestate(&snap) || snap.Error) return GA_ERR_NOMEM;
-        snap.Finish();
+        std::unique_ptr<melonDS::Savestate> fallback;
+        auto* snap = c->pending.get();
+        if (!snap || c->pending_frame != c->frames) {
+            fallback = std::make_unique<melonDS::Savestate>(c->state_hint);
+            snap = fallback.get();
+            if (snap->Error || !c->nds->DoSavestate(snap) || snap->Error) return GA_ERR_NOMEM;
+            snap->Finish();
+        }
+        if (snap->Error || !valid_state_sections(static_cast<const uint8_t*>(snap->Buffer()), snap->Length(), live))
+            return GA_ERR_STATE;
+        if (!same_cart(from, live, save_len_before)) return GA_ERR_INVALID;
         const bool was_dirty = c->save_dirty;
         const bool ok = load_from(c, buffer, len) && c->nds->GetNDSSaveLength() == save_len_before;
         if (!ok) {
-            const bool back = load_from(c, snap.Buffer(), snap.Length());
+            const bool back = load_from(c, snap->Buffer(), snap->Length());
             c->save_dirty = was_dirty;
             drop_pending(c);
             return back ? GA_ERR_INVALID : GA_ERR_STATE;
@@ -511,9 +603,11 @@ int md_state_load(ga_core* c, const void* buffer, size_t size) {
         // Upstream stores CPUStop but does not serialize KeyInput. Restore the physical closed edge
         // for a sleeping snapshot so the next open input can raise the wake interrupt.
         if ((c->nds->CPUStop & melonDS::CPUStop_Sleep) != 0) c->nds->SetLidClosed(true);
-        // Upstream semantics (CartRetail::DoSavestate): the state carries the cartridge save memory and replaces it;
-        // melonDS reports that through WriteNDSSave, so save_ram_dirty is now 1. The host backs up the current SAV
-        // before any state load (D-133 save design) so this never silently loses newer cartridge data.
+        // WriteNDSSave fires even when rewinding within the same in-game save.
+        // Keep outstanding writes, but do not repeatedly rewrite unchanged EEPROM.
+        c->save_dirty = was_dirty || (save_len_before &&
+            std::memcmp(live.cart + 32, c->nds->GetNDSSave(), save_len_before) != 0);
+        c->video_skip = 0;
         drop_pending(c);
         return GA_OK;
     } catch (const std::bad_alloc&) {
@@ -571,15 +665,17 @@ int md_flush_save(ga_core* c) { return (c && c->loaded) ? GA_OK : GA_ERR_STATE; 
 
 int md_cheat_set(ga_core* c, uint32_t i, int enabled, const char* text, uint32_t format) {
     if (!c || !c->loaded) return GA_ERR_STATE;
-    if (i>=64) return GA_ERR_INVALID;
+    const bool check = (format & 0x100u) != 0;
+    if (i>=64 || (check && !text)) return GA_ERR_INVALID;
     if (!text) {
         if (i<c->cheats.size()) c->cheats[i]=DsProgram{};
         return GA_OK;
     }
-    if (format!=3) return GA_ERR_UNSUPPORTED;
+    if ((format & ~0x100u)!=3) return GA_ERR_UNSUPPORTED;
     try {
         DsProgram program;
         if (!parse_ds_program(text,program)) return GA_ERR_INVALID;
+        if (check) return GA_OK;
         program.enabled=enabled!=0;
         if (i>=c->cheats.size()) c->cheats.resize(i+1);
         c->cheats[i]=std::move(program);
@@ -635,6 +731,16 @@ int md_mic_input(ga_core* c, const int16_t* samples, size_t count) {
 
 int md_set_option(ga_core* c, const char* key, const char* value) {
     if (!c || !key || !value) return GA_ERR_INVALID;
+    if (std::strcmp(key, "nds.videoBatch") == 0) {
+        // One batch only. NDS, input, audio and save callbacks still run on every guest frame.
+        c->video_skip = 0;
+        unsigned count = 0;
+        const auto* end = value + std::strlen(value);
+        const auto parsed = std::from_chars(value, end, count);
+        if (parsed.ec != std::errc() || parsed.ptr != end || !count || count > 16) return GA_ERR_INVALID;
+        c->video_skip = count - 1;
+        return GA_OK;
+    }
     if (std::strcmp(key, GA_OPT_HOST_BGRX) == 0) {
         c->host_bgrx = std::strcmp(value, "1") == 0;
         return GA_OK;
@@ -676,6 +782,10 @@ ga_core* core_of(void* userdata) { return static_cast<ga_core*>(userdata); }
 }  // namespace
 
 extern "C" GA_EXPORT const ga_core_api* ga_core_get_api(void) { return &kApi; }
+
+extern "C" GA_EXPORT int ga_core_load_checked_fd(ga_core* c, int fd, uint64_t bytes, ga_check_image_fn check, void* user) {
+    return check ? md_load_checked_fd(c, fd, bytes, check, user) : GA_ERR_INVALID;
+}
 
 extern "C" GA_EXPORT const ga_core_api_v2* ga_core_query_api(uint32_t version, uint32_t size) {
     static const ga_core_api_v2 extension{ GA_V2_LAYOUT, &kApi, md_load_game_fd, md_mic_input, nullptr };

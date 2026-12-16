@@ -1,0 +1,23 @@
+<resources>
+    <string name="speed_title">Game speed</string>
+    <string name="speed_normal">1× Normal</string>
+    <string name="speed_step">Frame step</string>
+    <string name="speed_step_next">Next frame</string>
+    <string name="speed_resume">Resume</string>
+    <string name="speed_custom">Custom speed</string>
+    <string name="speed_apply">Apply</string>
+    <string name="speed_bounds">Enter 0.1–16 with up to two decimal places.</string>
+    <string name="speed_mute">Slow motion audio · Muted</string>
+    <string name="speed_resample">Slow motion audio · Change pitch</string>
+    <string name="speed_show">Slow button · On</string>
+    <string name="speed_hide">Slow button · Off</string>
+    <string name="speed_help">Choose a speed below 1× to set the slow button. Tap to toggle, hold for temporary slow motion. Speed is saved per game. Link play stays at 1×.</string>
+    <string name="speed_slow">Slow</string>
+    <string name="speed_hold">Tap to toggle slow motion, hold for temporary slow motion</string>
+    <string name="speed_restore">Restore normal speed</string>
+    <string name="speed_failed">Could not save or load speed settings.</string>
+    <string name="speed_pad_hold">Hold for slow motion</string>
+    <string name="speed_pad_toggle">Toggle slow motion</string>
+    <string name="speed_pad_normal">Restore normal speed</string>
+    <string name="speed_pad_step">Advance one frame</string>
+</resources>

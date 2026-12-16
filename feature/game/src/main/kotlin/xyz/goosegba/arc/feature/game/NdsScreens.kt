@@ -72,6 +72,20 @@ data class NdsConfig(
 )
 
 object NdsScreens {
+    /** Logical LCDs may be swapped. A hidden or untouched slot is never
+     * reconstructed from the fitted display or reset by a sibling edit. */
+    internal fun applyEdits(config: NdsConfig, changed: Map<NdsScreen, ScreenRect?>,
+        defaults: Map<NdsScreen, ScreenRect?>, w: Float, h: Float, landscape: Boolean): NdsConfig {
+        if (changed.isEmpty() || w <= 0f || h <= 0f) return config
+        val next = config.custom.toMutableMap()
+        for ((screen, r) in changed) {
+            val slot = slotOf(config, screen)
+            if (r == null || r == defaults[screen]) next.remove(slot)
+            else next[slot] = clampFor(config, screen, toNorm(r, w, h), w, h, landscape)
+        }
+        return config.copy(custom = next)
+    }
+
     const val NATIVE_W = 256
     const val NATIVE_H = 192
     const val MARGIN_DP = 6.1f
@@ -142,7 +156,9 @@ object NdsScreens {
         val sw = n.w.coerceIn(range)
         // wholly inside the view (4:3 also limited by the view height)
         val fitW = min(sw, h * 4f / 3f / w)
-        val hw = fitW / 2f; val hh = fitW * w * 0.75f / h / 2f
+        // A full-height PIP at e.g. 2400 × 960 can round to 0.50000006.
+        // Its centre must be exactly halfway down, never an empty clamp range.
+        val hw = fitW / 2f; val hh = min(0.5f, fitW * w * 0.75f / h / 2f)
         return NormScreen(n.cx.coerceIn(hw, 1f - hw), n.cy.coerceIn(hh, 1f - hh), fitW)
     }
 
@@ -187,15 +203,23 @@ object NdsScreens {
                 val sw = min(sh * 4f / 3f, w - l - rt)
                 r(midX - sw / 2f, top, sw) to r(midX - sw / 2f, top + sw * 0.75f + gap, sw)
             }
-            else -> {
-                val main = if (landscape) {
-                    val mh = h - top - bottomPad
-                    val mw = mh * 4f / 3f
-                    r(max((w - mw) / 2f, l + w * KEY_COLUMN - m), top, mw)
-                } else r(l, top, w - l - rt)
-                val small = if (landscape) r(l, top, w * KEY_COLUMN - m - l)
-                else r(max(m, l), main.bottom + 2 * gap, w * SMALL_PORTRAIT)
-                main to small
+            else -> if (landscape) {
+                // On a tablet or folded window a height-only fit put the right
+                // edge of the swapped touch LCD outside the view. Reserve only
+                // the other LCD and the gap, never a column for the pad keys.
+                val full = (h - top - bottomPad) * 4f / 3f
+                val small = r(l, top, min(w * KEY_COLUMN - 2 * m, full))
+                val start = if (kind == NdsLayoutKind.SINGLE) l else small.right + gap
+                val mw = min(full, w - rt - start)
+                val x = max(start, min((w - mw) / 2f, w - rt - mw))
+                r(x, top, mw) to small
+            } else {
+                // Near-square portrait windows must fit both screens vertically.
+                val pair = kind == NdsLayoutKind.BIG_SMALL
+                val available = h - top - cutBottom - (if (pair) 2 * gap else 0f)
+                val width = min(w - l - rt, available * 4f / 3f / (if (pair) 1f + SMALL_PORTRAIT else 1f))
+                val main = r(midX - width / 2f, top, width)
+                main to r(max(m, l), main.bottom + 2 * gap, width * SMALL_PORTRAIT)
             }
         }
         return when (kind) {
@@ -216,8 +240,9 @@ object NdsScreens {
         fun r(left: Float, t: Float, width: Float) = ScreenRect(left, t, width, width * 3f / 4f)
         val main = if (landscape) {
             val top = max(m, cutTop); val mh = h - top - max(m, cutBottom)
-            val mw = min(mh * 4f / 3f, w - max(m, cutLeft) - max(m, cutRight))
-            r((w - mw) / 2f, top, mw)
+            val left = max(m, cutLeft); val right = w - max(m, cutRight)
+            val mw = min(mh * 4f / 3f, right - left)
+            r(max(left, min((w - mw) / 2f, right - mw)), top, mw)
         } else {
             val top = max(PORTRAIT_TOP_DP * dp, cutTop)
             r(cutLeft, top, w - cutLeft - cutRight)
@@ -258,8 +283,11 @@ object NdsScreens {
      * edge, so a drag that leaves the screen keeps going along the border.
      */
     fun toCore(x: Float, y: Float, bottom: ScreenRect): Pair<Int, Int> {
-        val cx = ((x - bottom.left) / bottom.width * NATIVE_W).toInt().coerceIn(0, NATIVE_W - 1)
-        val cy = ((y - bottom.top) / bottom.height * NATIVE_H).toInt().coerceIn(0, NATIVE_H - 1)
+        // Use the same rounded destination edges as the renderer. Multiplying
+        // a saved fraction by a new viewport can leave a sub-pixel remainder
+        // in width/height that is lost on addition to the origin.
+        val cx = ((x - bottom.left) / (bottom.right - bottom.left) * NATIVE_W).toInt().coerceIn(0, NATIVE_W - 1)
+        val cy = ((y - bottom.top) / (bottom.bottom - bottom.top) * NATIVE_H).toInt().coerceIn(0, NATIVE_H - 1)
         return cx to cy
     }
 

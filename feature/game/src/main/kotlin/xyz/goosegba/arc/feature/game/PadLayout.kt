@@ -32,10 +32,15 @@ enum class PadKey(val bits: Int, val label: String) {
 }
 
 /** Layout families saved separately (INPUT_SPEC §5 "NDS 单独保存"; GB / GBC have no L / R). */
-enum class LayoutFamily { GB, GBA, NDS;
+enum class LayoutFamily(val platform: Platform, val label: String) {
+    GB(Platform.GB, "GB / GBC"), GBA(Platform.GBA, "GBA"), NDS(Platform.NDS, "NDS"), FC(Platform.FC, "FC");
+    val twoButton get() = this == GB || this == FC
+
     companion object {
+        val settingsOrder = listOf(GBA, GB, NDS, FC)
         fun of(p: Platform): LayoutFamily = when (p.filterGroup) {
             Platform.GB, Platform.GBC -> GB
+            Platform.FC -> FC
             Platform.NDS -> NDS
             else -> GBA
         }
@@ -150,6 +155,8 @@ data class PadLayout(
 
         /** Default layouts (INPUT_SPEC §2 + measured baseline). */
         fun default(family: LayoutFamily, landscape: Boolean): PadLayout {
+            if (family == LayoutFamily.FC) return FittedLayouts.fc(
+                if (landscape) LayoutCanvas(800f, 360f, 1f) else LayoutCanvas(360f, 800f, 1f), landscape)
             val k = LinkedHashMap<PadKey, Placement>()
             when {
                 family == LayoutFamily.NDS && landscape -> {

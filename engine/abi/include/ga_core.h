@@ -47,6 +47,7 @@ enum {
     GA_PLATFORM_GBA = 1u << 2,
     GA_PLATFORM_GBA_EXT = 1u << 3,
     GA_PLATFORM_NDS = 1u << 4,
+    GA_PLATFORM_FC = 1u << 5,
     GA_PLATFORM_TEST = 1u << 31
 };
 

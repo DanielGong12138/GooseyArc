@@ -231,7 +231,7 @@ def unpack(pack, directory=None, *, variant="dual"):
 
         info = json.loads(read("SOURCE_PACK/SOURCE_PACK.json"))
         commit = info["commit"]
-        require(info["schema"] == "gooseyarc-source-pack/2" and info["variant"] == variant and variant in ("dual", "playProduction")
+        require(info["schema"] == "gooseyarc-source-pack/2" and info["variant"] == variant and variant in ("dual", "playProduction", "webProduction")
                 and re.fullmatch("[0-9a-f]{40}", commit)
                 and pack.name.endswith("-" + variant + "-source-" + commit[:12] + ".tar.gz"), "source identity")
         entries = {}

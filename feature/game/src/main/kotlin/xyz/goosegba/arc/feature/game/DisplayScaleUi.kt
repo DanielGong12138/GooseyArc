@@ -27,7 +27,29 @@ import xyz.goosegba.arc.feature.saves.SaveColors
  * The screen areas the current layout gives the picture (px, before scaling) and the core's output size per screen.
  * GB / GBC / GBA: one area (the machine glass); NDS: one per visible screen, named.
  */
-data class ScaleAreas(val areas: List<Pair<NdsScreen?, Pair<Float, Float>>>, val srcW: Int, val srcH: Int)
+data class ScaleAreas(val areas: List<Pair<NdsScreen?, ScreenRect>>, val srcW: Int, val srcH: Int) {
+    // Integer fits need whole pixels inside the real rectangle. A half-pixel
+    // offset can cost an entire multiple when the width or height is exact.
+    private fun fit(r: ScreenRect, mode: ScaleMode, cap: Int) =
+        DisplayFit.fit(r.left, r.top, r.width, r.height, srcW, srcH, mode, cap)
+
+    fun fits(config: DisplayConfig) = areas.map { (s, r) -> s to fit(r, config.scale, config.maxMultiple) }
+    val maxMultiple get() = areas.maxOfOrNull { (_, r) -> fit(r, ScaleMode.INTEGER, 0).multiple } ?: 0
+
+    fun factors(config: DisplayConfig) = areas.associate { (screen, r) ->
+        // DualScreenView draws the original fractional rectangle in aspect mode.
+        val width = if (screen != null && config.scale == ScaleMode.ASPECT) r.width
+            else fit(r, config.scale, config.maxMultiple).width.toFloat()
+        val region = if (screen == NdsScreen.BOTTOM) 1 else 0
+        region to if (srcW > 0) width / srcW else 0f
+    }
+
+    companion object {
+        fun nds(shown: Map<NdsScreen, ScreenRect?>) = ScaleAreas(
+            shown.mapNotNull { (s, r) -> r?.let { s to it } }, NdsScreens.NATIVE_W, NdsScreens.NATIVE_H,
+        )
+    }
+}
 
 /**
  * E4-A section of the in-game "画面设置": 原始比例 / 整数倍, the multiple cap, and what the current layout really gets —
@@ -41,9 +63,9 @@ fun DisplayScaleSection(config: DisplayConfig, areas: ScaleAreas?, onChange: (Di
             ScaleChip(stringResource(R.string.ds_aspect), config.scale == ScaleMode.ASPECT, "scaleAspect") { onChange(config.copy(scale = ScaleMode.ASPECT)) }
             ScaleChip(stringResource(R.string.ds_integer), config.scale == ScaleMode.INTEGER, "scaleInteger") { onChange(config.copy(scale = ScaleMode.INTEGER)) }
         }
-        val fits = areas?.areas?.map { (s, a) -> s to DisplayFit.fit(0f, 0f, a.first, a.second, areas.srcW, areas.srcH, config.scale, config.maxMultiple) }.orEmpty()
+        val fits = areas?.fits(config).orEmpty()
         // What the current area can hold (largest over the visible screens) — kept apart from the player's cap.
-        val most = areas?.areas?.maxOfOrNull { (_, a) -> DisplayFit.maxMultiple(a.first, a.second, areas.srcW, areas.srcH) } ?: 0
+        val most = areas?.maxMultiple ?: 0
         val cap = config.maxMultiple
         if (config.scale == ScaleMode.INTEGER) {
             if (most > 1 || cap > most) {

@@ -2,6 +2,7 @@
 package xyz.goosegba.arc.feature.game
 
 import kotlin.math.roundToInt
+import kotlinx.coroutines.withContext
 
 /** Coordinates stay in the original stacked core frame until the last draw. */
 internal data class LiveRegion(val screen: NdsScreen?, val frame: PxRect, val crop: PxRect) {
@@ -56,11 +57,13 @@ internal data class TextBlock(val bounds: PxRect, val braille: String? = null)
 internal const val PINYIN_LABEL = "Pīnyīn · "
 
 internal fun textBlocks(context: android.content.Context, image: AssistImage, language: String): List<TextBlock> {
-    val dots = if (language in listOf("en", "es", "zh-CN", "ja")) {
+    val dots = if (language in listOf("en", "es", "zh-CN", "ja", GameLanguage.AUTO)) {
         BrailleDots.detect(image, context).mapNotNull { line ->
             val text = when (language) {
                 "en", "es" -> LatinBraille.decode(line.text, language == "es")
-                "ja" -> JapaneseBraille.decode(line.text)
+                // Braille dots alone do not identify the alphabet. Keep the
+                // previous Japanese default, with explicit language choices above.
+                "ja", GameLanguage.AUTO -> JapaneseBraille.decode(line.text)
                 "zh-CN" -> ChineseBraille.decode(line.text)?.let { PINYIN_LABEL + it }
                 else -> null
             }
@@ -74,10 +77,76 @@ internal fun textBlocks(context: android.content.Context, image: AssistImage, la
         .ifEmpty { listOf(TextBlock(PxRect(0, 0, image.width, image.height))) }
 }
 
-internal suspend fun readBlock(image: AssistImage, language: String, reader: TextRecognizer = MenuReader): String? {
+internal suspend fun readBlock(image: AssistImage, language: String, reader: TextRecognizer = MenuReader, pixel: PixelOcr? = null): String? {
+    val prepared = if (reader === MenuReader) GlyphReader.compactMask(image, language) else null
+    if (prepared != null) GlyphReader.compact(prepared, language)?.let { return it }
+    return readSystemBlock(image, language, reader, pixel, prepared)
+}
+
+private const val PIXEL_FIRST_WIDTH = 24
+
+internal fun shadowedPanel(image: AssistImage): Boolean =
+    image.width >= PIXEL_FIRST_WIDTH && panelColors(image) >= 3
+
+private fun panelColors(image: AssistImage): Int {
+    if (image.width < 16 || image.height < 7) return 0
+    val colors = IntArray(7)
+    var count = 0
+    for (c in image.argb) {
+        if ((0 until count).any { colors[it] == c }) continue
+        if (count == colors.size) return 0
+        colors[count++] = c
+    }
+    return count
+}
+
+internal inline fun readPanelText(
+    image: AssistImage, language: String, hasPixel: Boolean,
+    bitmap: () -> String?, pixel: () -> String?, monospace: () -> String?,
+): String? {
+    // Two 8 px cells fit even without the optional pixel model. Keep its
+    // original priority over monospace only on full-size shaded panels.
+    val wide = WideGlyphs.usesVocabulary(language) && image.height >= 8
+    val full = hasPixel && image.width >= PIXEL_FIRST_WIDTH
+    val colors = if (wide || full) panelColors(image) else 0
+    if (wide && colors == 3) bitmap()?.let { return it }
+    if (!hasPixel) return monospace()
+    return if (full && colors >= 3) pixel() ?: monospace() else monospace() ?: pixel()
+}
+
+@JvmOverloads
+internal suspend fun readSystemBlock(
+    image: AssistImage, language: String, reader: TextRecognizer = MenuReader, pixel: PixelOcr? = null,
+    prepared: GlyphReader.PreparedMask? = null,
+): String? {
+    // A crop may reach four readers. Compute its ink once, scoped to this
+    // attempt only. Another capture can reuse and mutate the input buffer.
+    // Pure histogram work can overlap loading the optional line model.
+    // Mutable font atlases and ONNX state stay on their own workers.
+    val mask = when {
+        reader !== MenuReader -> null
+        prepared?.image === image -> prepared.bits
+        else -> withContext(frameWorker) { GlyphReader.mask(image) }
+    }
+    if (mask != null) {
+        readPanelText(image, language, pixel != null,
+            bitmap = { withContext(fontWorker) { WideGlyphs.bitmap(image, mask) } },
+            pixel = { pixel?.read(image, mask) },
+            monospace = { GlyphReader.monospace(image, language, mask) },
+        )?.let { return it }
+        // Preserve the original exact and direct-model paths before resampling.
+        pixel?.recover(image, mask)?.let { return it }
+        GlyphReader.wide(image, language, mask)?.let { return it }
+    }
+    // The menu reader has its own lower contrast threshold.
     val menu = reader.recognize(image)
-    val result = if (menu is AssistResult.Text || reader !== MenuReader) menu else GlyphReader.read(image, language)
-    return (result as? AssistResult.Text)?.text?.trim()?.takeIf { it.isNotEmpty() }
+    val result = if (menu is AssistResult.Text || mask == null) menu
+        else GlyphReader.system(image, language, tryWide = false, prepared = mask)
+    // The generic glyph search can match borders or highlights as punctuation.
+    // Keep explicit/custom readers intact, including accessibility labels.
+    return (result as? AssistResult.Text)?.text?.trim()?.takeIf {
+        it.isNotEmpty() && (reader !== MenuReader || it.any(Char::isLetterOrDigit))
+    }
 }
 
 internal data class LiveInk(val box: PxRect, val paper: Int, val ink: Int) {

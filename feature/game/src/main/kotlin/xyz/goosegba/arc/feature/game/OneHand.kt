@@ -179,7 +179,7 @@ object OneHandLayouts {
             family != LayoutFamily.NDS && landscape -> {
                 // Picture moved to the opposite side (same size as the default unless the band needs room); keys on the right.
                 val band = 300f
-                val aspect = if (family == LayoutFamily.GB) 10f / 9f else 3f / 2f
+                val aspect = screenAspect(family.platform)
                 val sh0 = c.h / dp - 14f - 27f - 3f
                 val left = c.safeLeft / dp + 9f
                 val sw = min(sh0 * aspect, R - band - 9f - left).coerceAtLeast(120f)
@@ -204,7 +204,7 @@ object OneHandLayouts {
                 t[PadKey.SELECT] = T(170f, b - 50f, 0.9f); t[PadKey.START] = T(98f, b - 50f, 0.9f)
                 t[PadKey.MENU] = T(34f, b - 50f, 1f)
                 t[PadKey.FF] = T(280f, b - 50f, 0.7f)
-                val platform = if (family == LayoutFamily.GB) xyz.goosegba.arc.core.model.Platform.GB else xyz.goosegba.arc.core.model.Platform.GBA
+                val platform = family.platform
                 areaTop = machineGeometry(c.w, c.h, dp, platform, false, cutTop = c.safeTop, screen = base.screen).module.bottom / dp + 8f
             }
             landscape -> {
@@ -318,7 +318,7 @@ object OneHandLayouts {
         val taken = ArrayList<Rect>()
         resolveSlots(laid, family, landscape, c.w, c.h, dp, 1f).forEach { taken += it.rect }
         if (family != LayoutFamily.NDS) {
-            val platform = if (family == LayoutFamily.GB) xyz.goosegba.arc.core.model.Platform.GB else xyz.goosegba.arc.core.model.Platform.GBA
+            val platform = family.platform
             taken += machineGeometry(c.w, c.h, dp, platform, landscape, cutTop = c.safeTop, screen = laid.screen).module
         }
         taken += avoid

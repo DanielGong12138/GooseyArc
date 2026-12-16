@@ -3,6 +3,7 @@ package xyz.goosegba.arc.feature.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -46,6 +47,10 @@ private fun functionName(f: PadFunction): String = when (f) {
     PadFunction.LEFT -> stringResource(R.string.pf_left); PadFunction.RIGHT -> stringResource(R.string.pf_right)
     PadFunction.QUICK_SAVE -> stringResource(R.string.pf_quick_save); PadFunction.QUICK_LOAD -> stringResource(R.string.pf_quick_load)
     PadFunction.HOLD_FAST -> stringResource(R.string.pf_hold_fast); PadFunction.TOGGLE_FAST -> stringResource(R.string.pf_toggle_fast)
+    PadFunction.HOLD_SLOW -> stringResource(R.string.speed_pad_hold)
+    PadFunction.TOGGLE_SLOW -> stringResource(R.string.speed_pad_toggle)
+    PadFunction.NORMAL_SPEED -> stringResource(R.string.speed_pad_normal)
+    PadFunction.STEP_FRAME -> stringResource(R.string.speed_pad_step)
     PadFunction.MENU -> stringResource(R.string.pf_menu)
     PadFunction.RESET -> stringResource(R.string.pf_reset)
     PadFunction.START -> "Start"; PadFunction.SELECT -> "Select"
@@ -119,8 +124,8 @@ fun PadMappingDialog(store: SettingsStore, onDismiss: () -> Unit) {
         val win = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
         val maxList = with(androidx.compose.ui.platform.LocalDensity.current) { (win.height * 0.42f).toDp() }
         Column(Modifier.heightIn(max = maxList).verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                for (f in listOf<String?>(null, "GB", "GBA", "NDS")) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                for (f in listOf<String?>(null, "GB", "GBA", "NDS", "FC")) {
                     val on = f == fam
                     Text(f ?: stringResource(R.string.pm_scope_all), fontSize = 14.sp, color = if (on) GaColors.Bg else GaColors.Ink,
                         modifier = Modifier.background(if (on) GaColors.Accent else GaColors.Surface, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
@@ -141,6 +146,7 @@ fun PadMappingDialog(store: SettingsStore, onDismiss: () -> Unit) {
                 }
             }
             for (f in PadFunction.bindable) {
+                if (fam == "FC" && (f == PadFunction.L || f == PadFunction.R)) continue
                 if ((f == PadFunction.X || f == PadFunction.Y) && fam != "NDS") continue
                 val mine = custom.filterValues { it == f }.keys
                 val keys = (mine + defaultKeys(f).filterNot { it in custom.keys }).joinToString(" / ") { GamepadMapping.keyName(it) }

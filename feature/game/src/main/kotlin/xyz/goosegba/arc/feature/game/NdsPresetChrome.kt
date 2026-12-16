@@ -146,14 +146,12 @@ private fun DrawScope.drawGrille(c: Offset, d: Float) {
  */
 @Composable
 fun NdsPresetChips(
-    g: NdsPortraitPresets.Geometry, enlarged: Boolean,
+    chips: List<NdsPortraitPresets.Chip>,
     onMenu: () -> Unit, onLayout: () -> Unit, onEnlarge: () -> Unit, onStylus: () -> Unit,
     /** E3-A (X-PLAY-01): the menu chip as a gesture, like the menu key (phase 0 down, 1 move, 2 up, 3 cancelled; px in this box). */
     onMenuGesture: ((phase: Int, x: Float, y: Float, t: Long) -> Unit)? = null,
 ) {
     val d = LocalDensity.current.density
-    val chips = if (!enlarged) g.chips else g.chips.filter { it.id != "enlarge" } +
-        listOfNotNull(g.header?.let { h -> NdsPortraitPresets.Chip("restore", h.center, 104f * d, 30f * d) })
     for (c in chips) {
         val label = stringResource(
             when (c.id) {
@@ -175,7 +173,7 @@ fun NdsPresetChips(
         else if (c.id == "restore") m.background(GaColors.platformAccent(Platform.NDS).copy(alpha = 0.22f)).border(1.dp, GaColors.platformAccent(Platform.NDS), shape).clickable { onEnlarge() }
         else if (c.id == "menu" && onMenuGesture != null) {
             val ox = c.center.x - c.width / 2f; val oy = c.center.y - c.height / 2f
-            m.background(Color(0xFF1C2530)).border(1.dp, Color(0xFF333B45), shape).pointerInput(Unit) {
+            m.background(Color(0xFF1C2530)).border(1.dp, Color(0xFF333B45), shape).pointerInput(c.center) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()

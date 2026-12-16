@@ -33,7 +33,7 @@ sealed interface CoreSelection {
 enum class BlockReason {
     /** No approved core is registered for this platform yet (Phase 5 pending owner/legal approval). */
     NO_APPROVED_CORE,
-    /** GBA file larger than 64 MiB with real data is still loadable (first 64 MiB) — not a block. */
+    /** A complete image does not fit the supported cartridge mapping. */
     ROM_TOO_LARGE,
 }
 
@@ -45,10 +45,16 @@ class CoreRegistry(private val cores: List<CoreDescriptor>, private val allowInt
 
     fun all(): List<CoreDescriptor> = cores
 
+    val fcEnabled: Boolean get() = select(Platform.FC, 16400) is CoreSelection.Selected
+
     fun testCore(): CoreDescriptor? = cores.firstOrNull { it.approval == CoreApproval.TEST_ONLY }
 
     fun select(platform: Platform, romSizeBytes: Long): CoreSelection {
+        if (platform == Platform.FC && romSizeBytes > Platform.FC_MAX_BYTES) return CoreSelection.Blocked(BlockReason.ROM_TOO_LARGE)
         if (platform == Platform.NDS && romSizeBytes > Platform.NDS_MAX_BYTES) return CoreSelection.Blocked(BlockReason.ROM_TOO_LARGE)
+        if (platform.filterGroup == Platform.GBA && romSizeBytes > Platform.GBA_EXTENDED_MAX_BYTES) {
+            return CoreSelection.Blocked(BlockReason.ROM_TOO_LARGE)
+        }
         // F-EMU-03 / F-IMP-06: GBA > 32 MiB goes to an extended-capable core automatically.
         val effective = if ((platform == Platform.GBA || platform == Platform.GBA_EXTENDED) &&
             romSizeBytes > Platform.GBA_STANDARD_MAX_BYTES
@@ -73,7 +79,7 @@ class CoreRegistry(private val cores: List<CoreDescriptor>, private val allowInt
         val MGBA = CoreDescriptor(
             id = "mgba",
             libraryName = "ga_mgba",
-            platforms = setOf(Platform.GB, Platform.GBC, Platform.GBA),
+            platforms = setOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.GBA_EXTENDED),
             licenseSpdx = "MPL-2.0",
             approval = CoreApproval.INTERNAL_DEV,
         )
@@ -89,13 +95,22 @@ class CoreRegistry(private val cores: List<CoreDescriptor>, private val allowInt
             approval = CoreApproval.INTERNAL_DEV,
         )
 
-        /** Release registry: no real core approved for release (DECISIONS D-010, D-078, D-133). */
+        /** binjnes. Production requires both the audited upstream core and the FC adapter. */
+        val FC = CoreDescriptor(
+            id = "fc",
+            libraryName = "ga_fc",
+            platforms = setOf(Platform.FC),
+            licenseSpdx = "MIT",
+            approval = CoreApproval.INTERNAL_DEV,
+        )
+
+        /** Fallback for builds without a production or candidate registry. */
         fun default(): CoreRegistry = CoreRegistry(listOf(MOCK))
 
-        /** Exercise the same two-core selection locally without declaring public approval. */
+        /** Both distribution channels must carry the entire verified registry. */
         fun production(coreIds: Set<String>, status: String, localValidation: Boolean): CoreRegistry {
-            val required = listOf(MGBA, MELONDS)
-            require(coreIds == required.map { it.id }.toSet()) { "Incomplete Play registry" }
+            val required = listOf(MGBA, MELONDS, FC)
+            require(coreIds == required.map { it.id }.toSet()) { "Incomplete production registry" }
             if (localValidation) {
                 require(status == "pending")
                 return CoreRegistry(required, allowInternal = true)
@@ -111,6 +126,7 @@ class CoreRegistry(private val cores: List<CoreDescriptor>, private val allowInt
         }
 
         /** Debug / internal-test registry: adds the internally approved real cores. */
-        fun internal(): CoreRegistry = CoreRegistry(listOf(MOCK, MGBA, MELONDS), allowInternal = true)
+        fun internal(includeFc: Boolean = false): CoreRegistry =
+            CoreRegistry(listOfNotNull(MOCK, MGBA, MELONDS, FC.takeIf { includeFc }), allowInternal = true)
     }
 }

@@ -101,7 +101,7 @@ fun touchEntries(slots: List<KeySlotRef>, fingers: Set<String>, fingerDirs: Int,
 
 /** Buttons of the core row for a family, in display order (directions are drawn as a cross). */
 fun coreButtons(family: LayoutFamily): List<Pair<String, Int>> = when (family) {
-    LayoutFamily.GB -> listOf("B" to Buttons.B, "A" to Buttons.A, "SELECT" to Buttons.SELECT, "START" to Buttons.START)
+    LayoutFamily.GB, LayoutFamily.FC -> listOf("B" to Buttons.B, "A" to Buttons.A, "SELECT" to Buttons.SELECT, "START" to Buttons.START)
     LayoutFamily.GBA -> listOf("L" to Buttons.L, "R" to Buttons.R, "B" to Buttons.B, "A" to Buttons.A, "SELECT" to Buttons.SELECT, "START" to Buttons.START)
     LayoutFamily.NDS -> listOf("L" to Buttons.L, "R" to Buttons.R, "Y" to Buttons.Y, "X" to Buttons.X, "B" to Buttons.B, "A" to Buttons.A, "SELECT" to Buttons.SELECT, "START" to Buttons.START)
 }

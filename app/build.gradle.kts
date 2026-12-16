@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import java.util.Properties
+import java.security.MessageDigest
 import java.net.URI
 
 plugins {
@@ -27,7 +28,10 @@ val signingProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+val feedbackLab = providers.gradleProperty("gooseyarc.feedbackLab").orNull == "true"
+val includeFcDebug = providers.gradleProperty("gooseyarc.fc").orNull != "false"
 val candidates = mapOf("mgba" to listOf("mgba"), "melonds" to listOf("melonds"), "dual" to listOf("mgba", "melonds"))
+val productionCores = candidates.getValue("dual") + "fc"
 
 // Separate local production-identity validation from binary distribution.
 val localPlayCandidate = providers.gradleProperty("gooseyarc.localPlayCandidate").orNull == "true"
@@ -37,16 +41,19 @@ require(!localPlayCandidate || (channels.getProperty("play.status") == "pending"
 val approvedPlayCoreIds = run {
     val registry = groovy.json.JsonSlurper().parse(rootProject.file("compliance/components.json")) as Map<String, Any?>
     val rows = registry["components"] as List<Map<String, Any?>>
-    candidates.getValue("dual").filter { id ->
-        val c = rows.single { it["id"] == "core-$id" }
+    fun approved(component: String): Boolean {
+        val c = rows.single { it["id"] == component }
         val audit = c["audit"] as? Map<*, *>
         val review = c["review"] as? Map<*, *>
-        c["scope"] == "shipped" && c["status"] == "APPROVED" && review?.get("publicRelease") == "APPROVED" &&
+        return c["scope"] == "shipped" && c["status"] == "APPROVED" && review?.get("publicRelease") == "APPROVED" &&
             (audit?.get("ownerConfirmed") as? String)?.isNotBlank() == true
+    }
+    productionCores.filter { id ->
+        if (id == "fc") approved("core-binjnes") && approved("fc-adapter") else approved("core-$id")
     }
 }
 
-val playCoreIds = if (localPlayCandidate) candidates.getValue("dual") else approvedPlayCoreIds
+val playCoreIds = if (localPlayCandidate) productionCores else approvedPlayCoreIds
 
 // The website alone has an installation check. Keep its sources out of the Play graph.
 // The play.* identity fields predate dual delivery and are shared by both channels.
@@ -72,10 +79,12 @@ android {
         buildConfigField("String", "STORAGE_TEST_RUN", "\"$storageTestRun\"")
         // Development tools (MockCore launch, demo tools). Debug and the local "optimized" test build only; never release.
         buildConfigField("String", "CANDIDATE", "\"\"")
+        buildConfigField("boolean", "FEEDBACK_LAB", "false")
         buildConfigField("boolean", "DEV_TOOLS", "false")
         // D-127 §九: whether the internally approved real core is registered (CoreRegistry.internal). Debug: yes. The local
         // optimized package: only with -Pgooseyarc.optRealCore=true (which also packs the core). Release: never.
         buildConfigField("boolean", "INTERNAL_CORES", "false")
+        buildConfigField("boolean", "FC_ENABLED", "false")
         buildConfigField("boolean", "LOCAL_PLAY_VALIDATION", "false")
         buildConfigField("String", "PLAY_CORE_IDS", "\"\"")
     }
@@ -113,10 +122,12 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean","FEEDBACK_LAB",feedbackLab.toString())
             applicationIdSuffix = if (storageTestRun.isNotEmpty()) ".storagetest" else channels.getProperty("debugApplicationIdSuffix")
             versionNameSuffix = "+debug"
             buildConfigField("boolean", "DEV_TOOLS", "true")
             buildConfigField("boolean", "INTERNAL_CORES", "true")
+            buildConfigField("boolean", "FC_ENABLED", includeFcDebug.toString())
             signingConfig = signingConfigs.getByName("gooseyarcTest")
             resValue("string", "launcher_label", if (storageTestRun.isNotEmpty()) "GooseyArc StorageTest" else "GooseyArc Dev")
         }
@@ -135,9 +146,8 @@ android {
             matchingFallbacks += "release"
             signingConfig = null
             buildConfigField("String", "CHANNEL", "\"production\"")
-            buildConfigField("String", "CHANNEL_STATUS", "\"${channels.getProperty("$productionLinks.status")}\"")
-            buildConfigField("String", "PRIVACY_URL", "\"${channels.getProperty("$productionLinks.privacyPolicyUrl", "")}\"")
-            buildConfigField("String", "SUPPORT_URL", "\"${channels.getProperty("$productionLinks.supportUrl", "")}\"")
+            buildConfigField("boolean", "FC_ENABLED", ("fc" in playCoreIds).toString())
+            // Play inherits its own status and links from the flavor. Web overrides its development defaults below.
             buildConfigField("String", "PLAY_CORE_IDS", "\"${playCoreIds.joinToString(",")}\"")
             buildConfigField("boolean", "LOCAL_PLAY_VALIDATION", localPlayCandidate.toString())
             vcsInfo { include = false }
@@ -186,7 +196,13 @@ android {
 
     packaging {
         // Native libraries stay uncompressed and 16 KB-aligned in the APK (FUNCTIONAL_SPEC §22.1).
-        jniLibs { useLegacyPackaging = false }
+        jniLibs {
+            useLegacyPackaging = false
+            // Preserve the exact upstream ELF digests in the optional unsigned OCR candidate.
+            if (providers.gradleProperty("gooseyarc.ocrCandidate").orNull == "true") {
+                keepDebugSymbols += setOf("**/libonnxruntime.so", "**/libonnxruntime4j_jni.so")
+            }
+        }
     }
 
     compileOptions {
@@ -201,6 +217,12 @@ android {
 }
 
 kotlin { jvmToolchain(17) }
+
+// Only the internal Play debug source set links Google's flexible update SDK.
+android.sourceSets.maybeCreate("playDebug")
+for (variant in listOf("playRelease", "playOptimized", "playProduction")) {
+    android.sourceSets.maybeCreate(variant).java.srcDir("src/playStore/kotlin")
+}
 
 // ---- Bundle the audited component list and licence texts as assets (F-ABT-02) ----
 val noticesDir = layout.buildDirectory.dir("generated/notices")
@@ -258,16 +280,29 @@ val licenceGateStrict by tasks.registering(Exec::class) {
 val playId = channels.getProperty("play.applicationId")
 val playCode = channels.getProperty("play.versionCode").toInt()
 val playName = channels.getProperty("play.versionName")
+val expectedUploadPin = "91b70bcc898d97f6be4ad3511af7a15905ca887447f8b4e2456574e919274950"
+val uploadPin = channels.getProperty("play.uploadCertificateSha256", "")
+val firstBundle = webEnabled && channels.getProperty("play.prepareFirstBundle") == "true" &&
+    channels.getProperty("play.status") == "pending" && channels.getProperty("play.consoleIdVerified") == "false" &&
+    channels.getProperty("play.versionVerified") == "true" && playCode == 1 &&
+    channels.getProperty("play.signing") == "play-managed-separate-upload" && uploadPin == expectedUploadPin
 androidComponents.onVariants(androidComponents.selector().withBuildType("production")) { variant ->
     val web = variant.name == "webProduction"
     val code = if (web) channels.getProperty("web.versionCode").toInt() else playCode
     val releaseName = if (web) channels.getProperty("web.versionName") else playName
     variant.applicationId.set(playId)
     if (web) {
+        requireNotNull(variant.buildConfigFields).put("CHANNEL_STATUS", com.android.build.api.variant.BuildConfigField(
+            "String", "\"${channels.getProperty("web.status")}\"", "Website distribution"))
         for ((key, page) in mapOf("PRIVACY_URL" to "app-privacy", "SUPPORT_URL" to "support", "SOURCE_INFO_URL" to "source")) {
             requireNotNull(variant.buildConfigFields).put(key, com.android.build.api.variant.BuildConfigField(
                 "String", "\"https://gooseyarc.com/zh/$page/\"", "Website distribution"))
         }
+    } else if (firstBundle) {
+        // A pending first bundle can run locally without claiming an enabled Play channel.
+        // This does not set localPlayCandidate or change the strict packaging gates.
+        requireNotNull(variant.buildConfigFields).put("LOCAL_PLAY_VALIDATION", com.android.build.api.variant.BuildConfigField(
+            "boolean", "true", "Pending first Play bundle"))
     }
     variant.outputs.forEach {
         it.versionCode.set(code)
@@ -282,7 +317,7 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("product
             check(!playId.contains(".internal.") && playId.matches(Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+")))
             check(output.versionCode.get() == code && code > 0)
             check(output.versionName.get() == releaseName && !releaseName.contains("dev", ignoreCase = true))
-            if (web) check(code == 6 && releaseName == "1.0.5" && code > playCode)
+            if (web) check(code == 7 && releaseName == "1.0.6" && code > playCode)
             check(android.buildTypes.getByName("production").signingConfig == null)
             println("Unsigned production identity $playId $code $releaseName")
         }
@@ -294,7 +329,7 @@ val verifyLocalPlayCandidate by tasks.registering {
     dependsOn(licenceGateDev, "verifyPlayIdentity")
     doLast {
         check(localPlayCandidate && playId == "com.gooseyarc.emulator" && playName == "1.0.0")
-        check(playCoreIds == listOf("mgba", "melonds"))
+        check(playCoreIds == productionCores)
         check(channels.getProperty("play.signing") == "play-managed-separate-upload")
         listOf("play.privacyPolicyUrl", "play.supportUrl", "sourceInfoUrl", "sourceCodeUrl", "translationModelUrl").forEach {
             val uri = URI(channels.getProperty(it, ""))
@@ -306,9 +341,7 @@ val verifyLocalPlayCandidate by tasks.registering {
 
 // Public DER certificate digests used by the offline signing tool.
 val expectedApplicationPin = "2e615e7b0d822a071beef1dd1e2c08248ed04f6bd02f72f12604416f3dfef326"
-val expectedUploadPin = "91b70bcc898d97f6be4ad3511af7a15905ca887447f8b4e2456574e919274950"
 val applicationPin = channels.getProperty("play.applicationCertificateSha256", "")
-val uploadPin = channels.getProperty("play.uploadCertificateSha256", "")
 val playEnabled = channels.getProperty("play.status") == "enabled" &&
     channels.getProperty("play.consoleIdVerified") == "true" && channels.getProperty("play.versionVerified") == "true" &&
     channels.getProperty("play.signing") == "play-managed-separate-upload" && uploadPin == expectedUploadPin
@@ -318,7 +351,7 @@ val productionGate by tasks.registering {
     doLast {
         check((webEnabled || playEnabled) && !allowLocalPackaging && storageTestRun.isEmpty()) { "No verified production channel" }
         check(playId == "com.gooseyarc.emulator" && playName == "1.0.0")
-        check(!localPlayCandidate && approvedPlayCoreIds == candidates.getValue("dual")) { "Missing approved production cores" }
+        check(!localPlayCandidate && approvedPlayCoreIds == productionCores) { "Missing approved production cores" }
         check(applicationPin == expectedApplicationPin && applicationPin != uploadPin) { "Independent application certificate required" }
         listOf("$productionLinks.privacyPolicyUrl", "$productionLinks.supportUrl", "sourceInfoUrl", "sourceCodeUrl", "translationModelUrl").forEach { key ->
             val uri = URI(channels.getProperty(key, ""))
@@ -335,10 +368,6 @@ val playProductionGate by tasks.registering {
     group = "verification"
     dependsOn(productionGate)
     doLast {
-        val firstBundle = webEnabled && channels.getProperty("play.prepareFirstBundle") == "true" &&
-            channels.getProperty("play.status") == "pending" && channels.getProperty("play.consoleIdVerified") == "false" &&
-            channels.getProperty("play.versionVerified") == "true" && playCode == 1 &&
-            channels.getProperty("play.signing") == "play-managed-separate-upload" && uploadPin == expectedUploadPin
         check(playEnabled || firstBundle) { "Play bundle needs verified Console identity, version and independent upload certificate" }
         for (key in listOf("privacyPolicyUrl", "supportUrl")) {
             check(channels.getProperty("play.$key") == channels.getProperty("$productionLinks.$key")) { "Shared production URL mismatch: $key" }
@@ -388,6 +417,34 @@ val prepareTranslationPack = tasks.register<Sync>("prepareTranslationPack") {
         packDir.get().file("translation/weights.sha256").asFile.writeText("$digest\n", Charsets.US_ASCII)
     }
 }
+// Optional local evaluation. No download or production asset changes.
+providers.environmentVariable("GOOSEYARC_EN_ZH_DIR").orNull?.let { source ->
+    val output = layout.buildDirectory.dir("generated/englishTranslationDebug")
+    val inputsByHash = mapOf(
+        "weights-opus.gam" to "499454abb4398882b1499a91f19e159fc41a6c497a4d688866706352a32adcea",
+        "tokens.gam" to "248af39a4c5df36376d45c12934a5a29df10fd61dda610e6b30d55a7b5b70a7a",
+    )
+    val prepare = tasks.register<Sync>("prepareEnglishTranslationDebug") {
+        from(source) { include(inputsByHash.keys); into("translation/en-zh") }
+        into(output)
+        inputs.property("expectedFiles", inputsByHash)
+        doLast {
+            for ((name, digest) in inputsByHash) {
+                val sha = MessageDigest.getInstance("SHA-256")
+                output.get().file("translation/en-zh/$name").asFile.inputStream().use { input ->
+                    val bytes = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(bytes)
+                        if (n < 0) break
+                        sha.update(bytes, 0, n)
+                    }
+                }
+                check(sha.digest().joinToString("") { "%02x".format(it) } == digest) { "Invalid $name" }
+            }
+        }
+    }
+    android.sourceSets.getByName("debug").assets.srcDir(prepare)
+}
 val packProfiles = listOf("dual", "production") + if (providers.environmentVariable("GOOSEYARC_TRANSLATION_DIR").isPresent) listOf("debug") else emptyList()
 packProfiles.forEach { profile ->
     android.sourceSets.getByName(profile).assets.srcDir(packDir)
@@ -417,7 +474,7 @@ tasks.register("exportWebRuntime") {
 }
 tasks.register("exportPlayRuntime") {
     dependsOn(generatePlayNotices, ":engine:runtime:stripReleaseDebugSymbols")
-    candidates.getValue("dual").forEach { dependsOn(":cores:$it:stripReleaseDebugSymbols") }
+    productionCores.forEach { dependsOn(":cores:$it:stripReleaseDebugSymbols") }
     val graph = provider { configurations.getByName("playProductionRuntimeClasspath") }
     val destination = layout.buildDirectory.file("outputs/playProduction/production.runtime.txt")
     doLast { writeRuntimeGraph(graph.get(), destination.get().asFile) }
@@ -511,8 +568,9 @@ dependencies {
     candidates.forEach { (profile, cores) ->
         cores.forEach { add(profile + "Implementation", project(":cores:$it")) }
     }
-    candidates.getValue("dual").forEach { add("productionImplementation", project(":cores:$it")) }
+    productionCores.forEach { add("productionImplementation", project(":cores:$it")) }
     // Core Phase 1/2 (D-078): the real mGBA core is packaged in debug builds only - never in a release package.
+    if (includeFcDebug) debugImplementation(project(":cores:fc"))
     debugImplementation(project(":cores:mgba"))
     // D-125: the local R8 test build (optimized, own .opt package, test key, never distributed) carries the real core
     // only when asked with -Pgooseyarc.optRealCore=true; release never does (tools/check_release_cores.py).
@@ -521,6 +579,10 @@ dependencies {
     debugImplementation(project(":cores:melonds"))
     if (findProperty("gooseyarc.optRealCore") == "true") add("optimizedImplementation", project(":cores:melonds"))
 
+    // The Play Core SDK has separate distribution terms. Exercise it in the
+    // Play development variant only. The store route is also built with no SDK.
+    add("playDebugImplementation", "com.google.android.play:app-update:2.1.0")
+    testImplementation(libs.junit)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)

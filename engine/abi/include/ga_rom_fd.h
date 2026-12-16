@@ -10,11 +10,19 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* Input size is bounded on every ABI, including 32-bit. No offset arithmetic
- * beyond 512 MiB. Pipes and asset subranges must use the host stream path. */
+/* Largest supported DS image. All offsets fit even a 32-bit off_t. */
+#define GA_ROM_MAX_BYTES (1024ULL * 1024 * 1024)
+
+/* Optional ga_core_load_checked_fd symbol, independent of the fixed v1/v2
+ * tables. Check the final bytes before padding, parsing or replacing a cart.
+ * The callback and image are borrowed only during this synchronous call.
+ * The descriptor stays with the caller, including on rejection. */
+typedef int (*ga_check_image_fn)(void* user, const uint8_t* data, size_t size);
+typedef int (*ga_load_checked_fd_fn)(ga_core*, int, uint64_t, ga_check_image_fn, void*);
+
 static inline int ga_check_rom_fd(int fd, uint64_t bytes) {
     struct stat st;
-    if (fd < 0 || !bytes || bytes > 512ULL * 1024 * 1024 ||
+    if (fd < 0 || !bytes || bytes > GA_ROM_MAX_BYTES ||
         fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size != (off_t)bytes)
         return GA_ERR_INVALID;
     const int flags = fcntl(fd, F_GETFL);

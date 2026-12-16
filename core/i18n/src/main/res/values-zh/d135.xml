@@ -15,6 +15,7 @@
     <string name="ui_sound">游戏声音</string>
     <string name="ui_skin">皮肤与材质</string>
     <string name="ui_gb">GB / GBC 按键布局</string>
+    <string name="ui_fc">FC / NES 按键布局</string>
     <string name="ui_gba">GBA 按键布局</string>
     <string name="ui_nds">NDS 按键布局</string>
     <string name="ui_record_reference">录制能力预览 · 设置全局共用</string>

@@ -57,6 +57,7 @@ object GaColors {
         Platform.GBC -> Color(0xFF52B375)
         Platform.GBA -> Color(0xFFE0605A)
         Platform.NDS -> Color(0xFFA594F5)
+        Platform.FC -> Color(0xFFE99A42)
         else -> Accent
     }
 
@@ -76,6 +77,7 @@ object GaColors {
         Platform.GBC -> Color(0xFF2F9A58)
         Platform.GBA -> Color(0xFFD22D2F)
         Platform.NDS -> Color(0xFF7A69C8)
+        Platform.FC -> Color(0xFFAC500D)
         else -> Color(0xFF15191F) // matte black tray for "all"
     }
 }

@@ -17,11 +17,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.goosegba.arc.core.gamedata.BackupResult
 import xyz.goosegba.arc.core.gamedata.BackupSource
+import xyz.goosegba.arc.core.gamedata.CheatLines
+import xyz.goosegba.arc.core.gamedata.CheatLines.Kind
 import xyz.goosegba.arc.core.gamedata.CoreStamp
 import xyz.goosegba.arc.core.gamedata.GameDataStore
 import xyz.goosegba.arc.core.gamedata.GbaSaveType
 import xyz.goosegba.arc.core.gamedata.RewindBuffer
 import xyz.goosegba.arc.core.gamedata.RewindPolicy
+import xyz.goosegba.arc.core.gamedata.SavImport
+import xyz.goosegba.arc.core.gamedata.SavRules
 import xyz.goosegba.arc.core.gamedata.SaveKind
 import xyz.goosegba.arc.core.gamedata.SlotLoad
 import xyz.goosegba.arc.core.gamedata.StateCompat
@@ -32,10 +36,10 @@ import xyz.goosegba.arc.core.gamedata.StateProblem
 import xyz.goosegba.arc.core.gamedata.isNoSpace
 import xyz.goosegba.arc.core.gamedata.newStateHeader
 import xyz.goosegba.arc.core.model.Platform
+import xyz.goosegba.arc.engine.api.CheatFormat
 import xyz.goosegba.arc.engine.api.CoreCapability
 import xyz.goosegba.arc.engine.api.CoreResult
 import xyz.goosegba.arc.engine.api.CoreSession
-import xyz.goosegba.arc.engine.api.MemoryRegion
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
@@ -169,6 +173,8 @@ class GameSession(
         get() = runtime.info?.let { CoreStamp(it.id, it.name, it.version, CORE_ABI_VERSION, it.isTestCore) }
 
     val canSaveStates get() = CoreCapability.SAVESTATE in runtime.capabilities
+    @Volatile var hasBatteryRam = false
+        private set
 
     /**
      * E3-B: the kept progress-before-load belongs to this session and to the last load only. Armed by a protected load,
@@ -186,6 +192,17 @@ class GameSession(
         runtime.onSaveRamChanged = { bytes -> queueSavWrite(bytes) }
     }
 
+    // A pre-imported NDS image may need padding or a DeSmuME trailer removed once
+    // the cart size is known. Apply the same rules after reset, without rewriting the file.
+    private fun loadStoredSav(s: CoreSession, bytes: ByteArray): Int {
+        val result = s.loadSaveRam(bytes)
+        if (platform.filterGroup != Platform.NDS || result != CoreResult.INVALID) return result
+        val size = s.saveRam()?.size ?: return result
+        if (size == 0 || size == bytes.size) return result
+        val fit = SavRules.importNdsBytes(bytes, size)
+        return if (fit is SavImport.Ok && fit.data.size == size) s.loadSaveRam(fit.data) else result
+    }
+
     private fun onCoreLoaded(s: CoreSession) {
         // The previous writer has finished. Back up the exact bytes being loaded, before new writes.
         data.cleanInterrupted()
@@ -195,27 +212,23 @@ class GameSession(
         if (backup is BackupResult.Failed) _events.value = SaveEvent.StartBackupFailed(backup.noSpace)
         // 1) the in-game save
         initial?.let { bytes ->
-            if (s.loadSaveRam(bytes) != CoreResult.OK) {
-                if (runtime.state.value is RuntimeState.Failed) return
-                // D-133 round 2: an NDS SAV imported before the game first ran (cartridge size unknown then) may be a
-                // smaller power-of-two dump or carry a DeSmuME trailer: the same import rules against the size the
-                // cartridge now reports. The file itself stays as it is until the game writes; the START backup of
-                // this load holds it. Anything ambiguous or with data past the cartridge size is not loaded.
-                val n = if (platform.filterGroup == Platform.NDS) s.saveRam()?.size ?: 0 else 0
-                val fit = if (n > 0) xyz.goosegba.arc.core.gamedata.SavRules.importNdsBytes(bytes, n) else null
-                if (fit is xyz.goosegba.arc.core.gamedata.SavImport.Ok && fit.data.size == n && s.loadSaveRam(fit.data) == CoreResult.OK) {
-                    android.util.Log.i("GaSession", "NDS SAV of ${bytes.size} B fitted to the cartridge's $n B (${fit.note})")
-                }
-                // otherwise (size mismatch etc.): keep the file untouched, the game starts with an empty save
+            val result = loadStoredSav(s, bytes)
+            if (platform.filterGroup == Platform.NDS && result != CoreResult.OK) {
+                // Starting with a blank chip could overwrite the rejected image on the first dirty poll.
+                runtime.failCore(result)
+                return
             }
         }
         if (runtime.state.value is RuntimeState.Failed) return
-        s.saveRam()?.let { data.sav.rememberReportedSize(it.size) }
+        val ram = s.saveRam()
+        hasBatteryRam = ram != null && ram.isNotEmpty()
+        ram?.let { data.sav.rememberReportedSize(it.size) }
         // D-124 M-5: this game's stored cheats (its own list only; a switched-to game brings its own)
-        applyCheatsOn(s, runCatching { data.cheats.list() }.getOrDefault(emptyList()))
+        applyCheatsOn(s, runCatching { data.cheats.list() }.getOrDefault(emptyList()).also(cheatEdits::loaded))
         val stamp = CoreStamp(s.info.id, s.info.name, s.info.version, CORE_ABI_VERSION, s.info.isTestCore)
         xyz.goosegba.arc.core.data.backup.BackupHub.noteCore(platform, stamp) // E2: core type and version for backups
         runType = if (platform.filterGroup == Platform.GBA && !s.info.isTestCore) runCatching { data.saveTypes.current() }.getOrNull() else null
+        if (CoreCapability.SAVESTATE !in s.info.capabilities) return
         // 2) a slot chosen in the library, else 3) the continue point
         if (startSlot != null) {
             when (val l = data.slots.load(startSlot, stamp, platform)) {
@@ -356,6 +369,7 @@ class GameSession(
      * would check. Null = loadable; otherwise the event that explains why not (also shown, like a failed load).
      */
     suspend fun checkLoad(slot: Int): SaveEvent? {
+        if (!canSaveStates) return SaveEvent.Unsupported.also { _events.value = it }
         val stamp = coreStamp ?: return SaveEvent.Unsupported.also { _events.value = it }
         val ev = when (val l = withContext(ioDispatcher) { data.slots.load(slot, stamp, platform) }) {
             SlotLoad.Empty -> SaveEvent.SlotEmpty(slot)
@@ -373,6 +387,7 @@ class GameSession(
      */
     suspend fun loadSlot(slot: Int, protect: Boolean = false, allowOldType: Boolean = false): SaveEvent = op { loadSlotNow(slot, protect, allowOldType) }
     private suspend fun loadSlotNow(slot: Int, protect: Boolean, allowOldType: Boolean = false): SaveEvent {
+        if (!canSaveStates) return SaveEvent.Unsupported.also { _events.value = it }
         if (SessionProbe.loadDelayMs > 0) delay(SessionProbe.loadDelayMs)
         val stamp = coreStamp ?: return SaveEvent.Unsupported
         val ev = when (val l = withContext(ioDispatcher) { data.slots.load(slot, stamp, platform) }) {
@@ -406,15 +421,17 @@ class GameSession(
     // ---- D-133: cores whose save states carry the cartridge save memory ------------------------------------------
 
     /**
-     * melonDS keeps the cartridge's save memory inside every save state and puts it back when the state is loaded
-     * (upstream semantics, CartRetail::DoSavestate): loading an older state rolls the in-game save back, and the next SAV
+     * melonDS and battery-backed FC cartridges keep save memory inside each state. Loading an older state
+     * rolls the in-game save back, and the next SAV
      * write would make that final. So before ANY state load during the session (slot, undo, held continue point,
      * rewind) the current in-game save is written ([flushSav]) and kept as a [BackupSource.BEFORE_STATE_LOAD] backup
      * (history, restorable from the save manager); when either fails nothing is loaded ([SaveEvent.ProtectFailed]).
      * At start (continue point / chosen slot, loaded on the core thread in [onCoreLoaded]) the START backup queued by
      * [prepare] already holds the SAV the state replaces, ahead of any SAV write on the same serial I/O thread.
      */
-    val statesCarrySav: Boolean get() = runtime.info?.let { !it.isTestCore && it.id in STATE_CARRIES_SAV } == true
+    val statesCarrySav: Boolean get() = runtime.info?.let {
+        !it.isTestCore && it.id in STATE_CARRIES_SAV && (it.id != "fc" || hasBatteryRam)
+    } == true
 
     /** Null when the in-game save is on disk and backed up (or the core does not need it); else why not to load. */
     private suspend fun keepSavBeforeStateLoad(): SaveEvent? {
@@ -586,7 +603,7 @@ class GameSession(
                     if (r == CoreResult.OK) {
                         GameResetProbe.coreResets.incrementAndGet()
                         if (GameResetProbe.failAfterReset) error("probe: SAV not taken back after reset")
-                        data.sav.read()?.let { bytes -> check(s.loadSaveRam(bytes) == CoreResult.OK) { "SAV not taken back after reset" } }
+                        data.sav.read()?.let { bytes -> check(loadStoredSav(s, bytes) == CoreResult.OK) { "SAV not taken back after reset" } }
                         runtime.rewind?.clear()
                         check(s.runFrame(xyz.goosegba.arc.engine.api.InputState()) == CoreResult.OK) { "reset frame failed" }
                     }
@@ -664,42 +681,67 @@ class GameSession(
 
     // ---- cheats (D-124 M-5) -----------------------------------------------------------------------------
 
-    /** The open cheat format of this platform on a real core; null: no cheats (NDS, test platforms). */
-    val cheatKind: xyz.goosegba.arc.core.gamedata.CheatLines.Kind? = when (platform.filterGroup) {
-        Platform.NDS -> xyz.goosegba.arc.core.gamedata.CheatLines.Kind.NDS_AR
-        Platform.GBA -> xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GBA_RAW
-        Platform.GB, Platform.GBC -> xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GB_GAMESHARK
+    /** Default editor format. Each stored entry has its own format. */
+    val cheatKind: Kind? get() = when (platform.filterGroup) {
+        Platform.FC -> Kind.FC_GAME_GENIE.takeIf { CoreCapability.CHEATS in runtime.capabilities }
+        Platform.NDS -> Kind.NDS_AR
+        Platform.GBA -> Kind.GBA_AUTO
+        Platform.GB, Platform.GBC -> Kind.GB_GAMESHARK
         else -> null
     }
+
+    private val Kind.nativeFormat: Int get() = when (this) {
+        Kind.FC_GAME_GENIE -> CheatFormat.FC_GAME_GENIE
+        Kind.FC_RAW -> CheatFormat.FC_RAW
+        Kind.NDS_AR -> CheatFormat.NDS_AR
+        Kind.GBA_RAW -> CheatFormat.GBA_RAW
+        Kind.GB_GAMESHARK -> CheatFormat.GB_GAMESHARK
+        Kind.GBA_CB -> CheatFormat.GBA_CB
+        Kind.GBA_AUTO -> CheatFormat.GBA_AUTO
+        Kind.GBA_V12 -> CheatFormat.GBA_V12
+        Kind.GBA_V3 -> CheatFormat.GBA_V3
+        Kind.GBA_GS_V12 -> CheatFormat.GBA_GS_V12
+        Kind.GBA_GS_V12_RAW -> CheatFormat.GBA_GS_V12_RAW
+        Kind.GBA_AR_V3 -> CheatFormat.GBA_AR_V3
+        Kind.GBA_AR_V3_RAW -> CheatFormat.GBA_AR_V3_RAW
+    }
+
+    suspend fun checkCheat(program: CheatLines.Check.Ok): Boolean =
+        runtime.onCore { it.checkCheat(program.lines.joinToString("\n"), program.kind.nativeFormat) } == CoreResult.OK
 
     /** Result of the last apply per cheat index ([CoreResult]); empty when the core has no cheats. */
     private val _cheatStatus = MutableStateFlow<Map<Int, Int>>(emptyMap())
     val cheatStatus: StateFlow<Map<Int, Int>> = _cheatStatus.asStateFlow()
+    internal val cheatEdits = CheatEdits(scope, ioDispatcher, data.cheats) { list ->
+        runtime.onCore { s -> applyCheatsOn(s, list) }
+    }
 
     /** Core thread: removes every cheat and sets the stored ones again (enabled or not), checked line by line first. */
     private fun applyCheatsOn(s: xyz.goosegba.arc.engine.api.CoreSession, list: List<xyz.goosegba.arc.core.gamedata.Cheat>) {
         if (CoreCapability.CHEATS !in s.info.capabilities) { _cheatStatus.value = emptyMap(); return }
         s.clearCheats()
-        val kind = cheatKind
-        val fmt = when (kind) {
-            xyz.goosegba.arc.core.gamedata.CheatLines.Kind.NDS_AR -> xyz.goosegba.arc.engine.api.CheatFormat.NDS_AR
-            xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GBA_RAW -> xyz.goosegba.arc.engine.api.CheatFormat.GBA_RAW
-            xyz.goosegba.arc.core.gamedata.CheatLines.Kind.GB_GAMESHARK -> xyz.goosegba.arc.engine.api.CheatFormat.GB_GAMESHARK
-            null -> 0
-        }
         val st = HashMap<Int, Int>()
         list.forEachIndexed { i, c ->
-            val chk = if (kind == null) null else xyz.goosegba.arc.core.gamedata.CheatLines.check(kind, c.code)
-            st[i] = if (chk !is xyz.goosegba.arc.core.gamedata.CheatLines.Check.Ok) CoreResult.INVALID
-            else s.setCheat(i, c.enabled, chk.lines.joinToString("\n"), fmt)
+            val kind = cheatKind?.let { CheatLines.storedKind(it, c) }
+            val chk = kind?.let { CheatLines.check(it, c.code) }
+            st[i] = if (i >= CHEAT_SLOTS || chk !is CheatLines.Check.Ok) CoreResult.INVALID
+            else s.setCheat(i, c.enabled, chk.lines.joinToString("\n"), chk.kind.nativeFormat)
         }
-        android.util.Log.i("GA-cheat", "applied ${list.size} cheat(s): $st")
+        if (list.isNotEmpty()) android.util.Log.i("GA-cheat", "applied ${list.size} cheat(s): $st")
         _cheatStatus.value = st
     }
 
     /** After the stored list changed (added, edited, switched, deleted): set the core's cheats again. */
     suspend fun applyCheats() {
-        val list = withContext(ioDispatcher) { data.cheats.list() }
+        // Keep the current rows and core slots on a failed reload.
+        val list = try {
+            withContext(ioDispatcher) { data.cheats.list() }
+        } catch (_: java.io.IOException) {
+            return
+        } catch (_: SecurityException) {
+            return
+        }
+        cheatEdits.loaded(list)
         runtime.onCore { s -> applyCheatsOn(s, list) }
     }
 
@@ -709,9 +751,7 @@ class GameSession(
      * Searchable memory. A real core exposes the game's work RAM; MockCore only exposes its 8 KiB test
      * "save RAM" region, which is what the development build searches (clearly labelled).
      */
-    suspend fun readSearchMemory(): ByteArray? = runtime.onCore { s ->
-        s.readMemory(MemoryRegion.WORK_RAM, 0, 256 * 1024) ?: s.readMemory(MemoryRegion.SAVE_RAM, 0, s.saveRam()?.size ?: 0)
-    }
+    suspend fun readSearchMemory(): ByteArray? = runtime.onCore { s -> CheatSearch.read(platform, s) }
 
     fun close() {
         scope.cancel()
@@ -728,7 +768,7 @@ class GameSession(
 }
 
 /** D-133: ids of cores whose save states carry (and on load replace) the cartridge save memory. */
-internal val STATE_CARRIES_SAV = setOf("melonds")
+internal val STATE_CARRIES_SAV = setOf("melonds", "fc")
 
 /** Device-test hooks (never set by the app). P6 §8.3: hold a load "in progress" long enough to send backs at it. */
 object SessionProbe { @Volatile var loadDelayMs = 0L }

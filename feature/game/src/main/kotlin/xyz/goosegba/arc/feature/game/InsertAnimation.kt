@@ -216,6 +216,7 @@ const val INSERT_CART_WIDTH_PORT = 0.30f
  * the wide GBA cartridge is shorter, so it shows a little more to keep its label readable.
  */
 fun insertExposure(p: Platform): Float = when (p.filterGroup) {
+    Platform.FC -> 0.32f
     Platform.GBA -> 0.34f
     else -> 0.30f
 }

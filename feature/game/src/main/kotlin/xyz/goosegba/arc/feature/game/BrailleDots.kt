@@ -82,24 +82,37 @@ internal object BrailleDots {
 
     fun detect(image: AssistImage): List<Line> = locate(image).map { it.line }
 
+    // A new set of full-screen buffers every tick costs multiple MiB per
+    // second. Keep only per-thread scratch space. Never retain game images.
+    private class Scratch(val width: Int, height: Int) {
+        val grey = ByteArray(width * height)
+        val mask = BooleanArray(grey.size)
+        val queue = IntArray(((width + 1) / 2) * 2 * height)
+    }
+    private val scratch = ThreadLocal<Scratch>()
+
     private fun locate(image: AssistImage): List<Match> {
         val w = image.width
         val h = image.height
         if (w !in 5..1024 || h !in 3..1024 || image.argb.size != w * h) return emptyList()
         val histogram = IntArray(256)
-        val grey = ByteArray(image.argb.size) { i ->
+        val buffers = scratch.get()?.takeIf { it.width == w && it.grey.size == image.argb.size }
+            ?: Scratch(w, h).also { scratch.set(it) }
+        val grey = buffers.grey
+        for (i in grey.indices) {
             val p = image.argb[i]
             val v = (3 * (p shr 16 and 255) + 6 * (p shr 8 and 255) + (p and 255)) / 10
             histogram[v]++
-            v.toByte()
+            grey[i] = v.toByte()
         }
-        val mask = BooleanArray(grey.size)
-        val queue = IntArray(grey.size)
+        val mask = buffers.mask
+        // Two endpoints for each ink run. Alternating pixels give the maximum.
+        val queue = buffers.queue
         val candidates = mutableListOf<Match>()
         // Try the most frequent flat backgrounds independently (light and dark panels can coexist).
-        repeat(4) {
+        for (pass in 0 until 4) {
             val paper = histogram.indices.maxBy { histogram[it] }
-            if (histogram[paper] * 100 < grey.size) return@repeat
+            if (histogram[paper] * 100 < grey.size) break
             histogram.fill(0, maxOf(0, paper - 20), minOf(256, paper + 21))
             for (i in grey.indices) mask[i] = abs((grey[i].toInt() and 255) - paper) >= 36
             val dots = components(w, grey, paper, mask, queue)
@@ -117,33 +130,47 @@ internal object BrailleDots {
     private fun PxRect.intersects(r: PxRect) =
         left < r.right && top < r.bottom && right > r.left && bottom > r.top
 
-    // Eight-connected ink keeps the diagonal corners of a pixel circle in one component.
+    // Queue horizontal runs, not individual pixels. Widen the adjacent row by
+    // one pixel on each side to preserve diagonal (eight-connected) ink.
     private fun components(w: Int, grey: ByteArray, paper: Int, mask: BooleanArray, queue: IntArray): List<Dot> {
         val result = mutableListOf<Dot>()
+        var tail = 0
+        fun consume(i: Int): Int {
+            val row = i - i % w
+            var l = i
+            var r = i + 1
+            while (l > row && mask[l - 1]) l--
+            while (r < row + w && mask[r]) r++
+            mask.fill(false, l, r)
+            queue[tail++] = l
+            queue[tail++] = r
+            return r
+        }
         for (start in mask.indices) {
             if (!mask[start]) continue
-            mask[start] = false
-            queue[0] = start
+            tail = 0
+            consume(start)
             var head = 0
-            var count = 1
+            var count = 0
             var left = w
             var right = 0
             val top = start / w
             var bottom = top
-            while (head < count) {
-                val i = queue[head++]
-                val x = i % w
+            while (head < tail) {
+                val l = queue[head++]
+                val r = queue[head++]
+                val y = l / w
+                val x = l - y * w
+                count += r - l
                 left = minOf(left, x)
-                right = maxOf(right, x + 1)
-                bottom = maxOf(bottom, i / w + 1)
-                for (row in i - w..i + w step w) {
-                    if (row !in mask.indices) continue
-                    for (j in row - minOf(x, 1)..row + minOf(w - 1 - x, 1)) {
-                        if (mask[j]) {
-                            mask[j] = false
-                            queue[count++] = j
-                        }
-                    }
+                right = maxOf(right, r - y * w)
+                bottom = maxOf(bottom, y + 1)
+                val begin = maxOf(y * w, l - 1)
+                val end = minOf((y + 1) * w, r + 1)
+                for (dy in -w..w step (2 * w)) {
+                    var i = begin + dy
+                    if (i !in mask.indices) continue
+                    while (i < end + dy) i = if (mask[i]) consume(i) else i + 1
                 }
             }
             val dx = right - left

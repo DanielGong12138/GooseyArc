@@ -28,8 +28,9 @@ class MainActivity : AppCompatActivity() {
         override fun onInputDeviceRemoved(deviceId: Int) { padLog("removed", deviceId); hub.onDeviceGone(deviceId); hub.padRemoved(deviceId) }
         override fun onInputDeviceChanged(deviceId: Int) {
             padLog("changed", deviceId)
-            hub.onDeviceGone(deviceId)
-            if (hub.isPad(android.view.InputDevice.getDevice(deviceId))) hub.padAdded(deviceId) else hub.padRemoved(deviceId)
+            val stillPad = hub.isPad(android.view.InputDevice.getDevice(deviceId))
+            hub.onDeviceGone(deviceId, keepPort = stillPad)
+            if (stillPad) hub.padAdded(deviceId) else hub.padRemoved(deviceId)
         }
     }
     private val hub = xyz.goosegba.arc.core.datastore.GamepadHub

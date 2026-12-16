@@ -63,6 +63,8 @@ int open_core_library(const char* name, OpenedCore* out) {
             return kErrAbiMismatch;
         }
     }
+    void* checked = ext ? dlsym(lib, "ga_core_load_checked_fd") : nullptr;
+    out->load_checked = same_lib(checked) ? reinterpret_cast<ga_load_checked_fd_fn>(checked) : nullptr;
     out->v2 = ext;
     out->lib = lib;
     out->api = api;

@@ -56,6 +56,9 @@ void GBAMemoryInit(struct GBA* gba) {
 	gba->memory.wram = 0;
 	gba->memory.iwram = 0;
 	gba->memory.rom = 0;
+	gba->memory.linearRom[0] = NULL;
+	gba->memory.linearRom[1] = NULL;
+	gba->memory.linearWs2High = false;
 	gba->memory.romSize = 0;
 	gba->memory.romMask = 0;
 	gba->memory.hw.p = gba;
@@ -231,6 +234,13 @@ static void _analyzeForIdleLoop(struct GBA* gba, struct ARMCore* cpu, uint32_t a
 	}
 }
 
+// GooseyArc: ordinary carts mirror WS0. Expanded images can supply the
+// following 32 MiB windows independently. Preserve the 0x0E save aperture.
+static inline uint32_t* _cartWindow(struct GBAMemory* memory, uint32_t address) {
+	unsigned window = (address - BASE_CART1) / SIZE_CART0;
+	return window < 2 && memory->linearRom[window] ? memory->linearRom[window] : memory->rom;
+}
+
 static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
@@ -322,7 +332,7 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
 	case REGION_CART1_EX:
 	case REGION_CART2:
 	case REGION_CART2_EX:
-		cpu->memory.activeRegion = memory->rom;
+		cpu->memory.activeRegion = _cartWindow(memory, address);
 		cpu->memory.activeMask = memory->romMask;
 		if ((address & (SIZE_CART0 - 1)) < memory->romSize) {
 			break;
@@ -409,8 +419,11 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
 
 #define LOAD_CART \
 	wait += waitstatesRegion[address >> BASE_OFFSET]; \
-	if ((address & (SIZE_CART0 - 1)) < memory->romSize) { \
-		LOAD_32(value, address & (SIZE_CART0 - 4), memory->rom); \
+	if (address >= BASE_CART_SRAM) { \
+		/* A multi-register transfer can cross from WS2 into save memory. */ \
+		value = GBALoad32(cpu, address, NULL); \
+	} else if ((address & (SIZE_CART0 - 1)) < memory->romSize) { \
+		LOAD_32(value, address & (SIZE_CART0 - 4), _cartWindow(memory, address)); \
 	} else if (memory->vfame.cartType) { \
 		value = GBAVFameGetPatternValue(address, 32); \
 	} else { \
@@ -575,7 +588,7 @@ uint32_t GBALoad16(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
 	case REGION_CART2:
 		wait = memory->waitstatesNonseq16[address >> BASE_OFFSET];
 		if ((address & (SIZE_CART0 - 1)) < memory->romSize) {
-			LOAD_16(value, address & (SIZE_CART0 - 2), memory->rom);
+			LOAD_16(value, address & (SIZE_CART0 - 2), _cartWindow(memory, address));
 		} else if (memory->vfame.cartType) {
 			value = GBAVFameGetPatternValue(address, 16);
 		} else if ((address & (SIZE_CART0 - 1)) >= AGB_PRINT_BASE) {
@@ -595,12 +608,13 @@ uint32_t GBALoad16(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
 		break;
 	case REGION_CART2_EX:
 		wait = memory->waitstatesNonseq16[address >> BASE_OFFSET];
-		if (memory->savedata.type == SAVEDATA_EEPROM || memory->savedata.type == SAVEDATA_EEPROM512) {
+		if ((memory->savedata.type == SAVEDATA_EEPROM || memory->savedata.type == SAVEDATA_EEPROM512) &&
+		    GBAMemoryEepromPort(memory, address)) {
 			value = GBASavedataReadEEPROM(&memory->savedata);
 		} else if ((address & 0x0DFC0000) >= 0x0DF80000 && memory->hw.devices & HW_EREADER) {
 			value = GBACartEReaderRead(&memory->ereader, address);
 		} else if ((address & (SIZE_CART0 - 1)) < memory->romSize) {
-			LOAD_16(value, address & (SIZE_CART0 - 2), memory->rom);
+			LOAD_16(value, address & (SIZE_CART0 - 2), _cartWindow(memory, address));
 		} else if (memory->vfame.cartType) {
 			value = GBAVFameGetPatternValue(address, 16);
 		} else {
@@ -691,7 +705,7 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
 	case REGION_CART2_EX:
 		wait = memory->waitstatesNonseq16[address >> BASE_OFFSET];
 		if ((address & (SIZE_CART0 - 1)) < memory->romSize) {
-			value = ((uint8_t*) memory->rom)[address & (SIZE_CART0 - 1)];
+			value = ((uint8_t*) _cartWindow(memory, address))[address & (SIZE_CART0 - 1)];
 		} else if (memory->vfame.cartType) {
 			value = GBAVFameGetPatternValue(address, 8);
 		} else {
@@ -974,6 +988,8 @@ void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycle
 	case REGION_CART2_EX:
 		if ((address & 0x0DFC0000) >= 0x0DF80000 && memory->hw.devices & HW_EREADER) {
 			GBACartEReaderWrite(&memory->ereader, address, value);
+			break;
+		} else if (!GBAMemoryEepromPort(memory, address)) {
 			break;
 		} else if (memory->savedata.type == SAVEDATA_AUTODETECT) {
 			mLOG(GBA_MEM, INFO, "Detected EEPROM savegame");
@@ -1259,8 +1275,8 @@ void GBAPatch32(struct ARMCore* cpu, uint32_t address, int32_t value, int32_t* o
 			gba->memory.romSize = (address & (SIZE_CART0 - 4)) + 4;
 			gba->memory.romMask = toPow2(gba->memory.romSize) - 1;
 		}
-		LOAD_32(oldValue, address & (SIZE_CART0 - 4), gba->memory.rom);
-		STORE_32(value, address & (SIZE_CART0 - 4), gba->memory.rom);
+		LOAD_32(oldValue, address & (SIZE_CART0 - 4), _cartWindow(memory, address));
+		STORE_32(value, address & (SIZE_CART0 - 4), _cartWindow(memory, address));
 		break;
 	case REGION_CART_SRAM:
 	case REGION_CART_SRAM_MIRROR:
@@ -1329,8 +1345,8 @@ void GBAPatch16(struct ARMCore* cpu, uint32_t address, int16_t value, int16_t* o
 			gba->memory.romSize = (address & (SIZE_CART0 - 2)) + 2;
 			gba->memory.romMask = toPow2(gba->memory.romSize) - 1;
 		}
-		LOAD_16(oldValue, address & (SIZE_CART0 - 2), gba->memory.rom);
-		STORE_16(value, address & (SIZE_CART0 - 2), gba->memory.rom);
+		LOAD_16(oldValue, address & (SIZE_CART0 - 2), _cartWindow(memory, address));
+		STORE_16(value, address & (SIZE_CART0 - 2), _cartWindow(memory, address));
 		break;
 	case REGION_CART_SRAM:
 	case REGION_CART_SRAM_MIRROR:
@@ -1387,8 +1403,8 @@ void GBAPatch8(struct ARMCore* cpu, uint32_t address, int8_t value, int8_t* old)
 			gba->memory.romSize = (address & (SIZE_CART0 - 2)) + 2;
 			gba->memory.romMask = toPow2(gba->memory.romSize) - 1;
 		}
-		oldValue = ((int8_t*) memory->rom)[address & (SIZE_CART0 - 1)];
-		((int8_t*) memory->rom)[address & (SIZE_CART0 - 1)] = value;
+		oldValue = ((int8_t*) _cartWindow(memory, address))[address & (SIZE_CART0 - 1)];
+		((int8_t*) _cartWindow(memory, address))[address & (SIZE_CART0 - 1)] = value;
 		break;
 	case REGION_CART_SRAM:
 	case REGION_CART_SRAM_MIRROR:

@@ -10,7 +10,10 @@ import android.provider.OpenableColumns
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import xyz.goosegba.arc.core.database.GameDao
 import xyz.goosegba.arc.core.database.GameEntity
@@ -19,14 +22,20 @@ import xyz.goosegba.arc.core.database.ScanFolderEntity
 import xyz.goosegba.arc.core.model.ImportRejection
 import xyz.goosegba.arc.core.model.ImportRules
 import xyz.goosegba.arc.core.model.Platform
+import xyz.goosegba.arc.core.model.RomDigest
 import xyz.goosegba.arc.core.model.RomIdentify
 import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.SequenceInputStream
 import java.nio.charset.Charset
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -37,7 +46,7 @@ data class ImportReport(
     val added: List<Added>,
     val already: List<String>,
     val failed: List<Failed>,
-    /** F-IMP-06: GBA files whose bytes past 64 MiB hold real data (only the first 64 MiB are used). */
+    /** GBA files with data in the third 32 MiB window. */
     val tailData: List<String> = emptyList(),
     /** Folder rescans: games the user removed on purpose and that were therefore not re-added. */
     val skippedRemoved: Int = 0,
@@ -53,7 +62,7 @@ data class ImportReport(
  * - Files the user picked are read **in place** when a long-lived read grant can be taken; otherwise
  *   (chat-app temporary files, archives, too many grants) a copy is made in the app's private
  *   storage and only that copy is ever deleted again. The user's own files are never modified or deleted.
- * - Identity = SHA-256 of the ROM content (GBA: first 64 MiB), so a renamed file is the same game and
+ * - Identity = SHA-256 of the entire ROM content, so a renamed file is the same game and
  *   a game removed earlier gets its favourite / cover / saves back on re-import (F-IMP-05, F-LIB-13).
  * - Folder scans accept only files whose cartridge header is recognised (F-IMP-02).
  * - Safety (UI batch 3 follow-up): archive entries are never written under their own names (no path
@@ -63,7 +72,8 @@ data class ImportReport(
  *   complete, and a failed database write removes the copy again; cancelling stops between buffers and
  *   leaves no temporary or half-written files.
  */
-class RomImporter(private val context: Context, private val dao: GameDao) {
+class RomImporter(private val context: Context, private val dao: GameDao, private val fcEnabled: Boolean = false) {
+    private val gameExtensions = RomIdentify.gameExtensions(fcEnabled)
     private val resolver: ContentResolver = context.contentResolver
     private val romDir = File(context.filesDir, "roms").apply { mkdirs() }
 
@@ -76,9 +86,14 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
     private val tmpDir = File(context.cacheDir, "import").apply { mkdirs() }
 
     init {
-        // Leftovers of an import interrupted by a crash or a killed process.
-        cleanTmp()
-        romDir.listFiles { f -> f.name.endsWith(PART) }?.forEach { it.delete() }
+        // Sweep only importer-owned leftovers, once before the first import in this process.
+        // Constructing another importer while a scan is running must not remove its files.
+        synchronized(swept) {
+            if (swept.add(tmpDir)) {
+                tmpDir.listFiles()?.filter { it.isFile && archiveTemp.matches(it.name) }?.forEach { it.delete() }
+                romDir.listFiles()?.filter { it.isFile && copyTemp.matches(it.name) }?.forEach { it.delete() }
+            }
+        }
     }
 
     /** Single or multiple files from the system picker. A user-chosen file always comes back, even if it was removed before. */
@@ -155,8 +170,6 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
         } catch (e: CancellationException) {
             sink?.partial = snapshot(cancelled = true)
             throw e
-        } finally {
-            cleanTmp()
         }
         return snapshot()
     }
@@ -164,6 +177,12 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
     /** Per-file context: cancellation + flags set while importing. */
     private class Ctx(val job: Job?, val respectRemoved: Boolean) {
         var tailData = false
+        private val scratch = mutableListOf<File>()
+        fun temp(dir: File, prefix: String, suffix: String): File {
+            if (!dir.isDirectory) dir.mkdirs()
+            return File.createTempFile(prefix, suffix, dir).also { scratch.add(it) }
+        }
+        fun release() { scratch.forEach { it.delete() } }
         fun check() { if (job?.isActive == false) throw CancellationException() }
     }
 
@@ -185,7 +204,7 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
             when (ext) {
                 "zip" -> importZip(s.uri, name, trustExtension, ctx)
                 "gz" -> importGz(s.uri, name, trustExtension, ctx)
-                else -> importPlain(s, name, ext, trustExtension, ctx)
+                else -> importPlain(s.copy(size = size), name, ext, trustExtension, ctx)
             }
         } catch (e: CancellationException) {
             throw e
@@ -210,6 +229,9 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
             One.Failed(if (ext == "zip" || ext == "gz") ImportRejection.ARCHIVE_UNREADABLE else ImportRejection.READ_FAILED)
         } catch (e: RuntimeException) {
             if (ext == "zip" || ext == "gz") One.Failed(ImportRejection.ARCHIVE_UNREADABLE) else throw e
+        } finally {
+            // Also runs for duplicates, intentionally removed games, corrupt archives and cancellation.
+            ctx.release()
         }
     }
 
@@ -218,31 +240,64 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
         e.message?.let { it.contains("entry path", ignoreCase = true) || it.contains("path traversal", ignoreCase = true) } == true
 
     private suspend fun importPlain(s: Source, name: String, ext: String?, trustExtension: Boolean, ctx: Ctx): One {
-        val header = resolver.openInputStream(s.uri)?.use { readUpTo(it, RomIdentify.HEADER_BYTES) } ?: return One.Failed(ImportRejection.READ_FAILED)
-        val size = if (s.size >= 0) s.size else querySize(s.uri).takeIf { it >= 0 } ?: countBytes(s.uri, ctx)
+        var fc: ByteArray? = null
+        val header = resolver.openInputStream(s.uri)?.use { input ->
+            val h = readUpTo(input, RomIdentify.HEADER_BYTES)
+            if (ext == "nes" || RomIdentify.hasFcMagic(h)) {
+                if (!fcEnabled) return One.Failed(ImportRejection.INVALID)
+                fc = RomIdentify.readFc(SequenceInputStream(h.inputStream(), input), s.size, ctx::check)
+                    ?: return One.Failed(ImportRejection.INVALID)
+            }
+            h
+        } ?: return One.Failed(ImportRejection.READ_FAILED)
+        val size = fc?.size?.toLong() ?: s.size.takeIf { it >= 0 } ?: countBytes(s.uri, ctx)
         if (size < ImportRules.MIN_BYTES) return One.Failed(ImportRejection.TOO_SMALL)
-        val id = RomIdentify.identify(header, size, ext, trustExtension) ?: return One.Failed(ImportRejection.INVALID)
-        if (size > ImportRules.maxBytes(id.platform)) return One.Failed(ImportRejection.TOO_LARGE)
-        val hash = resolver.openInputStream(s.uri)?.use { sha256(it, id.platform, ctx) } ?: return One.Failed(ImportRejection.READ_FAILED)
-        precheckLibrary(hash, ctx)?.let { return it }
-
-        // In place when a long-lived grant exists or can be taken; otherwise copy (F-IMP-01).
-        val inPlace = s.fromTree || takeGrant(s.uri)
-        val (source, owned) = if (inPlace) s.uri.toString() to false else {
-            publicCopy?.invoke(id.platform, name, size) { resolver.openInputStream(s.uri) ?: throw IOException("cannot read") }
-                ?.let { return insert(hash, name, id.platform, id.gameCode, size, it, owned = false) }
-            if (romDir.usableSpace < size + SPACE_MARGIN) return One.Failed(ImportRejection.NO_SPACE)
-            val dst = File(romDir, "$hash.${ext ?: extFor(id.platform)}")
-            resolver.openInputStream(s.uri)?.use { copyAtomically(it, dst, size + 1, ctx) } ?: return One.Failed(ImportRejection.READ_FAILED)
-            dst.absolutePath to true
+        val id = RomIdentify.identify(header, size, ext, trustExtension, fcEnabled) ?: return One.Failed(ImportRejection.INVALID)
+        if (size > ImportRules.maxBytes(id.platform, header)) return One.Failed(ImportRejection.TOO_LARGE)
+        fun open() = fc?.inputStream() ?: resolver.openInputStream(s.uri) ?: throw IOException("cannot read")
+        val digest = open().use { input ->
+            // A document can change between header detection and hashing, even at the same length.
+            if (!readUpTo(input, header.size).contentEquals(header)) throw IOException("ROM header changed")
+            RomDigest.read(SequenceInputStream(header.inputStream(), input), id.platform, size, ctx::check)
         }
-        return insert(hash, name, id.platform, id.gameCode, size, source, owned)
+        return commit(digest, ctx) { hash ->
+            // In place when a long-lived grant exists or can be taken; otherwise copy (F-IMP-01).
+            if (s.fromTree || takeGrant(s.uri)) {
+                return@commit insert(hash, name, id.platform, id.gameCode, size, s.uri.toString(), owned = false)
+            }
+            // FC is already a frozen image. A reopened document must still match the full hash,
+            // not the library key (which may be the historical 64 MiB prefix).
+            fun copySource(): InputStream = if (fc != null) open() else CheckedCopy(open(), size, digest.full, ctx)
+            publicCopy?.invoke(id.platform, name, size, ::copySource)
+                ?.let { return@commit insert(hash, name, id.platform, id.gameCode, size, it, owned = false) }
+            val dst = privateTarget(hash, ext, id.platform)
+            copySource().use { copyAtomically(it, dst, size, ctx) }
+            insert(hash, name, id.platform, id.gameCode, size, dst.absolutePath, owned = true)
+        }
+    }
+
+    /** Fail before either writer can publish its temporary file. No extra pass over the ROM. */
+    private class CheckedCopy(input: InputStream, private var remaining: Long, private val expected: String, private val ctx: Ctx) :
+        DigestInputStream(input, MessageDigest.getInstance("SHA-256")) {
+        override fun read(): Int = super.read().also { verify(if (it < 0) -1 else 1) }
+        override fun read(bytes: ByteArray, off: Int, len: Int): Int =
+            super.read(bytes, off, len).also { if (len > 0) verify(it) }
+
+        private fun verify(n: Int) {
+            ctx.check()
+            if (n < 0 && remaining == 0L) return
+            if (n <= 0) throw IOException("short ROM copy")
+            remaining -= n
+            if (remaining < 0) throw TooLarge()
+            if (remaining == 0L && messageDigest.digest().joinToString("") { "%02x".format(it) } != expected)
+                throw IOException("ROM changed during copy")
+        }
     }
 
     private suspend fun importZip(uri: Uri, name: String, trustExtension: Boolean, ctx: Ctx): One {
         // A fresh name per archive: ZipFile caches central directories by path + time stamp.
-        val zipTmp = File(tmpDir, "in-${System.nanoTime()}.zip")
-        resolver.openInputStream(uri)?.use { copyLimited(it, zipTmp, MAX_EXTRACT_BYTES, ctx) } ?: return One.Failed(ImportRejection.READ_FAILED)
+        val zipTmp = ctx.temp(tmpDir, "in-", ".zip")
+        resolver.openInputStream(uri)?.use { copyLimited(it, zipTmp, MAX_ZIP_BYTES, ctx) } ?: return One.Failed(ImportRejection.READ_FAILED)
         val zf = openZip(zipTmp) ?: return One.Failed(ImportRejection.ZIP_NAME_UNREADABLE)
         zf.use { z ->
             val all = z.entries()
@@ -254,17 +309,39 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
                 if (!e.isDirectory) entries += e
                 if (entries.size > MAX_ZIP_ENTRIES) return One.Failed(ImportRejection.ARCHIVE_UNREADABLE)
             }
-            if (entries.isEmpty()) return One.Failed(ImportRejection.ZIP_NO_GAME)
-            // A file with a game extension first; otherwise the largest file (F-IMP-03).
-            val entry = entries.firstOrNull { ImportRules.extension(ImportRules.entryFileName(it.name)) in RomIdentify.gameExtensions }
-                ?: entries.maxBy { it.size }
-            // Declared size is only a hint (it can lie); the copy below enforces the real limit.
-            if (entry.size > MAX_EXTRACT_BYTES) return One.Failed(ImportRejection.ARCHIVE_TOO_LARGE)
+            // Prefer a game extension, then the largest eligible file (F-IMP-03/04).
+            var candidate: java.util.zip.ZipEntry? = null
+            for (e in entries) {
+                val fileName = ImportRules.entryFileName(e.name)
+                // A save or patch can also pass the one-byte GB checksum by chance.
+                // Check the name only. Keep the size check on the extracted bytes.
+                if (ImportRules.precheck(fileName, -1L) != null) continue
+                // macOS metadata can precede its ROM and share its extension. Require
+                // AppleDouble magic (RFC 1740) so a genuine ._name.gba remains usable.
+                if (e.name.substringAfterLast('/').substringAfterLast('\\').startsWith("._")) {
+                    ctx.check()
+                    val magic = z.getInputStream(e).use { readUpTo(it, 4) }
+                    if (magic.contentEquals(byteArrayOf(0, 5, 0x16, 7))) continue
+                }
+                if (ImportRules.extension(fileName) in gameExtensions) {
+                    candidate = e
+                    break
+                }
+                if (candidate == null || e.size > candidate.size) candidate = e
+            }
+            val entry = candidate ?: return One.Failed(ImportRejection.ZIP_NO_GAME)
             val innerName = ImportRules.entryFileName(entry.name)
             val innerExt = ImportRules.extension(innerName)
-            val out = File(tmpDir, "inner-${System.nanoTime()}.bin") // never the entry's own path (no traversal)
+            // Declared size is only a hint (it can lie); the copy below enforces the real limit.
+            val limit = if (innerExt == "nes") Platform.FC_MAX_BYTES else MAX_EXTRACT_BYTES
+            if (entry.size > limit) return One.Failed(ImportRejection.ARCHIVE_TOO_LARGE)
+            val out = ctx.temp(tmpDir, "inner-", ".bin") // never the entry's own path (no traversal)
             try {
-                z.getInputStream(entry).use { copyLimited(it, out, MAX_EXTRACT_BYTES, ctx) }
+                val crc = java.util.zip.CRC32()
+                java.util.zip.CheckedInputStream(z.getInputStream(entry), crc).use { copyLimited(it, out, limit, ctx) }
+                if ((entry.size >= 0 && out.length() != entry.size) || (entry.crc >= 0 && crc.value != entry.crc)) {
+                    return One.Failed(ImportRejection.ARCHIVE_UNREADABLE)
+                }
             } catch (e: TooLarge) {
                 return One.Failed(ImportRejection.ARCHIVE_TOO_LARGE)
             }
@@ -273,39 +350,59 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
     }
 
     private suspend fun importGz(uri: Uri, name: String, trustExtension: Boolean, ctx: Ctx): One {
-        val out = File(tmpDir, "inner-${System.nanoTime()}.bin")
+        val innerName = name.dropLast(3)
+        ImportRules.precheck(innerName, -1L)?.let { return One.Failed(it) }
+        val innerExt = ImportRules.extension(innerName)
+        val limit = if (innerExt == "nes") Platform.FC_MAX_BYTES else MAX_EXTRACT_BYTES
+        val out = ctx.temp(tmpDir, "inner-", ".bin")
         try {
-            resolver.openInputStream(uri)?.use { GZIPInputStream(it).use { gz -> copyLimited(gz, out, MAX_EXTRACT_BYTES, ctx) } } ?: return One.Failed(ImportRejection.READ_FAILED)
+            resolver.openInputStream(uri)?.use { GZIPInputStream(it).use { gz -> copyLimited(gz, out, limit, ctx) } } ?: return One.Failed(ImportRejection.READ_FAILED)
         } catch (e: TooLarge) {
             return One.Failed(ImportRejection.ARCHIVE_TOO_LARGE)
         }
-        val innerName = name.dropLast(3)
-        return importExtracted(out, innerName, ImportRules.extension(innerName), name, trustExtension, ctx)
+        return importExtracted(out, innerName, innerExt, name, trustExtension, ctx)
     }
 
     /** Archives are always copied into app storage (the ROM has to exist uncompressed). */
     private suspend fun importExtracted(file: File, innerName: String, innerExt: String?, outerName: String, trustExtension: Boolean, ctx: Ctx): One {
         val size = file.length()
         // An archive whose only content is not a game file reports "no game inside" (F-IMP-04).
-        val gameNamed = innerExt in RomIdentify.gameExtensions
+        val gameNamed = innerExt in gameExtensions
         if (size < ImportRules.MIN_BYTES) return One.Failed(if (gameNamed) ImportRejection.TOO_SMALL else ImportRejection.ZIP_NO_GAME)
         val header = file.inputStream().use { readUpTo(it, RomIdentify.HEADER_BYTES) }
-        val id = RomIdentify.identify(header, size, innerExt, trustExtension)
+        val id = RomIdentify.identify(header, size, innerExt, trustExtension, fcEnabled)
             ?: return One.Failed(if (gameNamed) ImportRejection.INVALID else ImportRejection.ZIP_NO_GAME)
-        if (size > ImportRules.maxBytes(id.platform)) return One.Failed(ImportRejection.TOO_LARGE)
-        val hash = file.inputStream().use { sha256(it, id.platform, ctx) }
-        precheckLibrary(hash, ctx)?.let { return it }
-        val title = ImportRules.titleOf(if (gameNamed) innerName else outerName)
-        val publicName = if (gameNamed) innerName else "$title.${extFor(id.platform)}"
-        publicCopy?.invoke(id.platform, publicName, size) { file.inputStream() }
-            ?.let { file.delete(); return insert(hash, title, id.platform, id.gameCode, size, it, owned = false, fileName = outerName) }
-        if (romDir.usableSpace < size + SPACE_MARGIN) return One.Failed(ImportRejection.NO_SPACE)
-        val dst = File(romDir, "$hash.${innerExt?.takeIf { it in RomIdentify.gameExtensions } ?: extFor(id.platform)}")
-        if (!file.renameTo(dst)) {
-            file.inputStream().use { copyAtomically(it, dst, size + 1, ctx) }
-            file.delete()
+        if (size > ImportRules.maxBytes(id.platform, header)) return One.Failed(ImportRejection.TOO_LARGE)
+        val digest = file.inputStream().use { RomDigest.read(it, id.platform, size, ctx::check) }
+        return commit(digest, ctx) { hash ->
+            val title = ImportRules.titleOf(if (gameNamed) innerName else outerName)
+            val publicName = if (gameNamed) innerName else "$title.${extFor(id.platform)}"
+            publicCopy?.invoke(id.platform, publicName, size) { file.inputStream() }
+                ?.let { return@commit insert(hash, title, id.platform, id.gameCode, size, it, owned = false, fileName = outerName) }
+            // The complete image is already on disk. Only a failed move needs another ROM's worth of space.
+            if (romDir.usableSpace < SPACE_MARGIN) throw NoSpace()
+            val dst = privateTarget(hash, innerExt, id.platform)
+            if (!file.renameTo(dst)) file.inputStream().use { copyAtomically(it, dst, size, ctx) }
+            insert(hash, title, id.platform, id.gameCode, size, dst.absolutePath, owned = true, fileName = outerName)
         }
-        return insert(hash, title, id.platform, id.gameCode, size, dst.absolutePath, owned = true, fileName = outerName)
+    }
+
+    // Extraction and hashing may overlap. Serialize the duplicate check through file and database publication.
+    private suspend inline fun commit(digest: RomDigest, ctx: Ctx, add: (String) -> One): One =
+        commitMutex.withLock {
+            ctx.check()
+            val hash = storageId(digest, ctx)
+            precheckLibrary(hash, ctx) ?: add(hash)
+        }
+
+    private fun privateTarget(hash: String, extension: String?, platform: Platform): File {
+        val ext = extension?.takeIf { it in gameExtensions } ?: extFor(platform)
+        var target = File(romDir, "$hash.$ext")
+        // A prior file may be orphaned or still referenced outside this database. Never replace it.
+        while (Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            target = File(romDir, "$hash.${UUID.randomUUID()}.$ext")
+        }
+        return target
     }
 
     /** Already in the library / removed on purpose (automatic rescans only) / library full. */
@@ -328,8 +425,10 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
             // A manual re-import lifts an earlier "removed by the user" mark.
             dao.prefs(hash)?.takeIf { it.removedByUser }?.let { dao.upsertPrefs(it.copy(removedByUser = false)) }
         } catch (e: Exception) {
-            // Keep database and files consistent: no library row → no orphaned copy.
-            if (owned) File(source).delete()
+            // Cancellation or a preferences failure can happen after the game row was committed.
+            if (owned && withContext(NonCancellable) { runCatching { dao.game(hash) == null }.getOrDefault(false) }) {
+                File(source).delete()
+            }
             if (e is CancellationException) throw e
             return One.Failed(ImportRejection.READ_FAILED)
         }
@@ -385,7 +484,7 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
                         walk(id, depth + 1)
                     } else {
                         val ext = ImportRules.extension(name)
-                        if (ext in RomIdentify.gameExtensions || ext in RomIdentify.archiveExtensions) {
+                        if (ext in gameExtensions || ext in RomIdentify.archiveExtensions) {
                             out += Source(DocumentsContract.buildDocumentUriUsingTree(tree, id), name, fromTree = true, size = if (c.isNull(3)) -1 else c.getLong(3))
                         }
                     }
@@ -411,7 +510,13 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
     private fun countBytes(uri: Uri, ctx: Ctx): Long = resolver.openInputStream(uri)?.use { s ->
         val buf = ByteArray(BUF)
         var n = 0L
-        while (true) { ctx.check(); val r = s.read(buf); if (r < 0) break; n += r }
+        while (n <= MAX_EXTRACT_BYTES) {
+            ctx.check()
+            val r = s.read(buf)
+            if (r < 0) break
+            if (r == 0) throw IOException("stalled ROM stream")
+            n += r
+        }
         n
     } ?: -1
 
@@ -449,93 +554,91 @@ class RomImporter(private val context: Context, private val dao: GameDao) {
     private fun readUpTo(s: InputStream, n: Int): ByteArray {
         val buf = ByteArray(n)
         var off = 0
-        while (off < n) { val r = s.read(buf, off, n - off); if (r < 0) break; off += r }
+        while (off < n) {
+            val r = s.read(buf, off, n - off)
+            if (r < 0) break
+            if (r == 0) throw IOException("stalled ROM header")
+            off += r
+        }
         return buf.copyOf(off)
     }
 
-    /**
-     * Streaming SHA-256 of the content; GBA only the first 64 MiB (F-IMP-06). For GBA the rest is still
-     * read to find out whether it is only 0x00 / 0xFF padding ([Ctx.tailData]).
-     */
-    private fun sha256(s: InputStream, platform: Platform, ctx: Ctx): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        val gba = platform == Platform.GBA || platform == Platform.GBA_EXTENDED
-        val limit = if (gba) Platform.GBA_EXTENDED_MAX_BYTES else Long.MAX_VALUE
-        val buf = ByteArray(BUF)
-        var total = 0L
-        while (total < limit) {
-            ctx.check()
-            val r = s.read(buf, 0, minOf(buf.size.toLong(), limit - total).toInt())
-            if (r < 0) break
-            md.update(buf, 0, r)
-            total += r
+    private suspend fun storageId(digest: RomDigest, ctx: Ctx): String {
+        ctx.tailData = digest.tailData
+        val key = digest.legacy ?: if (digest.exact64) digest.full else return digest.full
+        if (digest.legacy != null && (dao.game(digest.full) != null || dao.prefs(digest.full) != null)) return digest.full
+        val old = dao.game(key)
+        if (old != null) GbaSaveIds.remember(context, old, removing = false, check = ctx::check)
+        val owner = GbaSaveIds.owner(context, key)
+        // An unavailable larger source must never lend its old save directory to its exact prefix.
+        if (digest.exact64 && owner == null &&
+            (old != null && old.sizeBytes > RomDigest.PREFIX || old == null && dao.prefs(key) != null)
+        ) return digest.storageId("")
+        return digest.storageId(owner)
+    }
+
+    suspend fun rememberBeforeRemoval(entries: List<GameEntity>) = withContext(Dispatchers.IO) {
+        val job = currentCoroutineContext()[Job]
+        for (entry in entries) GbaSaveIds.remember(context, entry, removing = true) {
+            if (job?.isActive == false) throw CancellationException()
         }
-        if (gba && total >= limit) {
-            while (true) {
-                ctx.check()
-                val r = s.read(buf)
-                if (r < 0) break
-                if (!ImportRules.isPadding(buf, r)) { ctx.tailData = true; break }
-            }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** Copies at most [limit] bytes; checks cancellation per buffer and free space every 8 MiB. */
     private fun copyLimited(s: InputStream, dst: File, limit: Long, ctx: Ctx) {
-        dst.parentFile?.mkdirs()
-        var ok = false
-        try {
-            FileOutputStream(dst).use { out ->
-                val buf = ByteArray(BUF)
-                var total = 0L
-                var sinceCheck = 0L
-                while (true) {
-                    ctx.check()
-                    val r = s.read(buf)
-                    if (r < 0) break
-                    total += r
-                    if (total > limit) throw TooLarge()
-                    sinceCheck += r
-                    if (sinceCheck >= SPACE_CHECK_EVERY) {
-                        sinceCheck = 0
-                        if (dst.parentFile!!.usableSpace < SPACE_MARGIN) throw NoSpace()
-                    }
-                    out.write(buf, 0, r)
+        FileOutputStream(dst).use { out ->
+            val buf = ByteArray(BUF)
+            var total = 0L
+            var sinceCheck = 0L
+            while (true) {
+                ctx.check()
+                val r = s.read(buf)
+                if (r < 0) break
+                if (r == 0) throw IOException("stalled archive stream")
+                total += r
+                if (total > limit) throw TooLarge()
+                sinceCheck += r
+                if (sinceCheck >= SPACE_CHECK_EVERY) {
+                    sinceCheck = 0
+                    if (dst.parentFile!!.usableSpace < SPACE_MARGIN) throw NoSpace()
                 }
+                out.write(buf, 0, r)
             }
-            ok = true
-        } finally {
-            if (!ok) dst.delete()
         }
     }
 
-    /** Writes to "<name>.part" and renames when complete: a final name never holds half a file. */
+    /** Only an actual copy requires additional space for the entire ROM. */
     private fun copyAtomically(s: InputStream, dst: File, limit: Long, ctx: Ctx) {
-        val part = File(dst.parentFile, dst.name + PART)
+        if (romDir.usableSpace < limit + SPACE_MARGIN) throw NoSpace()
+        val part = ctx.temp(romDir, "copy-", ".part")
         copyLimited(s, part, limit, ctx)
-        if (!part.renameTo(dst)) { part.delete(); throw IOException("rename failed") }
+        if (part.length() != limit) throw IOException("short ROM copy")
+        if (!part.renameTo(dst)) throw IOException("rename failed")
     }
 
     private fun isNoSpace(e: IOException) = e.message?.contains("ENOSPC") == true || e.message?.contains("No space", ignoreCase = true) == true
 
     private fun extFor(p: Platform) = when (p) {
+        Platform.FC -> "nes"
         Platform.GB -> "gb"
         Platform.GBC -> "gbc"
         Platform.NDS -> "nds"
         else -> "gba"
     }
 
-    private fun cleanTmp() { tmpDir.listFiles()?.forEach { it.delete() } }
-
     companion object {
+        private val commitMutex = Mutex()
+        private val swept = mutableSetOf<File>()
+        private val archiveTemp = Regex("""in--?\d+\.zip|inner--?\d+\.bin""")
+        private val copyTemp = Regex("""copy--?\d+\.part|[0-9a-f]{64}\.[a-z0-9]{1,8}\.part""")
         private const val SPACE_MARGIN = 16L shl 20
         private const val SPACE_CHECK_EVERY = 8L shl 20
         private const val MAX_GRANTS = 400
         private const val BUF = 1 shl 16
-        private const val PART = ".part"
         /** Largest uncompressed content taken from an archive: the NDS limit (1 GiB). */
         const val MAX_EXTRACT_BYTES: Long = Platform.NDS_MAX_BYTES
+        // A STORED maximum-size ROM also needs its ZIP headers and central directory.
+        private const val MAX_ZIP_BYTES = MAX_EXTRACT_BYTES + (16L shl 20)
         const val MAX_ZIP_ENTRIES = 10_000
     }
 }

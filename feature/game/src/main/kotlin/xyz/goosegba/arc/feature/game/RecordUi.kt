@@ -7,6 +7,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -78,7 +79,7 @@ class RecordControl(val recorder: GameRecorder, private val begin: () -> RecFail
 @Composable
 fun rememberRecording(
     settings: SettingsStore, runtime: GameRuntime, audio: GameAudio, contentId: String, title: String, platform: Platform,
-    filterNow: () -> Triple<DisplayFilter, Float, ColorAdjust>, onHint: (String) -> Unit,
+    filterNow: () -> Triple<DisplayFilter, Float, ColorAdjust>, imported: ImportedEffect? = null, onHint: (String) -> Unit,
 ): RecordControl {
     val ctx = LocalContext.current
     val source by settings.string(SettingKeys.recSource).collectAsState(SettingKeys.recSource.default)
@@ -91,6 +92,7 @@ fun rememberRecording(
     val wantedNow by rememberUpdatedState(wanted)
     val hintNow by rememberUpdatedState(onHint)
     val filter by rememberUpdatedState(filterNow)
+    val currentEffect by rememberUpdatedState(imported)
     val recorder = remember(runtime) { GameRecorder(DeviceEncoderCaps) }
     val control = remember(recorder) {
         RecordControl(recorder, begin = {
@@ -102,7 +104,7 @@ fun rememberRecording(
                 if (r == null) RecFailure.NO_ENCODER else {
                     val src = if (r.source == RecSource.FILTERED) {
                         val (f, s, adj) = filter()
-                        FilteredFrameSource(runtime, w, h, screens, r.scale, f, s, adj)
+                        FilteredFrameSource(runtime, w, h, screens, r.scale, f, s, adj, currentEffect, r.ndsLayout)
                     } else RawFrameSource(runtime, w, h, screens, r.scale)
                     recorder.start(r, src, audio, runtime.sampleRate, GameRecorder.Meta(contentId, title, platform)) { runtime.isPaused }
                 }
@@ -158,6 +160,7 @@ fun RecordingBadge(
     control: RecordControl, modifier: Modifier = Modifier, cfg: RecBadgeConfig = RecBadgeConfig(),
     obstacles: () -> List<PerfObstacle> = { emptyList() }, avoid: () -> List<AvoidArea> = { emptyList() },
     anchor: ((w: Float, pw: Float, ph: Float) -> Pair<Float, Float>)? = null,
+    protectStylus: Boolean = false,
 ) {
     val s by control.recorder.state.collectAsState()
     if (s !is RecState.Recording && s !is RecState.Finishing) return
@@ -167,21 +170,25 @@ fun RecordingBadge(
     val ctx = LocalContext.current
     BoxWithConstraints(modifier.fillMaxSize().testTag("recBadgeLayer")) {
         var size by remember { mutableStateOf(IntSize.Zero) }
-        var origin by remember { mutableStateOf(Offset.Zero) }
-        var live by remember { mutableStateOf(true) }
+        var origin by remember { mutableStateOf<Offset?>(null) }
+        var live by remember(protectStylus) { mutableStateOf(!protectStylus) }
+        val hit = LocalViewConfiguration.current.minimumTouchTargetSize
+        val minimum = maxOf(hit.width, hit.height, 48.dp).value * LocalDensity.current.density
         val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
         val density = LocalDensity.current.density
         val gap = 6f * density
         Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() })
         Row(
             Modifier.offset {
-                val o = origin
+                val o = origin ?: Offset.Zero
                 fun AvoidArea.local() = AvoidArea(l - o.x, t - o.y, r - o.x, b - o.y)
                 val pw = size.width * cfg.scale; val ph = size.height * cfg.scale
                 val obs = obstacles().map { PerfObstacle(it.area.local(), it.weight) }
                 val a = anchor?.invoke(w, pw, ph) ?: (w / 2 to ph / 2)
                 val (x, y) = RecBadgeMath.place(cfg, w, h, pw, ph, obs, avoid().map { it.local() }, a, 12f * density, gap)
-                val l = RecBadgeMath.buttonsLive(x, y, pw, ph, obs)
+                val l = if (protectStylus) {
+                    origin != null && RecBadgeMath.clearOfStylus(x, y, pw, ph, obs, minimum, cfg.scale)
+                } else RecBadgeMath.buttonsLive(x, y, pw, ph, obs)
                 if (l != live) live = l
                 RecBadgeStats.placed = "${x.roundToInt()},${y.roundToInt()},${pw.roundToInt()},${ph.roundToInt()};live=$l"
                 if (obs != RecBadgeStats.lastObs) {

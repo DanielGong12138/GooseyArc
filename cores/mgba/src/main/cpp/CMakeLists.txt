@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # libga_mgba.so: GooseyArc adapter (mgba_core.c, GPL-3.0-only) + upstream mGBA 0.10.5 sources (MPL-2.0,
-# third_party/mgba, unmodified) + the two upstream-bundled helpers it needs (blip_buf LGPL-2.1-or-later,
+# third_party/mgba, changes in UPSTREAM.md) + the two upstream-bundled helpers it needs (blip_buf LGPL-2.1-or-later,
 # inih BSD-3-Clause). Built with the project NDK; no other library, no BIOS, no ROM.
 cmake_minimum_required(VERSION 3.22.1)
 project(ga_mgba C)
@@ -45,7 +45,7 @@ add_library(ga_mgba SHARED mgba_core.c version.c ${MGBA_SRC})
 target_include_directories(ga_mgba PRIVATE ${GA_ROOT}/engine/abi/include ${M}/include ${M}/src ${M}/src/third-party/inih)
 target_compile_definitions(ga_mgba PRIVATE GA_LOCAL_LINK M_CORE_GB M_CORE_GBA DISABLE_THREADING HAVE_LOCALE HAVE_LOCALTIME_R HAVE_STRDUP HAVE_STRNDUP _GNU_SOURCE
     "BUILD_STATIC" "MGBA_STANDALONE")
-# Upstream code is compiled as it is: its own warnings are not ours to fix, so -Werror stays on the adapter only.
+# Keep -Werror on the adapter only.
 target_compile_options(ga_mgba PRIVATE -std=gnu11 -O2 -fvisibility=hidden -w -ffile-prefix-map=${GA_ROOT}=.)
 set_source_files_properties(mgba_core.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror;-Wno-unused-parameter")
 target_link_libraries(ga_mgba PRIVATE log m)

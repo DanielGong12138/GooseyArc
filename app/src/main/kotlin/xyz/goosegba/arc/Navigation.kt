@@ -2,7 +2,6 @@
 package xyz.goosegba.arc
 
 import android.net.Uri
-import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import xyz.goosegba.arc.core.designsystem.LocalGaReduceMotion
@@ -99,28 +98,21 @@ fun GooseyArcNavHost(container: AppContainer, showDevTools: Boolean, navControll
     })
     val libraryState by libraryVm.state.collectAsStateWithLifecycle()
     val reduceMotion by container.settings.bool(SettingKeys.reduceMotion).collectAsState(initial = false)
-    // Installer attribution selects only the update hint. It never grants access or changes cores.
     val context = LocalContext.current
-    val play = remember(context) {
-        if (BuildConfig.CHANNEL != "production") BuildConfig.CHANNEL == "play"
-        else runCatching {
-            val installer = if (Build.VERSION.SDK_INT >= 30) {
-                context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getInstallerPackageName(context.packageName)
-            }
-            installer == "com.android.vending"
-        }.getOrDefault(false)
-    }
+    val play = BuildConfig.FLAVOR == "play"
+    val updates = remember(context) { (context.applicationContext as GooseyArcApp).updates }
+    val notice = releaseNotice(updates)
 
     fun link(nav: GuardedNav, target: String) = when (target) {
+        SettingsCatalogUi.TARGET_UPDATES, SettingsCatalogUi.TARGET_HISTORY,
+        SettingsCatalogUi.TARGET_MIGRATION, SettingsCatalogUi.TARGET_FEEDBACK -> nav.navigate(target)
         SettingsCatalogUi.TARGET_ABOUT -> nav.navigate(Routes.ABOUT)
         SettingsCatalogUi.TARGET_SUPPORT -> nav.navigate("about/${AboutDoc.CONTACT.name}")
         SettingsCatalogUi.TARGET_MOCKRUN -> if (showDevTools) nav.navigate(Routes.MOCKRUN) else Unit
         SettingsCatalogUi.TARGET_PAD, SettingsCatalogUi.TARGET_STICK -> nav.navigate(target)
         SettingsCatalogUi.TARGET_SKIN -> nav.navigate("studio")
         SettingsCatalogUi.TARGET_GB -> nav.navigate("editor/" + LayoutFamily.GB.name)
+        SettingsCatalogUi.TARGET_FC -> nav.navigate("editor/" + LayoutFamily.FC.name)
         SettingsCatalogUi.TARGET_NDS -> nav.navigate("editor/" + LayoutFamily.NDS.name)
         SettingsCatalogUi.TARGET_LAYOUT -> nav.navigate("editor/" + LayoutFamily.GBA.name)
         SettingsCatalogUi.TARGET_BACKGROUND -> nav.navigate(Routes.BACKGROUNDS)
@@ -138,7 +130,7 @@ fun GooseyArcNavHost(container: AppContainer, showDevTools: Boolean, navControll
     var pendingLaunch by remember { mutableStateOf<Game?>(null) }
     // D-133 UI-D06: library titles for pages that list data by content id (never show the id itself as a name)
     val gameTitles = remember(libraryState.all) { libraryState.all.associate { it.id to it.title } }
-    CompositionLocalProvider(LocalGaReduceMotion provides reduceMotion, xyz.goosegba.arc.core.designsystem.LocalGameTitles provides gameTitles) {
+    CompositionLocalProvider(xyz.goosegba.arc.core.designsystem.LocalReleaseNotice provides notice, LocalGaReduceMotion provides reduceMotion, xyz.goosegba.arc.core.designsystem.LocalGameTitles provides gameTitles) {
     // 1.6-rc5 switches pages without any transition (ANIMATION_REFERENCE §1 / §6, A-09–A-12: 0 ms).
     // No transition also means a page can never be popped while it is still entering.
     NavHost(
@@ -157,6 +149,9 @@ fun GooseyArcNavHost(container: AppContainer, showDevTools: Boolean, navControll
             xyz.goosegba.arc.feature.game.LocalLinkScreen(settings = container.settings, onExit = { nav.popBackStack() })
         }
         composable(Routes.LIBRARY) {
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                updates.check(automatic = true)
+            }
             val nav = GuardedNav(navController, it)
             // Development builds only: tapping a cartridge plays the insert animation and opens the
             // MockCore test run (clearly labelled). Release builds keep the honest "no approved core" answer.
@@ -169,6 +164,7 @@ fun GooseyArcNavHost(container: AppContainer, showDevTools: Boolean, navControll
                 LibraryScreen(
                     vm = libraryVm, state = libraryState, showDemoTools = showDevTools,
                     onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                    onMigrateSaves = { id -> nav.navigate(SettingsCatalogUi.TARGET_MIGRATION + (id?.let { "?game=" + Uri.encode(it) } ?: "")) },
                     onOpenDex = { nav.navigate(Routes.DEX) },
                     onLaunch = launch@{ g, r ->
                         if (!showDevTools && !libraryVm.canRun(g)) return@launch false
@@ -215,23 +211,30 @@ fun GooseyArcNavHost(container: AppContainer, showDevTools: Boolean, navControll
             val nav = GuardedNav(navController, e)
             val id = e.arguments?.getString("id")?.let(Uri::decode)
             val g = libraryState.all.firstOrNull { it.id == id }
+            // Restoring a route after disabling an optional core must never give its save ID to MockCore.
+            if (g == null) {
+                if (libraryState.loaded) androidx.compose.runtime.LaunchedEffect(id) { nav.popBackStack() }
+                return@composable
+            }
             val slot = e.arguments?.getInt("slot")?.takeIf { it >= 0 }
             GameScreen(
-                launch = GameLaunch(g?.id ?: id, g?.title ?: "MockCore", g?.platform ?: Platform.GBA, g?.source, slot, e.arguments?.getBoolean("sav") == true),
+                launch = GameLaunch(g.id, g.title, g.platform, g.source, slot,
+                    e.arguments?.getBoolean("sav") == true, romBytes = g.sizeBytes),
                 settings = container.settings, layouts = container.layouts,
                 onEditLayout = { f -> nav.navigate("editor/" + f.name) },
                 onExit = { nav.popBackStack() },
                 // E3-A: the quick menu opens these pages over the held game
                 tools = xyz.goosegba.arc.feature.game.GameTools(
-                    notes = if (g == null) null else { back -> xyz.goosegba.arc.feature.library.NotesScreen(g, libraryState.all, onBack = back) },
+                    feedback = { back -> FeedbackScreen(g.platform.shortName.lowercase()) { back() } },
+                    notes = { back -> xyz.goosegba.arc.feature.library.NotesScreen(g, libraryState.all, onBack = back) },
                     dex = { back -> DexScreen(source = developmentDex, onDone = back, assist = xyz.goosegba.arc.feature.game.LocalGameAssist.current) }, // Phase 7: assist page of the held game
                     // E3-I (X-PLAY-06): another game from inside this one; the screen saves, ends and releases itself first
-                    switcher = { cur, pick, back ->
-                        xyz.goosegba.arc.feature.library.SwitchGameScreen(libraryState.all, cur, canRun = { x -> libraryVm.canRun(x) || showDevTools },
+                    switcher = { cur, notice, pick, back ->
+                        xyz.goosegba.arc.feature.library.SwitchGameScreen(libraryState.all, cur, leaveNotice = notice, canRun = { x -> libraryVm.canRun(x) || showDevTools },
                             onPick = { x -> pick(xyz.goosegba.arc.feature.game.GameSwitchTarget(x.id, x.title)) }, onBack = back)
                     },
-                    random = { cur, pick, back ->
-                        xyz.goosegba.arc.feature.library.GameRandomSwitch(libraryState.all, cur, canRun = { x -> libraryVm.canRun(x) || showDevTools },
+                    random = { cur, notice, pick, back ->
+                        xyz.goosegba.arc.feature.library.GameRandomSwitch(libraryState.all, cur, leaveNotice = notice, canRun = { x -> libraryVm.canRun(x) || showDevTools },
                             onPick = { x -> pick(xyz.goosegba.arc.feature.game.GameSwitchTarget(x.id, x.title)) }, onBack = back)
                     },
                     insert = { nextId, done, cancel ->
@@ -254,6 +257,18 @@ fun GooseyArcNavHost(container: AppContainer, showDevTools: Boolean, navControll
                 ),
                 cores = container.cores,
             )
+        }
+        composable(SettingsCatalogUi.TARGET_MIGRATION + "?game={game}", arguments = listOf(
+            navArgument("game") { type = NavType.StringType; nullable = true; defaultValue = null }
+        )) { entry ->
+            val nav = GuardedNav(navController, entry)
+            xyz.goosegba.arc.feature.saves.SaveMigrationScreen(libraryState.all, entry.arguments?.getString("game")) {
+                nav.popBackStack()
+            }
+        }
+        composable(SettingsCatalogUi.TARGET_FEEDBACK) { entry ->
+            val nav = GuardedNav(navController, entry)
+            FeedbackScreen("unknown") { nav.popBackStack() }
         }
         composable(Routes.EDITOR) { e ->
             val nav = GuardedNav(navController, e)
@@ -313,11 +328,22 @@ fun GooseyArcNavHost(container: AppContainer, showDevTools: Boolean, navControll
             SettingsSubScreen(container.settings, page, play, devTools = showDevTools, onBack = { nav.popBackStack() },
                 onDone = { nav.popBackStack(Routes.SETTINGS, inclusive = true) }, onLink = { link(nav, it) })
         }
+        composable(SettingsCatalogUi.TARGET_UPDATES) {
+            val nav = GuardedNav(navController, it)
+            UpdatePage(updates, history = false, back = { nav.popBackStack() },
+                historyPage = { nav.navigate(SettingsCatalogUi.TARGET_HISTORY) })
+        }
+        composable(SettingsCatalogUi.TARGET_HISTORY) {
+            val nav = GuardedNav(navController, it)
+            UpdatePage(updates, history = true, back = { nav.popBackStack() },
+                historyPage = { nav.navigate("about/"+AboutDoc.CHANGELOG.name) })
+        }
         composable(Routes.ABOUT) {
             val nav = GuardedNav(navController, it)
             AboutScreen(BuildConfig.VERSION_NAME, BuildConfig.CHANNEL, onBack = { nav.popBackStack() },
-                onUpdate = if (BuildConfig.FLAVOR == "web" && BuildConfig.BUILD_TYPE == "production")
-                    ({ WebsiteUpdates.show(context) }) else null,
+                onUpdate = { nav.navigate(SettingsCatalogUi.TARGET_UPDATES) },
+                onHistory = { nav.navigate(SettingsCatalogUi.TARGET_HISTORY) },
+                onFeedback = { nav.navigate(SettingsCatalogUi.TARGET_FEEDBACK) },
                 onLicenses = { nav.navigate(Routes.LICENSES) }, onDoc = { nav.navigate("about/${it.name}") })
         }
         composable(OssInventory.ROUTE) { val nav = GuardedNav(navController, it); OpenSourceLicensesScreen(onBack = { nav.popBackStack() }) }

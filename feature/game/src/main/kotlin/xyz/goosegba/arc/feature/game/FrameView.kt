@@ -45,19 +45,27 @@ class FrameView(context: Context, private val runtime: GameRuntime) : View(conte
     /** E4-D: the colour adjustment applied before the filter. */
     var adjust: ColorAdjust = ColorAdjust()
         private set
-    fun setFilter(f: DisplayFilter, s: Float, a: ColorAdjust = ColorAdjust()) {
-        if (f == filter && s == strength && a == adjust) return
+    private var imported: ImportedEffect? = null
+    fun setFilter(f: DisplayFilter, s: Float, a: ColorAdjust = ColorAdjust(), effect: ImportedEffect? = null) {
+        if (f == filter && s == strength && a == adjust && imported === effect) return
+        imported = effect
         filter = f; strength = s; adjust = a
-        stage.configure(f, s, a)
+        stage.configure(f, s, a, effect)
         invalidate() // also while paused: the last frame is drawn again with the new choice
     }
 
     init {
+        runtime.onLiveChange = {
+            // A matching filtered frame can display the overlay immediately.
+            // Still request fresh pixels and masks for a changed frame.
+            if (stage.active) stage.onLiveChange()
+            invalidate()
+        }
         runtime.onFrame = { if (stage.active && FilterProbe.where != FilterProbe.Where.MAIN_THREAD) stage.onNewFrame() else postInvalidateOnAnimation() }
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun detach() { runtime.onFrame = null; stage.release() }
+    fun detach() { runtime.onLiveChange = null; runtime.onFrame = null; stage.release() }
 
     override fun onDraw(canvas: Canvas) {
         val painter = runtime.livePainter

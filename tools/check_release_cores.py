@@ -9,9 +9,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
-REAL = {"mgba", "melonds"}
-PROFILES = {"trial": {"mockcore"}, "internal": REAL | {"mockcore"},
-            "mgba": {"mgba"}, "melonds": {"melonds"}, "dual": REAL}
+sys.path.insert(0, str(ROOT / "tools"))
+from candidate import CORES, PRODUCTION_CORES, notices
+
+PROFILES = {"trial": {"mockcore"}, "internal": PRODUCTION_CORES | {"mockcore"},
+            "internalNoFc": CORES["dual"] | {"mockcore"}, **CORES,
+            "webProduction": PRODUCTION_CORES, "playProduction": PRODUCTION_CORES}
 
 
 def check(archive, profile):
@@ -19,6 +22,8 @@ def check(archive, profile):
     names = archive.namelist()
     if len(names) != len(set(names)):
         raise ValueError("duplicate archive entry")
+    if any(n.lower().endswith(".nes") for n in names):
+        raise ValueError("unexpected FC cartridge image")
     prefix = "base/" if "BundleConfig.pb" in names else ""
     wanted = {prefix + "lib/%s/libga_%s.so" % (abi, core)
               for core in expected | {"runtime"} for abi in ABIS}
@@ -26,22 +31,24 @@ def check(archive, profile):
     if actual != wanted:
         raise ValueError("missing or unexpected core/ABI: " + str(sorted(actual ^ wanted)))
     assets = prefix + "assets/notices/"
+    if profile in ("webProduction", "playProduction"):
+        expected_notices = {assets + k: v for k, v in notices("playProduction").items()}
+        if ({n for n in names if n.startswith(assets) and not n.endswith("/")} != expected_notices.keys()
+                or any(archive.read(k) != v for k, v in expected_notices.items())):
+            raise ValueError("production notice mismatch")
+        return
     for target, source in (("inventory.json", "components.json"), ("components.json", "dependencies.json")):
         if archive.read(assets + target) != (ROOT / "compliance" / source).read_bytes():
             raise ValueError("inventory mismatch: " + target)
     components = json.loads(archive.read(assets + "inventory.json"))["components"]
-    if profile not in ("trial", "internal"):
-        for core in expected:
-            group = [c for c in components if c["id"].startswith(core + "-") or c["id"] == "core-" + core]
-            parent = next((c for c in group if c["id"] == "core-" + core), {})
-            if (parent.get("review", {}).get("publicRelease") != "APPROVED" or
-                    any(c["status"] != "APPROVED" or c["scope"] != "shipped" or
-                        not c.get("audit", {}).get("ownerConfirmed") for c in group)):
-                raise ValueError("no verified release approval: " + core)
+    if profile in CORES:
+        # Legacy internal candidates have their own audit_candidate verification.
+        # Approving the integrated production profile does not release these test packages.
+        raise ValueError("internal candidate has no production profile approval: " + profile)
     texts = {f for c in components if c["scope"] == "shipped" for f in c.get("licenseFiles", [])}
     texts.update(c["licenseFile"] for c in json.loads(archive.read(assets + "components.json"))["components"]
                  if c.get("licenseFile"))
-    if profile == "internal":
+    if profile in ("internal", "internalNoFc"):
         texts.update(f.name for f in (ROOT / "licenses").iterdir() if f.is_file())
     directory = assets + "licenses/"
     if {n for n in names if n.startswith(directory) and not n.endswith("/")} != {directory + f for f in texts}:

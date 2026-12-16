@@ -66,7 +66,7 @@ public final class ActivationActivity extends Activity {
             return;
         }
         try {
-            if (Arrays.equals(receipt().readFully(), localRecord())) { enter(); return; }
+            if (BrowserReceipt.acceptedOffline(device,receipt().readFully(),upgradedInstall())) { enter(); return; }
         } catch (java.io.IOException absent) { /* fresh install */ }
         showForm();
         acceptReturn(getIntent());
@@ -108,10 +108,10 @@ public final class ActivationActivity extends Activity {
         if (busy || leaving) return;
         try {
             File file = pending();
-            if (file.length()==32 && BrowserReceipt.valid(device,
-                    new String(java.nio.file.Files.readAllBytes(file.toPath()),StandardCharsets.US_ASCII),
-                    System.currentTimeMillis()-file.lastModified(),token)) {
-                save();
+            String challenge = file.length() == 32
+                ? new String(java.nio.file.Files.readAllBytes(file.toPath()),StandardCharsets.US_ASCII) : "";
+            if (BrowserReceipt.valid(device,challenge,System.currentTimeMillis()-file.lastModified(),token)) {
+                save(challenge, token);
                 enter();
                 return;
             }
@@ -142,25 +142,29 @@ public final class ActivationActivity extends Activity {
         }catch(java.security.NoSuchAlgorithmException | SecurityException unavailable){return null;}
     }
 
-    private byte[] localRecord() {
-        return ("GooseyArc/web/verified-v2/"+device).getBytes(StandardCharsets.US_ASCII);
+    private boolean upgradedInstall() {
+        try {
+            android.content.pm.PackageInfo self = getPackageManager().getPackageInfo(getPackageName(),0);
+            return self.lastUpdateTime > self.firstInstallTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException missing) { return false; }
     }
 
     private AtomicFile receipt() {
         return new AtomicFile(new File(getNoBackupFilesDir(), "website-purchase-v1"));
     }
 
-    private void save() throws java.io.IOException {
+    private void save(String challenge, String token) throws java.io.IOException {
+        byte[] record = BrowserReceipt.offlineRecord(device,challenge,token);
         AtomicFile file = receipt();
         FileOutputStream stream = file.startWrite();
         try {
-            stream.write(localRecord());
+            stream.write(record);
             file.finishWrite(stream);
         } catch (java.io.IOException e) {
             file.failWrite(stream);
             throw e;
         }
-        if (!Arrays.equals(file.readFully(), localRecord())) throw new java.io.IOException();
+        if (!Arrays.equals(file.readFully(), record)) throw new java.io.IOException();
         pending().delete();
     }
 
@@ -300,7 +304,13 @@ public final class ActivationActivity extends Activity {
         status.setText(t("正在连接官网…","Contacting GooseyArc…"));
         worker.execute(()->{
             int result;
-            try { result=request(address,verify?code:null); }
+            String challenge = verify ? BrowserReceipt.challenge() : null;
+            String[] signed = new String[1];
+            long start = SystemClock.elapsedRealtime();
+            try { result=request(address,verify?code:null,challenge,signed);
+                if (verify && result==200 && !BrowserReceipt.valid(device,challenge,
+                        SystemClock.elapsedRealtime()-start, signed[0])) result=0;
+            }
             catch(java.net.UnknownHostException dns) { result=-1; }
             catch(javax.net.ssl.SSLException tls) { result=-2; }
             catch(java.net.SocketTimeoutException timeout) { result=-3; }
@@ -311,7 +321,7 @@ public final class ActivationActivity extends Activity {
                 if(isFinishing()||isDestroyed())return;
                 busy=false;
                 if(response==200&&verify){
-                    try { save(); enter(); return; }
+                    try { save(challenge, signed[0]); enter(); return; }
                     catch(java.io.IOException e){status.setText(t("无法保存验证结果，请检查可用空间。","Could not save verification. Check available storage."));}
                 }else if(response==200){
                     nextSend=SystemClock.elapsedRealtime()+60000;
@@ -339,7 +349,7 @@ public final class ActivationActivity extends Activity {
         });
     }
 
-    private int request(String email,String code) throws Exception {
+    private int request(String email,String code,String challenge,String[] signed) throws Exception {
         String endpoint=ORIGIN+"/api/store/activation/"+(code==null?"code":"verify");
         HttpsURLConnection c=(HttpsURLConnection)new URL(endpoint).openConnection();
         try {
@@ -353,7 +363,7 @@ public final class ActivationActivity extends Activity {
             c.setConnectTimeout(10000);c.setReadTimeout(15000);
             c.setDoOutput(true);
             JSONObject payload=new JSONObject().put("email",email);
-            if(code!=null)payload.put("pin",code).put("device",device);
+            if(code!=null)payload.put("pin",code).put("device",device).put("challenge",challenge);
             byte[] body=payload.toString().getBytes(StandardCharsets.UTF_8);
             c.setFixedLengthStreamingMode(body.length);
             try(OutputStream output=c.getOutputStream()){output.write(body);}
@@ -370,6 +380,7 @@ public final class ActivationActivity extends Activity {
                 }
                 JSONObject result=new JSONObject(bytes.toString("UTF-8"));
                 if(code==null)return Boolean.TRUE.equals(result.opt("sent"))?200:0;
+                signed[0] = result.optString("receipt","");
                 return Boolean.TRUE.equals(result.opt("activated"))
                     &&"com.gooseyarc.emulator".equals(result.opt("product"))
                     &&device.substring(56).equals(result.opt("deviceRef"))

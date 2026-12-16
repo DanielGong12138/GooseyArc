@@ -173,6 +173,10 @@ class MemorySearch(val width: Int) {
     fun reset() { candidates = IntArray(0); last = ByteArray(0); rounds = 0 }
 
     companion object {
+        fun fcRaw(offset: Int, value: Long, width: Int): List<String> = (0 until width / 8).map { i ->
+            "%04X:%02X".format(offset + i, (value ushr (8 * i)) and 0xff)
+        }
+
         /** GBA RAW code "AAAAAAAA:VVVV…" for [baseAddress] + offset. */
         fun gbaRaw(baseAddress: Long, offset: Int, value: Long, width: Int): String =
             "%08X:%0${width / 4}X".format(baseAddress + offset, value)
@@ -190,21 +194,53 @@ class MemorySearch(val width: Int) {
 data class Cheat(val name: String, val format: String, val code: String, val enabled: Boolean)
 
 class CheatStore(private val file: java.io.File, private val faults: FaultInjector = FaultInjector.None) {
-    fun list(): List<Cheat> {
-        if (!file.isFile) return emptyList()
-        val kv = KeyValue.decode(file.readBytes())
-        val n = kv["count"]?.toIntOrNull() ?: 0
-        return (0 until n).mapNotNull { i ->
-            val name = kv["$i.name"] ?: return@mapNotNull null
-            Cheat(name, kv["$i.format"] ?: "AUTO", kv["$i.code"] ?: "", kv["$i.enabled"] == "true")
-        }
+    private companion object {
+        // A reopened session can hold a different CheatStore for the same path.
+        val writes = Any()
     }
 
-    fun save(list: List<Cheat>) {
+    private fun damaged(): Nothing = throw java.io.IOException("Incomplete or ambiguous cheat list")
+
+    fun list(): List<Cheat> {
+        if (!file.exists()) return emptyList()
+        if (!file.isFile) damaged()
+        val bytes = file.readBytes()
+        if (bytes.isEmpty()) return emptyList()
+        val fields = KeyValue.decode(bytes).toMutableMap()
+        // The general KV decoder ignores incomplete lines and collapses duplicate keys.
+        val records = bytes.decodeToString(throwOnInvalidSequence = true).lineSequence().count { it.isNotBlank() }
+        if (records != fields.size) damaged()
+        val n = fields.remove("count")?.toIntOrNull() ?: damaged()
+        // Slots are positional. Bound allocation by the actual records, including old lists over 64.
+        if (n !in 0..(fields.size / 2)) damaged()
+        val entries = List(n) { i ->
+            val name = fields.remove("$i.name") ?: damaged()
+            val code = fields.remove("$i.code") ?: damaged()
+            val format = fields.remove("$i.format") ?: "AUTO"
+            val enabled = fields.remove("$i.enabled")?.let { it.toBooleanStrictOrNull() ?: damaged() } ?: false
+            Cheat(name, format, code, enabled)
+        }
+        if (fields.isNotEmpty()) damaged()
+        return entries
+    }
+
+    fun save(list: List<Cheat>) = synchronized(writes) {
+        // Explicit replacements must not discard a damaged original either.
+        this.list()
+        write(list)
+    }
+
+    fun replaceIfUnchanged(before: List<Cheat>, after: List<Cheat>): Boolean = synchronized(writes) {
+        if (list() != before) return@synchronized false
+        write(after)
+        true
+    }
+
+    private fun write(list: List<Cheat>) {
         val m = linkedMapOf("count" to list.size.toString())
         list.forEachIndexed { i, c -> m["$i.name"] = c.name; m["$i.format"] = c.format; m["$i.code"] = c.code; m["$i.enabled"] = c.enabled.toString() }
         AtomicFiles.write(file, KeyValue.encode(m), faults)
     }
 
-    fun add(c: Cheat) = save(list() + c)
+    fun add(c: Cheat) = synchronized(writes) { write(list() + c) }
 }

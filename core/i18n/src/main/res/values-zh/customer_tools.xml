@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="data_management_page">数据管理</string>
+    <string name="s_migrate_saves">导入与迁移存档</string>
+    <string name="s_feedback">用户反馈</string>
+    <string name="pm_feedback">反馈问题</string>
+</resources>

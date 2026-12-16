@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package xyz.goosegba.arc.engine.runtime
 
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -45,6 +46,8 @@ class MelonDsCoreTest {
             fun bytes() = s.readMemory(MemoryRegion.WORK_RAM, 0x202000, 4)!!
             run(s, 3)
             assertEquals(CoreResult.OK, s.setCheat(0, true, "02202000 12345678", fmt))
+            assertEquals(CoreResult.OK, s.checkCheat("02202000 87654321", fmt))
+            assertEquals(CoreResult.INVALID, s.checkCheat("04000130 00000000", fmt))
             assertEquals(CoreResult.INVALID, s.setCheat(0, true, "04000130 00000000", fmt))
             run(s, 1)
             assertArrayEquals(byteArrayOf(0x78,0x56,0x34,0x12), bytes())
@@ -168,6 +171,30 @@ class MelonDsCoreTest {
         assertEquals("same program, same frames, same pictures", hashes[0], hashes[1])
     }
 
+    @Test fun fastBatchKeepsGuestInputAudioAndBothFinalScreens() {
+        fun capture(batch: Boolean) = open().use { s ->
+            run(s, 40)
+            val idle = frame(s)
+            val audio = s.audioFramesProduced()
+            val input = InputState(buttons = Buttons.RIGHT, touchX = 200, touchY = 100, touchDown = true)
+            if (batch) assertEquals(CoreResult.OK, s.setOption("nds.videoBatch", "8"))
+            run(s, 7, input)
+            if (batch) assertArrayEquals(idle, frame(s))
+            run(s, 1, input)
+            val shown = frame(s)
+            assertNotEquals(bottom(idle), bottom(shown))
+            val state = out(s)
+            run(s, 3)
+            assertEquals(bottom(idle), bottom(frame(s)))
+            Triple(shown, state, s.audioFramesProduced() - audio)
+        }
+        val normal = capture(false)
+        val batched = capture(true)
+        assertArrayEquals(normal.first, batched.first)
+        assertArrayEquals(normal.second, batched.second)
+        assertEquals(normal.third, batched.third)
+    }
+
     @Test fun everyButtonChangesThePictureAndReachesTheProgram() {
         open().use { s ->
             run(s, 100)
@@ -264,6 +291,32 @@ class MelonDsCoreTest {
             assertEquals(CoreResult.INVALID, s.loadState(ByteArray(8)))
             run(s, 2)
             assertEquals(keep[1] + 2, out(s)[1])
+        }
+    }
+
+    @Test fun unsupportedCartFdDoesNotReplaceTheCurrentDsPictureOrSave() {
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val file = File.createTempFile("ga-dsi-", ".nds", cache)
+        try {
+            file.writeBytes(asset("ga-test-nds-dsionly.nds"))
+            open().use { s ->
+                run(s, 60)
+                run(s, 2, InputState(buttons = Buttons.START))
+                run(s, 3)
+                val previous = frame(s)
+                val state = out(s)
+                val sav = s.saveRam()!!
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                    assertEquals(CoreResult.UNSUPPORTED, s.loadGameFd(it.fd, file.length()))
+                }
+                assertArrayEquals(previous, frame(s))
+                assertArrayEquals(state, out(s))
+                assertArrayEquals(sav, s.saveRam())
+                run(s, 2)
+                assertEquals(state[1] + 2, out(s)[1])
+            }
+        } finally {
+            file.delete()
         }
     }
 

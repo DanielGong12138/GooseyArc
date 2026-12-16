@@ -136,6 +136,7 @@ fun rememberPerfSample(runtime: GameRuntime, cfg: PerfDisplayConfig, sampling: B
                 val nowMs = cur.atNanos / 1_000_000
                 if (cfg.mode == PerfMode.DETAIL && (slow == null || nowMs - slowAt >= 5_000)) { slow = withContext(Dispatchers.Default) { sampler.slow() }; slowAt = nowMs }
                 val s = window.push(cur, d, runtime.nominalFps, runtime.speed, Runtime.getRuntime().availableProcessors(), refreshHz)
+                    ?.copy(targetPercent = if (runtime.frameAdvance.active) 0 else runtime.speedPercent)
                 if (s != null) {
                     PerfDisplayStats.samples++
                     out.value = s.copy(
@@ -411,8 +412,8 @@ fun PerfDisplaySettingsScreen(settings: SettingsStore, family: LayoutFamily, lan
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IdSeg(listOf(stringResource(R.string.qms_landscape), stringResource(R.string.qms_portrait)), if (land) 0 else 1, "pfOrient") { land = it == 0 }
-                IdSeg(listOf("GBA", "GB / GBC", "NDS"), when (fam) { LayoutFamily.GBA -> 0; LayoutFamily.GB -> 1; else -> 2 }, "pfFamily") {
-                    fam = when (it) { 0 -> LayoutFamily.GBA; 1 -> LayoutFamily.GB; else -> LayoutFamily.NDS }
+                IdSeg(LayoutFamily.settingsOrder.map { it.label }, LayoutFamily.settingsOrder.indexOf(fam), "pfFamily") {
+                    fam = LayoutFamily.settingsOrder[it]
                 }
             }
             Spacer(Modifier.height(8.dp))

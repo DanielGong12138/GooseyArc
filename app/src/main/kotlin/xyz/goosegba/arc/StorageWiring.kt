@@ -215,7 +215,10 @@ object StorageWiring {
         // Links into the GooseyArc folder that no longer open (the player renamed or moved the file): the library row
         // goes (its favourites, cover and series choice stay in game_prefs) and the content scan below links it again.
         val dao0 = c.database.games()
-        for (g in dao0.allGames()) if (!g.ownedCopy && StorageHub.isStaleLink(g.sourceUri)) dao0.removeFromLibrary(g.id)
+        for (g in dao0.allGames()) if (!g.ownedCopy && StorageHub.isStaleLink(g.sourceUri)) {
+            c.importer.rememberBeforeRemoval(listOf(g))
+            dao0.removeFromLibrary(g.id)
+        }
         val uris = StorageHub.publicRoms()
         val report = if (uris.isNotEmpty()) c.importer.importInPlace(uris) else null
         val relinkedIds = report?.added?.map { it.id }?.toSet().orEmpty()

@@ -71,6 +71,11 @@ class GameRuntime(
     /** Incremented whenever [frame] holds a new picture. */
     private val _frameNo = MutableStateFlow(0L)
     val frameNo: StateFlow<Long> = _frameNo.asStateFlow()
+    // frameNo remains monotonic across loads. A history filter must start with the first
+    // newly published picture, even when reset/load/rewind happened while paused.
+    private var nextFilterTimeline = 0
+    @Volatile internal var filterTimeline = 0
+        private set
 
     @Volatile var info: CoreInfo? = null
         private set
@@ -97,7 +102,43 @@ class GameRuntime(
     @Volatile var audioBridgeDropped: Long = 0; private set
 
     private val buttons = AtomicInteger(0)
-    @Volatile var speed: Int = 1
+    // Guarded by buttonTaps. Keep the physical controller independent of pointer cancellation.
+    private var virtualButtons = 0
+    private var controllerButtons = 0
+    private val batchSizes = Array(17) { it.toString() }
+    internal val frameAdvance = FrameAdvance()
+    private val buttonTaps = SpeedTaps()
+    private val clock = SpeedClock()
+    private val scaledPcm = SpeedPcm()
+    @Volatile internal var muteSlow = true
+    @Volatile internal var speedPercent: Int = SpeedConfig.NORMAL
+        set(value) {
+            field = value.coerceIn(SpeedConfig.MIN, SpeedConfig.MAX)
+            // A temporary slowdown can end between the tap and the next real guest frame.
+            // Only a discontinuity (pause, state jump or stepping mode switch) cancels taps.
+        }
+    /** Compatibility for integer-only callers. The scheduler uses hundredths of normal speed. */
+    var speed: Int
+        get() = (speedPercent / 100).coerceAtLeast(1)
+        set(value) { speedPercent = value.coerceIn(1, 16) * 100 }
+
+    internal fun setFrameMode(active: Boolean) {
+        if (active == frameAdvance.active) return
+        // Clear released taps before waking the worker, not after it can sample them.
+        if (descriptor.id == "melonds") touch.changeFrameMode()
+        buttonTaps.clear()
+        if (active) frameAdvance.enter() else frameAdvance.leave()
+        audio.flush()
+        lock.withLock { wake.signalAll() }
+    }
+
+    internal fun requestFrame() {
+        if (!paused && !closing) {
+            setFrameMode(true)
+            frameAdvance.request()
+            lock.withLock { wake.signalAll() }
+        }
+    }
 
     /** E5-B (X-PERF-02): performance mode; the core thread applies a change at its next loop. Never changes [speed]. */
     @Volatile var powerMode: PowerMode = PowerMode.DEFAULT
@@ -121,10 +162,13 @@ class GameRuntime(
     private var thread: Thread? = null
 
     // Set and consumed exclusively by the UI thread, never by the recorder or core.
+    internal var onLiveChange: (() -> Unit)? = null
     internal var livePainter: LiveFramePainter? = null
         set(value) {
+            if (field === value) return
             field = value
             liveCrops = value?.crops
+            onLiveChange?.invoke()
         }
     // Only immutable OCR data crosses to the filter worker, never the painter or its Compose state.
     @Volatile internal var liveCrops: LiveCropSet? = null
@@ -132,13 +176,34 @@ class GameRuntime(
     /** Called on the core thread after every new frame (FrameView invalidates itself). */
     @Volatile var onFrame: (() -> Unit)? = null
 
-    fun setButtons(mask: Int) = buttons.set(mask)
+    fun setButtons(mask: Int) = setPadButtons(0, mask)
+    private fun latchPress() = !paused && (speedPercent < 100 || frameAdvance.active)
+    // Latch rising edges together with the held mask. Sampling a new mask before its edge
+    // was recorded would deliver a second press on the next frame.
+    internal fun setPadButtons(pad: Int, gamepad: Int) = synchronized(buttonTaps) {
+        val latch = latchPress()
+        val tm = turbo.get()
+        buttonTaps.pad(virtualButtons or tm, pad or tm, latch)
+        buttonTaps.press(gamepad and controllerButtons.inv(), latch)
+        virtualButtons = pad
+        controllerButtons = gamepad
+        buttons.set(pad or gamepad)
+    }
+
+    internal fun cancelPadButtons() = synchronized(buttonTaps) {
+        buttonTaps.cancelPad()
+        virtualButtons = 0
+        buttons.set(controllerButtons)
+        turbo.set(0)
+    }
     /**
      * P6: the game buttons of held / locked turbo keys. The core thread presses them in the pressed half of each cycle
      * of the emulated frame clock ([TurboClock]); 0 = no turbo. Kept apart from [setButtons]: a button held steadily
      * by another source stays pressed throughout.
      */
-    fun setTurbo(mask: Int) = turbo.set(mask)
+    fun setTurbo(mask: Int) = synchronized(buttonTaps) {
+        buttonTaps.pad(virtualButtons or turbo.getAndSet(mask), virtualButtons or mask, latchPress())
+    }
     /**
      * SENSOR-1 / MOTION: the direction buttons asked for by tilting (Motion input), another source kept apart from the
      * touch pad and gamepads ([setButtons]) and merged with them on the core thread. 0 = none; the Motion feature sets 0
@@ -172,16 +237,16 @@ class GameRuntime(
     }
 
     // NDS lower-screen stylus (core coordinates 0..255 x 0..191), microphone blow and lid (F-NDS-04/05/06).
-    @Volatile private var touch = Touch(0, 0, false)
+    internal val touch = NdsPen()
     internal val micSamples = MicSamples()
     @Volatile var micBlow = false
     @Volatile var lidClosed = false
-    private data class Touch(val x: Int, val y: Int, val down: Boolean)
 
     /** Sets the stylus; [x] / [y] are already in core coordinates (see NdsScreens.toCore). */
-    fun setTouch(x: Int, y: Int, down: Boolean) { touch = Touch(x, y, down) }
+    fun setTouch(x: Int, y: Int, down: Boolean) { touch.point(x, y, down) }
+    internal fun finishTouch(x: Int, y: Int) { touch.finish(x, y) }
     /** Lifts the stylus (menu opened, app to background, finger gone): never leave a touch held. */
-    fun releaseTouch() { touch = touch.copy(down = false) }
+    fun releaseTouch() { touch.cancel() }
     val touchDown: Boolean get() = touch.down
 
     /**
@@ -263,7 +328,7 @@ class GameRuntime(
     /** Optional rewind recorder (F-SPD-05), driven on the core thread. */
     @Volatile var rewind: RewindRecorder? = null
 
-    /** Set by a command that changed the picture (state load) so the paused screen is redrawn. */
+    /** Set when a command makes a new picture available without resuming the frame loop. */
     @Volatile var redrawWhilePaused = false
 
     /** Copies the save RAM if the game changed it (core thread only). */
@@ -277,7 +342,8 @@ class GameRuntime(
     /** The game could not be prepared (e.g. the game file is unreadable): shown like a failed load. */
     fun fail(code: Int) = lock.withLock { if (thread == null) failCore(code) }
 
-    private fun failCore(code: Int) {
+    /** Core thread only after start, including load-time rejection before the first frame. */
+    internal fun failCore(code: Int) {
         // Close admission before the last drain. No caller can enqueue behind a dead worker.
         lock.withLock {
             if (!closing) _state.value = RuntimeState.Failed(code)
@@ -310,6 +376,10 @@ class GameRuntime(
 
     fun pause() {
         paused = true
+        touch.cancel()
+        frameAdvance.cancelPending()
+        buttonTaps.clear()
+        lock.withLock { wake.signalAll() }
         _state.compareAndSet(RuntimeState.Running, RuntimeState.Paused)
         audio.pause()
     }
@@ -406,12 +476,20 @@ class GameRuntime(
     }
 
     internal fun commandSession(session: CoreSession) = object : CoreSession by session {
-        private fun jumped(result: Int): Int {
+        private fun jumped(result: Int, afterRestore: Boolean = false): Int {
             if (result == CoreResult.OK) {
+                nextFilterTimeline++
+                touch.cancel(afterRestore)
                 micSamples.clear()
+                frameAdvance.cancelPending()
+                buttonTaps.clear()
+                clock.reset()
+                scaledPcm.reset()
                 session.clearAudio()
                 audio.flush()
-                redrawWhilePaused = paused
+                // melonDS doesn't restore the LCD buffers. Reading JNI now would seed the
+                // new filter history with the pre-load picture. Wait for a real frame.
+                redrawWhilePaused = descriptor.id != "melonds" && (paused || frameAdvance.active)
             } else if (result == CoreResult.BAD_STATE) {
                 // A failed native rollback cannot safely supply the next SAV.
                 failCore(result)
@@ -419,13 +497,17 @@ class GameRuntime(
             return result
         }
         override fun reset(): Int = jumped(session.reset())
-        override fun loadState(state: ByteArray): Int = jumped(session.loadState(state))
+        override fun loadState(state: ByteArray): Int =
+            jumped(session.loadState(state), afterRestore = descriptor.id == "melonds")
         override fun loadSaveRam(data: ByteArray): Int = session.loadSaveRam(data).also {
-            // Allocation failure must not start an empty cartridge that could overwrite a good SAV.
-            if (it == CoreResult.NO_MEMORY || it == CoreResult.BAD_STATE) failCore(it)
+            // FC has no alternate SAV format. A refused file must not be overwritten by a fresh cart.
+            if (it == CoreResult.NO_MEMORY || it == CoreResult.BAD_STATE ||
+                (descriptor.id == "fc" && it != CoreResult.OK)) failCore(it)
         }
         override fun runFrame(input: InputState): Int = session.runFrame(input).also {
             if (it != CoreResult.OK) failCore(it)
+            // resetGame explicitly draws its first frame after restoring the battery save.
+            else if (descriptor.id == "melonds") redrawWhilePaused = paused || frameAdvance.active
         }
     }
 
@@ -481,15 +563,18 @@ class GameRuntime(
         var windowStart = next
         var windowFrames = 0
         val savPoll = SavPollSchedule(session.info.id == "melonds", next)
-        var lastN = 1 // REVIEW-P6-12: the batch phase (frame number mod speed) is logged at each speed change
-        val musicOutput = (audio as? GameAudio)?.takeIf { pcm != null && session.info.id == "mgba" }
-        val musicSpeeds = Array(17) { it.toString() }
+        val output = audio as? GameAudio
+        val musicOutput = output?.takeIf { pcm != null && session.info.id == "mgba" }
+        var lastRate = 100
         var musicActive = false
         fun showFrame() {
             if (session.readFrame(pixels) > 0) {
                 val b = back!!
                 b.setPixels(pixels, 0, w, 0, 0, w, h)
-                lock.withLock { back = front; front = b }
+                lock.withLock {
+                    back = front; front = b
+                    if (filterTimeline != nextFilterTimeline) filterTimeline = nextFilterTimeline
+                }
                 _frameNo.value = _frameNo.value + 1
                 onFrame?.invoke()
             }
@@ -500,6 +585,8 @@ class GameRuntime(
                 drain(cmdSession)
                 if (closing) break
                 if (paused) {
+                    clock.reset()
+                    scaledPcm.reset()
                     lock.withLock { while (paused && !closing && commands.isEmpty()) wake.await() }
                     drain(cmdSession)
                     if (closing) break
@@ -511,25 +598,53 @@ class GameRuntime(
                 if (pm !== appliedPowerMode) applyPower(pm)
                 val workStart = System.nanoTime()
                 val loopStart = if (PerfProbe.active) workStart else 0L
-                val n = speed.coerceIn(1, 16)
-                if (n != lastN) { android.util.Log.i("GA-speed", "speed $lastN -> $n at frame $framesRun"); lastN = n }
+                val manual = frameAdvance.active
+                if (manual && redrawWhilePaused) { redrawWhilePaused = false; showFrame() }
+                val rate = if (manual) 0 else speedPercent
+                val enteringManual = manual && lastRate != 0
+                if (enteringManual) { scaledPcm.reset(); clock.reset() }
+                lastRate = rate
+                if (manual && !enteringManual && frameAdvance.waiting) {
+                    // Sleep between requests, but still drain save/load/close commands and redraw their results.
+                    lock.withLock {
+                        while (frameAdvance.waiting && !paused && !closing && commands.isEmpty()) wake.await()
+                    }
+                    next = System.nanoTime(); windowStart = next; windowFrames = 0
+                    continue
+                }
+                val n = if (manual) { if (frameAdvance.consume()) 1 else 0 } else clock.batch(rate)
+                val fractional = rate % 100 != 0
                 // Drain the normal mix first so an unrecognized track can fall back in this very batch.
                 // Continue the independent clock after a speed change, including a return to 1x.
-                val musicWanted = musicOutput != null && musicOutput.normalAudio && musicOutput.gbaMusic &&
+                val musicWanted = !manual && !fractional && musicOutput != null && musicOutput.normalAudio && musicOutput.gbaMusic &&
                     audio.wanted && (n > 1 || musicActive)
                 if (!musicWanted && musicActive) session.setOption("gba.musicBatch", "stop")
-                val captureMusic = musicWanted && session.setOption("gba.musicBatch", musicSpeeds[n]) == CoreResult.OK
-                if (!runFrames(session, n)) return
+                val captureMusic = musicWanted && session.setOption("gba.musicBatch", batchSizes[n]) == CoreResult.OK
+                if (n > 0 && !runFrames(session, n)) return
                 if (pcm != null) {
-                    val k = session.readAudio(pcm)
+                    val k = if (n > 0) session.readAudio(pcm).coerceAtLeast(0) else 0
                     musicActive = captureMusic && session.setOption("gba.musicBatch", "mix") == CoreResult.OK
                     val mixed = if (musicActive) session.readAudio(pcm) else 0
-                    if (mixed > 0 && audio.wanted) audio.feed(pcm, mixed, 1)
-                    else if (k > 0 && audio.wanted) audio.feed(pcm, k, n)
+                    if (audio.wanted && !manual) {
+                        if (fractional) {
+                            val mode = when {
+                                rate < 100 -> if (muteSlow) SpeedPcm.Mode.MUTE else SpeedPcm.Mode.RESAMPLE
+                                output?.normalAudio == true -> SpeedPcm.Mode.KEEP_PITCH
+                                output != null && rate >= output.quietAt * 100 -> SpeedPcm.Mode.MUTE
+                                else -> SpeedPcm.Mode.RESAMPLE
+                            }
+                            val length = scaledPcm.tick(pcm, k, rate, clock.credit, mode)
+                            if (length > 0) audio.feed(scaledPcm.pcm, length, 1)
+                        } else if (mixed > 0 || k > 0) {
+                            val length = if (mixed > 0) mixed else k
+                            scaledPcm.normal(pcm, length)
+                            audio.feed(pcm, length, if (mixed > 0) 1 else n)
+                        }
+                    }
                     audioBridgeDropped = session.audioDropped()
                 }
-                showFrame()
-                if (savPoll.due(workStart, n)) {
+                if (n > 0) showFrame()
+                if (enteringManual || (manual && n > 0) || (!manual && savPoll.due(workStart, n))) {
                     onSaveRamChanged?.let { cb ->
                         collectSaveRam(session)?.let { bytes ->
                             cb(bytes)
@@ -537,9 +652,9 @@ class GameRuntime(
                         }
                     }
                 }
-                rewind?.tick(session)
+                if (n > 0) rewind?.tick(session)
                 if (loopStart != 0L) PerfProbe.onCoreLoop(System.nanoTime() - loopStart)
-                windowFrames++
+                if (n > 0) windowFrames++
                 val now = System.nanoTime()
                 if (now - windowStart >= 1_000_000_000L) {
                     measuredFps = windowFrames * 1e9 / (now - windowStart); windowStart = now; windowFrames = 0
@@ -563,14 +678,33 @@ class GameRuntime(
     /** Publish a batch only if every frame completed, including at fast-forward speeds. */
     internal fun runFrames(session: CoreSession, n: Int): Boolean {
         if (closing) return false
+        // showFrame consumes only the last pair of screens. Older adapters can still send every frame.
+        if (descriptor.id == "melonds" && n in 2..16) session.setOption("nds.videoBatch", batchSizes[n])
         micSamples.deliver(session)
-        val t = touch
-        val steady = withMotion(buttons.get()); val tm = turbo.get()
-        // P6: every emulated frame gets its own buttons (the turbo phase follows the emulated frame clock)
-        repeat(n) {
+        val pen = touch.takeIf { descriptor.id == "melonds" }
+        val held: Int
+        val taps: Int
+        var tm: Int
+        synchronized(buttonTaps) {
+            held = buttons.get()
+            tm = turbo.get()
+            taps = buttonTaps.take()
+        }
+        var steady = withMotion(held or taps)
+        repeat(n) { frame ->
+            // The two LCDs can share a presentation batch, but the DS reads both
+            // keys and pen every guest frame. Consume buffered slow taps only once.
+            if (pen != null && frame > 0) {
+                steady = withMotion(buttons.get())
+                tm = turbo.get()
+            } else if (frame == 1 && taps != 0) {
+                // A slow tap belongs to one frame even if the next batch is fast-forwarded.
+                steady = withMotion(held)
+            }
+            val t = pen?.sample()
             val b = frameButtons(steady, tm)
             TurboProbe.record(b)
-            val result = session.runFrame(InputState(buttons = b, touchX = t.x, touchY = t.y, touchDown = t.down, micBlow = micBlow, lidClosed = lidClosed,
+            val result = session.runFrame(InputState(buttons = b, touchX = t?.x ?: 0, touchY = t?.y ?: 0, touchDown = t?.down == true, micBlow = micBlow, lidClosed = lidClosed,
                 motion = if (_cartSensors.value != 0) cartMotion else null))
             if (result != CoreResult.OK) {
                 failCore(result)

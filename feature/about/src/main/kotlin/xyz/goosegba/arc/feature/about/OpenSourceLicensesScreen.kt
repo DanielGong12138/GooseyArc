@@ -77,6 +77,7 @@ object OssInventory {
      * when their native library is really inside it (debug builds); a release package does not contain them.
      */
     val internalLibraries = mapOf(
+        "core-binjnes" to "ga_fc", "fc-adapter" to "ga_fc",
         "core-mgba" to "ga_mgba", "mgba-blip-buf" to "ga_mgba", "mgba-inih" to "ga_mgba", "mgba-hash-crc32" to "ga_mgba", "mgba-adapter" to "ga_mgba",
         // D-133: melonDS (internal builds only) and the parts compiled into libga_melonds.so
         "core-melonds" to "ga_melonds", "melonds-freebios" to "ga_melonds", "melonds-fatfs" to "ga_melonds", "melonds-sha1" to "ga_melonds",
@@ -91,6 +92,9 @@ object OssInventory {
     )
 
     fun packaged(context: Context, id: String): Boolean {
+        if (id in setOf("ocr-paddle", "ocr-ort", "ocr-1ds", "ocr-eigen")) {
+            return "inventory.json" in context.assets.list("ocr").orEmpty()
+        }
         modelAssets[id]?.let { files ->
             // Show the licence even for a partial pack. Build verification rejects incomplete packs.
             return context.assets.list("translation").orEmpty().any { it in files }
@@ -109,7 +113,10 @@ object OssInventory {
     /** Shipped components plus the not-integrated candidates / data sources. */
     fun loadAll(context: Context, lang: String): Result<List<OssComponent>> = runCatching {
         val text = context.assets.open("notices/inventory.json").bufferedReader().use { it.readText() }
-        parse(text, lang)
+        val base = parse(text, lang)
+        if ("inventory.json" !in context.assets.list("ocr").orEmpty()) return@runCatching base
+        val extra = context.assets.open("ocr/inventory.json").bufferedReader().use { parse(it.readText(), lang) }
+        base + extra
     }
 
     fun parse(json: String, lang: String): List<OssComponent> {
@@ -129,8 +136,10 @@ object OssInventory {
             }
     }
 
-    fun licenseText(context: Context, file: String): String =
-        context.assets.open("notices/licenses/$file").bufferedReader().use { it.readText() }
+    fun licenseText(context: Context, file: String): String {
+        val path = if (file.startsWith("ocr/") || file.startsWith("notices/ocr-ort/")) file else "notices/licenses/$file"
+        return context.assets.open(path).bufferedReader().use { it.readText() }
+    }
 
     private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else List(length()) { getString(it) }
 }

@@ -238,8 +238,8 @@ fun sampleSnapshot(family: LayoutFamily): InputSnapshot = InputSnapshot(
         TouchEntry("c1", "A+B", TouchKind.COMBO, Buttons.A or Buttons.B, finger = true, locked = false),
         TouchEntry("t1", "连A", TouchKind.TURBO, Buttons.A, finger = false, locked = true),
     ),
-    pad = listOf(PadEntry(1, if (family == LayoutFamily.GB) "BUTTON_START" else "BUTTON_L1", if (family == LayoutFamily.GB) Buttons.START else Buttons.L)),
-    core = Buttons.RIGHT or Buttons.A or Buttons.B or (if (family == LayoutFamily.GB) Buttons.START else Buttons.L),
+    pad = listOf(PadEntry(1, if (family.twoButton) "BUTTON_START" else "BUTTON_L1", if (family.twoButton) Buttons.START else Buttons.L)),
+    core = Buttons.RIGHT or Buttons.A or Buttons.B or (if (family.twoButton) Buttons.START else Buttons.L),
 )
 
 /**
@@ -265,8 +265,8 @@ fun InputDisplaySettingsScreen(settings: SettingsStore, family: LayoutFamily, la
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IdSeg(listOf(stringResource(R.string.qms_landscape), stringResource(R.string.qms_portrait)), if (land) 0 else 1, "idOrient") { land = it == 0 }
-                IdSeg(listOf("GBA", "GB / GBC", "NDS"), when (fam) { LayoutFamily.GBA -> 0; LayoutFamily.GB -> 1; else -> 2 }, "idFamily") {
-                    fam = when (it) { 0 -> LayoutFamily.GBA; 1 -> LayoutFamily.GB; else -> LayoutFamily.NDS }
+                IdSeg(LayoutFamily.settingsOrder.map { it.label }, LayoutFamily.settingsOrder.indexOf(fam), "idFamily") {
+                    fam = LayoutFamily.settingsOrder[it]
                 }
             }
             Spacer(Modifier.height(8.dp))

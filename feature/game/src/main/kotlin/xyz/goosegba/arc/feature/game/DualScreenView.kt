@@ -44,10 +44,12 @@ class DualScreenView(context: Context, private val runtime: GameRuntime) : View(
     /** E4-D: the colour adjustment applied before the filter. */
     var adjust: ColorAdjust = ColorAdjust()
         private set
-    fun setFilter(f: DisplayFilter, s: Float, a: ColorAdjust = ColorAdjust()) {
-        if (f == filter && s == strength && a == adjust) return
+    private var imported: ImportedEffect? = null
+    fun setFilter(f: DisplayFilter, s: Float, a: ColorAdjust = ColorAdjust(), effect: ImportedEffect? = null) {
+        if (f == filter && s == strength && a == adjust && imported === effect) return
+        imported = effect
         filter = f; strength = s; adjust = a
-        stage.configure(f, s, a)
+        stage.configure(f, s, a, effect)
         invalidate()
     }
 
@@ -70,11 +72,17 @@ class DualScreenView(context: Context, private val runtime: GameRuntime) : View(
     @Volatile var drawFrames = true
 
     init {
+        runtime.onLiveChange = {
+            // A matching filtered frame can display the overlay immediately.
+            // Still request fresh pixels and masks for a changed frame.
+            if (stage.active) stage.onLiveChange()
+            invalidate()
+        }
         runtime.onFrame = { if (stage.active && FilterProbe.where != FilterProbe.Where.MAIN_THREAD) stage.onNewFrame() else postInvalidateOnAnimation() }
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun detach() { runtime.onFrame = null; stage.release() }
+    fun detach() { runtime.onLiveChange = null; runtime.onFrame = null; stage.release() }
 
     fun setScreens(t: ScreenRect?, b: ScreenRect?, order: List<NdsScreen> = DEFAULT_ORDER, aTop: Float = 1f, aBottom: Float = 1f, floating: NdsScreen? = null) {
         if (t == top && b == bottom && order == this.order && aTop == alphaTop && aBottom == alphaBottom && floating == this.floating) return
@@ -99,31 +107,45 @@ class DualScreenView(context: Context, private val runtime: GameRuntime) : View(
             val r = (if (i == 0) top else bottom) ?: continue
             val a = if (i == 0) alphaTop else alphaBottom
             val a255 = (a * 255f + 0.5f).toInt().coerceIn(0, 255)
-            rim.alpha = a255; edge.alpha = a255; pixels.alpha = a255
-            val pad = 2.3f * d
+            val pad = 3.3f * d
             tmp.set(r.left - pad, r.top - pad, r.right + pad, r.bottom + pad)
-            canvas.drawRoundRect(tmp, 3f * d, 3f * d, rim)
-            edge.strokeWidth = 1f * d
-            tmp.inset(-0.5f * d, -0.5f * d)
-            canvas.drawRoundRect(tmp, 3.5f * d, 3.5f * d, edge)
-            if (frame == null || frame.height < 2) continue
-            val half = frame.height / 2
-            src.set(0, i * half, frame.width, (i + 1) * half)
-            dst.set(r.left, r.top, r.right, r.bottom)
-            val mask = if (filtered) {
-                stage.pipe(i, 2).draw(canvas, frame, src, dst, filter, strength, a)
-            } else {
-                canvas.drawBitmap(frame, src, dst, pixels)
-                null
-            }
-            if (!runtime.isPaused && a255 > 0) painter?.draw(canvas, frame, scr, r, mask)
-            if (scr == floating) {
-                frameLine.strokeWidth = 2f * d; frameLine.alpha = a255
-                tmp.set(r.left - 1f * d, r.top - 1f * d, r.right + 1f * d, r.bottom + 1f * d)
-                canvas.drawRoundRect(tmp, 3f * d, 3f * d, frameLine)
+            canvas.withScreenOpacity(tmp, a255) {
+                tmp.inset(d, d)
+                canvas.drawRoundRect(tmp, 3f * d, 3f * d, rim)
+                edge.strokeWidth = 1f * d
+                tmp.inset(-0.5f * d, -0.5f * d)
+                canvas.drawRoundRect(tmp, 3.5f * d, 3.5f * d, edge)
+                if (frame == null || frame.height < 2) return@withScreenOpacity
+                val half = frame.height / 2
+                src.set(0, i * half, frame.width, (i + 1) * half)
+                dst.set(r.left, r.top, r.right, r.bottom)
+                val mask = if (filtered) {
+                    stage.pipe(i, 2).draw(canvas, frame, src, dst, filter, strength)
+                } else {
+                    canvas.drawBitmap(frame, src, dst, pixels)
+                    null
+                }
+                if (!runtime.isPaused) painter?.draw(canvas, frame, scr, r, mask)
+                if (scr == floating) {
+                    frameLine.strokeWidth = 2f * d
+                    tmp.set(r.left - 1f * d, r.top - 1f * d, r.right + 1f * d, r.bottom + 1f * d)
+                    canvas.drawRoundRect(tmp, 3f * d, 3f * d, frameLine)
+                }
             }
         }
         painter?.visible?.finishFrame()
-        rim.alpha = 255; edge.alpha = 255; pixels.alpha = 255
+    }
+}
+
+// Blend a translucent picture-in-picture once. Drawing the rim, filtered frame
+// and translated panel with separate alpha values makes overlapping pixels opaque.
+internal inline fun Canvas.withScreenOpacity(bounds: RectF, alpha: Int, draw: () -> Unit) {
+    if (alpha == 0) return
+    if (alpha == 255) return draw()
+    val layer = saveLayerAlpha(bounds, alpha)
+    try {
+        draw()
+    } finally {
+        restoreToCount(layer)
     }
 }

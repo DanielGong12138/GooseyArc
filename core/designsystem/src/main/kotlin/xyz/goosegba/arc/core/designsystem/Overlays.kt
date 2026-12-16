@@ -161,6 +161,7 @@ data class SheetAction(
     val tag: String? = null,
     /** Run before the sheet closes (for actions that open another sheet in place). */
     val keepOpen: Boolean = false,
+    val iconContent: (@Composable () -> Unit)? = null,
     val onClick: () -> Unit,
 )
 
@@ -286,7 +287,8 @@ private fun SheetRow(a: SheetAction, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(GaOverlay.IconColumn), contentAlignment = Alignment.CenterStart) {
-            Text(
+            if (a.iconContent != null) Box(Modifier.padding(start = 5.dp)) { a.iconContent.invoke() }
+            else Text(
                 a.icon, fontSize = if (a.icon == "✓") 21.sp else 15.sp, color = if (a.accent) GaColors.Accent else titleColor,
                 modifier = Modifier.padding(start = 9.dp),
             )

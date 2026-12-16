@@ -10,7 +10,8 @@
     <string name="live_tr_showing_translation">正在显示译文，长按可拖动</string>
     <string name="live_tr_showing_original">正在显示原文，长按可拖动</string>
     <string name="model_title">离线语言包</string>
-    <string name="model_info">英、日、西、中互译 · M2M100 v1 · 486.76 MB。已内置菜单词表和盲文识别。</string>
+    <string name="tr_auto_detect">自动识别</string>
+    <string name="model_info">英、日、西、中、韩、法、德互译 · M2M100 v1 · 486.76 MB。已内置菜单词表和盲文识别。</string>
     <string name="model_get">官网加速下载 / 续传</string>
     <string name="model_github">备用下载 · GitHub（从头开始）</string>
     <string name="model_scan_translate">识别并翻译当前画面</string>
@@ -29,4 +30,19 @@
     <string name="model_keep">保留</string>
     <string name="model_transfer">正在传输 %1$d%%</string>
     <string name="model_privacy">所选下载站点（官网或 GitHub）会收到文件请求和 IP 地址。不会发送游戏数据。</string>
+    <string name="en_pack_info">可选英译中加速包 · 77 MiB。适用文本使用 OPUS-MT，其余使用多语包，译文可能有所不同。</string>
+    <string name="en_pack_import">导入 GooseyArc-en-zh.zip</string>
+    <string name="en_pack_remove">移除英译中加速包</string>
+    <string name="en_pack_confirm">仅移除应用内的英译中加速包？多语包和导入前的原文件会保留。</string>
+    <string name="en_pack_base">加速包已安装，需安装多语包才能使用。</string>
+    <string name="en_pack_invalid">文件损坏或版本不匹配，请选择原始 GooseyArc-en-zh.zip。</string>
+    <string name="en_pack_space">请至少留出 90 MB 空间后重试。</string>
+    <string name="zh_pack_credits">查看模型来源与许可</string>
+    <string name="zh_pack_hide_credits">收起来源与许可</string>
+    <string name="zh_pack_credits_error">无法读取来源与许可，请检查原压缩包内的说明。</string>
+    <string name="zh_pack_info">可选中译英加速包 · 77 MiB。简体和繁体中文均可使用。使用赫尔辛基大学 OPUS-MT 模型，来源和 CC BY 4.0 许可见压缩包内说明。</string>
+    <string name="zh_pack_import">导入 GooseyArc-zh-en.zip</string>
+    <string name="zh_pack_remove">移除中译英加速包</string>
+    <string name="zh_pack_confirm">仅移除应用内的中译英加速包？其他语言包和导入前的原文件会保留。</string>
+    <string name="zh_pack_invalid">文件损坏或版本不匹配，请选择原始 GooseyArc-zh-en.zip。</string>
 </resources>

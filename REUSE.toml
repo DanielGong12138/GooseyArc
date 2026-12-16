@@ -151,3 +151,11 @@ path = ["third_party/melonds/UPSTREAM.md", "third_party/melonds/UPSTREAM.sha256"
 precedence = "override"
 SPDX-FileCopyrightText = "Copyright © 2026 Little Goosey"
 SPDX-License-Identifier = "GPL-3.0-only"
+
+# The upstream MIT licence applies to the six binjnes sources including local changes.
+# GooseyArc's separate provenance records and checksums retain the project default.
+[[annotations]]
+path = ["third_party/binjnes/src/**", "third_party/binjnes/LICENSE"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright 2017, 2018, 2021 Ben Smith"
+SPDX-License-Identifier = "MIT"

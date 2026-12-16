@@ -2,9 +2,10 @@
   "schema": 1,
   "bundledComponentReviews": {
     "registry": "compliance/components.json",
-    "scope": "internal-test",
-    "reviewed": "2026-12-14",
-    "componentLicenseVerified": ["mgba-inih", "melonds-fatfs", "melonds-xxhash"]
+    "scope": "shipped",
+    "reviewed": "2026-12-16",
+    "componentLicenseVerified": ["mgba-inih", "melonds-fatfs", "melonds-xxhash", "core-binjnes"],
+    "production": {"core-binjnes": {"license": "MIT", "licenseFile": "MIT-binjnes.txt", "revision": "e2f5871a28ff189daa82b70be9324a42e2aaf9fd", "reviewed": "2026-12-16"}}
   },
   "note": "Third-party components shipped in the APK/AAB, shown on About → Third-party open-source licences. Must stay consistent with compliance/components.json (the master inventory with five audit levels); tools/check_licenses.py enforces this. Exact Maven artifact list: compliance/runtime-artifacts.txt.",
   "components": [

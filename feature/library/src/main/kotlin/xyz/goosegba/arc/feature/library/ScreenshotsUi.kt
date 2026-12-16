@@ -111,7 +111,7 @@ fun ScreenshotsScreen(game: Game?, games: List<Game>, onSetCover: (Game, android
     LaunchedEffect(Unit) { refresh(quiet = true) }
     val shown = all.filter { (game == null || it.gameId == game.id) && (platform == null || runCatching { Platform.valueOf(it.platform).filterGroup }.getOrNull() == platform) }
         .let { l -> when (sort) { ShotSort.NEWEST -> l.sortedByDescending { it.takenAt }; ShotSort.OLDEST -> l.sortedBy { it.takenAt }; ShotSort.GAME -> l.sortedWith(compareBy({ names[it.gameId]?.title ?: it.gameId }, { -it.takenAt })) } }
-    val present = listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS).filter { p -> all.any { runCatching { Platform.valueOf(it.platform).filterGroup }.getOrNull() == p } }
+    val present = Platform.libraryGroups.filter { p -> all.any { runCatching { Platform.valueOf(it.platform).filterGroup }.getOrNull() == p } }
     Box(Modifier.fillMaxSize().background(GaColors.Bg).windowInsetsPadding(WindowInsets.safeDrawing).testTag("shotsScreen"), contentAlignment = Alignment.TopCenter) {
         LazyVerticalGrid(GridCells.Adaptive(170.dp), Modifier.widthIn(max = 1100.dp).fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {

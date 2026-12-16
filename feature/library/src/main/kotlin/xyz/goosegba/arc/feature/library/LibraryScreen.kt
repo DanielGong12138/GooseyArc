@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package xyz.goosegba.arc.feature.library
 
+import xyz.goosegba.arc.core.designsystem.ReleaseDot
+import xyz.goosegba.arc.core.designsystem.LocalReleaseNotice
 import xyz.goosegba.arc.core.data.RomFiles
 import xyz.goosegba.arc.core.data.RomFiles.Place as RomPlace
 import androidx.compose.runtime.LaunchedEffect
@@ -85,6 +87,7 @@ import xyz.goosegba.arc.core.model.LibraryEngine
 import xyz.goosegba.arc.core.model.LibraryItem
 import xyz.goosegba.arc.core.model.LibraryView
 import xyz.goosegba.arc.core.model.Platform
+import xyz.goosegba.arc.core.model.RomIdentify
 import xyz.goosegba.arc.core.model.RelativeTime
 
 /**
@@ -139,6 +142,7 @@ fun LibraryScreen(
     /** A game picked on another page (album, random from an album): started here, with the usual insert animation. */
     pendingLaunch: Game? = null,
     onPendingHandled: () -> Unit = {},
+    onMigrateSaves: ((String?) -> Unit)? = null,
 ) {
     val slotRects = remember { HashMap<String, Rect>() }
     var overlay by remember { mutableStateOf<Overlay?>(null) }
@@ -182,6 +186,9 @@ fun LibraryScreen(
                 .padding(horizontal = GaDimens.PageMargin),
         ) {
             LibraryTopBar(onImport = import, onOpenSettings = onOpenSettings, onOpenDex = onOpenDex, onOpenAlbums = onOpenAlbums, onLocalLink = onLocalLink)
+            if (!selecting && onMigrateSaves != null) {
+                xyz.goosegba.arc.feature.saves.PendingSaveHint(state.all) { onMigrateSaves(null) }
+            }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val contentWidth = maxWidth
                 val columns = when {
@@ -256,7 +263,7 @@ fun LibraryScreen(
                                     EmptyStateButton(stringResource(R.string.lib_scan_folder), primary = false, onClick = pickFolder)
                                 }
                                 Spacer(Modifier.height(10.dp))
-                                Text(supportedFormats(), fontSize = 12.sp, color = GaColors.Faint)
+                                Text(supportedFormats(vm.fcEnabled), fontSize = 12.sp, color = GaColors.Faint)
                                 if (showDemoTools) {
                                     Spacer(Modifier.height(10.dp))
                                     EmptyStateButton(stringResource(R.string.lib_demo_load), primary = false, onClick = vm::seedDemo)
@@ -271,9 +278,9 @@ fun LibraryScreen(
                                 Spacer(Modifier.height(10.dp))
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(GaDimens.ChipGap)) {
                                     LibraryChip(stringResource(R.string.lib_filter_all), q.platform == null, { vm.updateQuery { it.copy(platform = null) } })
-                                    for (p in listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS)) {
+                                    for (p in Platform.libraryGroups) {
                                         if (p in platformsPresent) {
-                                            LibraryChip(p.shortName, q.platform == p, { vm.updateQuery { it.copy(platform = p) } }, GaColors.platformAccent(p))
+                                            LibraryChip(if (p == Platform.FC) "FC / NES" else p.shortName, q.platform == p, { vm.updateQuery { it.copy(platform = p) } }, GaColors.platformAccent(p))
                                         }
                                     }
                                     LibraryChip(stringResource(R.string.lib_filter_fav), q.favoritesOnly, { vm.updateQuery { it.copy(favoritesOnly = !it.favoritesOnly) } })
@@ -370,7 +377,10 @@ fun LibraryScreen(
         startFromSav = { g -> if (onOpenGame != null && (showDemoTools || vm.canRun(g))) onOpenGame(g, null, true) else overlay = Overlay.Message(R.string.not_ready_title, R.string.not_ready_body) },
         states = { g -> overlay = Overlay.States(g) },
         saves = { g -> overlay = Overlay.Saves(g) },
-        importSav = { g -> overlay = Overlay.ImportSav(g) },
+        importSav = { g ->
+            if (g.isDemo || onMigrateSaves == null) overlay = Overlay.ImportSav(g)
+            else { overlay = null; onMigrateSaves(g.id) }
+        },
         gbaType = { g -> overlay = Overlay.GbaType(g) },
         clearSaves = { g -> overlay = Overlay.ClearSaves(g) },
         playHistory = { g -> overlay = Overlay.PlayHistory(g) },
@@ -387,11 +397,25 @@ fun LibraryScreen(
     when (val o = overlay) {
         is Overlay.Menu -> {
             val g = state.all.firstOrNull { it.id == o.game.id } ?: o.game
-            var summary by remember(g.id) { mutableStateOf<GameSaveSummary?>(null) }
-            LaunchedEffect(g.id) {
+            var summary by remember(g.id, g.source) { mutableStateOf<GameSaveSummary?>(null) }
+            LaunchedEffect(g.id, g.source) {
                 summary = withContext(Dispatchers.IO) {
                     val d = gameData(ctx, g.id)
-                    GameSaveSummary(d.resume.exists(), d.slots.list().count { it.state != null }, d.hasSaves())
+                    GameSaveSummary(d.resume.exists(), d.slots.list().count { it.state != null }, d.hasSaves(),
+                        hasBatteryRam = g.platform == Platform.FC && d.importSavSize("fc", nds = false) != null,
+                        fcBoard = if (g.platform != Platform.FC) null else g.source?.let { source ->
+                            try {
+                                val stream = if (source.startsWith("content://")) ctx.contentResolver.openInputStream(android.net.Uri.parse(source))
+                                    else java.io.File(source).inputStream()
+                                stream?.use {
+                                    val header = ByteArray(16)
+                                    java.io.DataInputStream(it).readFully(header)
+                                    RomIdentify.fcHeader(header)?.takeIf { board -> board.bytes == g.sizeBytes }
+                                }
+                            } catch (_: java.io.IOException) { null }
+                            catch (_: SecurityException) { null }
+                            catch (_: IllegalArgumentException) { null } // Provider no longer understands the document URI.
+                        })
                 }
             }
             var romMissing by remember(g.id) { mutableStateOf(false) }
@@ -431,7 +455,7 @@ fun LibraryScreen(
             }
         }
         Overlay.Random -> RandomPlayDialog(state.all, canRun = { g -> vm.canRun(g) || onLaunch != null }, albumScope = null, onStart = { g -> overlay = null; launch(g) }, onDismiss = close)
-        Overlay.Import -> ImportSheet(onFiles = { overlay = null; pickFiles() }, onFolder = { overlay = null; pickFolder() }, onDismiss = close)
+        Overlay.Import -> ImportSheet(vm.fcEnabled, onFiles = { overlay = null; pickFiles() }, onFolder = { overlay = null; pickFolder() }, onDismiss = close)
         Overlay.Sort -> SortSheet(q.sort, onPick = { s -> vm.updateQuery { it.copy(sort = s) }; overlay = null }, onDismiss = close)
         is Overlay.Series -> {
             val members = LibraryEngine.seriesMembers(state.all, o.key)
@@ -501,7 +525,7 @@ private fun LibraryTopBar(onImport: () -> Unit, onOpenSettings: () -> Unit, onOp
                 TopPill(stringResource(R.string.dex_button), primary = false, onClick = onOpenDex, tag = "libDex")
             }
             Spacer(Modifier.width(6.dp))
-            TopPill(stringResource(R.string.lib_settings), primary = false, onClick = onOpenSettings, tag = "libSettings")
+            ReleaseDot { TopPill(stringResource(R.string.lib_settings), primary = false, onClick = onOpenSettings, tag = "libSettings") }
             if (onLocalLink != null) {
                 Spacer(Modifier.width(6.dp))
                 TopPill(stringResource(R.string.lib_local_link), primary = false, onClick = onLocalLink, tag = "libLink")

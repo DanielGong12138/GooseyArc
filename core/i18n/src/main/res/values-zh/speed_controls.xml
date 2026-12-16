@@ -1,0 +1,23 @@
+<resources>
+    <string name="speed_title">游戏速度</string>
+    <string name="speed_normal">恢复 1×</string>
+    <string name="speed_step">逐帧</string>
+    <string name="speed_step_next">下一帧</string>
+    <string name="speed_resume">继续</string>
+    <string name="speed_custom">自定义倍率</string>
+    <string name="speed_apply">应用</string>
+    <string name="speed_bounds">请输入 0.1 到 16 之间的倍率，最多两位小数。</string>
+    <string name="speed_mute">减速声音 · 静音</string>
+    <string name="speed_resample">减速声音 · 随速度变调</string>
+    <string name="speed_show">减速按键 · 显示</string>
+    <string name="speed_hide">减速按键 · 隐藏</string>
+    <string name="speed_help">选择低于 1× 的倍率即可设定减速键。轻点切换持续减速，按住临时减速。每款游戏单独记忆，联机固定 1×。</string>
+    <string name="speed_slow">慢速</string>
+    <string name="speed_hold">轻点切换减速，按住临时减速</string>
+    <string name="speed_restore">恢复正常速度</string>
+    <string name="speed_failed">无法读写本游戏的速度设置。</string>
+    <string name="speed_pad_hold">按住减速</string>
+    <string name="speed_pad_toggle">切换减速</string>
+    <string name="speed_pad_normal">恢复正常速度</string>
+    <string name="speed_pad_step">逐帧前进</string>
+</resources>

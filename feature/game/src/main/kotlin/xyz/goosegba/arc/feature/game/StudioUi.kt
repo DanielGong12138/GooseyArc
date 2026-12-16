@@ -307,6 +307,7 @@ internal enum class PreviewFamily(val family: LayoutFamily, val platform: xyz.go
     GBA(LayoutFamily.GBA, xyz.goosegba.arc.core.model.Platform.GBA),
     GB(LayoutFamily.GB, xyz.goosegba.arc.core.model.Platform.GB),
     NDS(LayoutFamily.NDS, xyz.goosegba.arc.core.model.Platform.NDS),
+    FC(LayoutFamily.FC, xyz.goosegba.arc.core.model.Platform.FC),
 }
 
 /**

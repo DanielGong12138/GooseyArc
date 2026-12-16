@@ -113,6 +113,17 @@ private class AssistFrame(val width: Int, val height: Int, val argb: IntArray) {
 
 private const val TEXT_MAX = 4000
 
+// Match joinToString("\n").take(TEXT_MAX), retaining only displayed text for translation.
+internal fun visibleAssistBlocks(blocks: List<String>): List<String> = buildList {
+    var room = TEXT_MAX
+    for (block in blocks) {
+        if (isNotEmpty()) room--
+        if (room < 0) break
+        add(block.take(room))
+        room -= block.length
+    }
+}
+
 @Composable
 internal fun AssistPage(
     runtime: GameRuntime, dual: Boolean, settings: SettingsStore, onBack: () -> Unit, onDone: () -> Unit,
@@ -124,6 +135,7 @@ internal fun AssistPage(
     var frame by remember { mutableStateOf(AssistFrame.take(runtime)) }
     val image = remember(frame) { frame?.let { f -> Bitmap.createBitmap(f.argb, f.width, f.height, Bitmap.Config.ARGB_8888).asImageBitmap() } }
     var text by remember { mutableStateOf("") }
+    var recognized by remember { mutableStateOf<List<String>>(emptyList()) }
     var copied by remember { mutableStateOf(false) }
     var translated by remember { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf(false) }
@@ -137,6 +149,17 @@ internal fun AssistPage(
     androidx.compose.runtime.LaunchedEffect(text, src, dst, frame) { translationFailed = false }
     val rate by settings.int(SettingKeys.ttsRate).collectAsState(initial = SettingKeys.ttsRate.default)
     val pitch by settings.int(SettingKeys.ttsPitch).collectAsState(initial = SettingKeys.ttsPitch.default)
+
+    fun clearScan() {
+        if (recognized.isNotEmpty()) {
+            text = ""
+            recognized = emptyList()
+            copied = false
+        }
+        translated = null
+        translationFailed = false
+        failed = false
+    }
 
     // system speech: bound while the page is shown and the activity started; released on stop and when the page leaves
     val speech = remember { SpeechController(ctx) }
@@ -190,8 +213,7 @@ internal fun AssistPage(
             }
             Btn(stringResource(R.string.as_recapture), "assistRecapture") {
                 frame = AssistFrame.take(runtime)
-                translated = null
-                failed = false
+                clearScan()
             }
             Btn(stringResource(R.string.as_ocr), "assistOcr", enabled = !reading && recognizer.available && f != null) {
                 if (f != null) scope.launch {
@@ -201,10 +223,13 @@ internal fun AssistPage(
                         val before = text
                         val lines = f.recognizeAll(ctx.applicationContext, dual, lang, recognizer)
                         if (frame !== f || src != lang || text != before) return@launch
+                        clearScan()
                         failed = lines.isEmpty()
-                        translated = null
                         copied = false
-                        if (!failed) text = lines.joinToString("\n").take(TEXT_MAX)
+                        if (!failed) {
+                            recognized = lines
+                            text = lines.joinToString("\n")
+                        }
                     } finally { reading = false }
                 }
             }
@@ -219,7 +244,7 @@ internal fun AssistPage(
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(GaColors.Bg).padding(10.dp)) {
                 if (text.isEmpty()) Text(stringResource(R.string.as_text_hint), fontSize = 14.sp, color = GaColors.Faint)
                 BasicTextField(
-                    text, { text = it.take(TEXT_MAX); copied = false; translated = null; failed = false },
+                    text, { text = it.take(TEXT_MAX); recognized = emptyList(); copied = false; translated = null; failed = false },
                     textStyle = TextStyle(color = GaColors.Ink, fontSize = 15.sp), cursorBrush = SolidColor(GaColors.Accent),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("assistText"),
                 )
@@ -229,7 +254,9 @@ internal fun AssistPage(
                     ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("GooseyArc", text))
                     copied = true
                 }
-                Btn(stringResource(R.string.as_clear), "assistClear", enabled = text.isNotEmpty()) { text = ""; copied = false; translated = null; failed = false }
+                Btn(stringResource(R.string.as_clear), "assistClear", enabled = text.isNotEmpty()) {
+                    text = ""; recognized = emptyList(); copied = false; translated = null; failed = false
+                }
                 if (copied) Text(stringResource(R.string.as_copied), fontSize = 13.sp, color = GaColors.Accent, modifier = Modifier.testTag("assistCopied"))
             }
         }
@@ -238,38 +265,56 @@ internal fun AssistPage(
         Card {
             Title(stringResource(R.string.as_tr_title))
             Text(stringResource(R.string.term_hint), color = GaColors.Muted, fontSize = 13.sp, modifier = Modifier.testTag("termHint"))
-            androidx.compose.runtime.LaunchedEffect(src, dst) { translated = null; failed = false }
+            androidx.compose.runtime.LaunchedEffect(src) { clearScan() }
+            androidx.compose.runtime.LaunchedEffect(dst) {
+                translated = null
+                translationFailed = false
+                failed = false
+            }
             LangRow(stringResource(R.string.as_tr_from), src, "assistSrc") { t -> scope.launch { settings.setString(SettingKeys.assistSrcLang, t) } }
             LangRow(stringResource(R.string.as_tr_to), dst, "assistDst") { t -> scope.launch { settings.setString(SettingKeys.assistDstLang, t) } }
             val automatic = text.isBlank() && frame != null && recognizer.available
             val label = if (automatic) xyz.goosegba.arc.feature.game.R.string.model_scan_translate else R.string.as_translate
             Btn(stringResource(label), "assistTranslate", enabled = !translating && !reading && translator.available && (text.isNotBlank() || automatic)) {
                 val before = text
+                val previousBlocks = recognized
                 val from = src
                 val to = dst
                 val capture = frame
                 scope.launch {
                     translating = true
                     try {
+                        val blocks = if (automatic && capture != null)
+                            capture.recognizeAll(ctx.applicationContext, dual, from, recognizer) else previousBlocks
                         val original = if (automatic && capture != null) {
-                            val scanned = capture.recognizeAll(ctx.applicationContext, dual, from, recognizer)
-                                .joinToString("\n").take(TEXT_MAX)
+                            val scanned = blocks.joinToString("\n")
                             if (text != before || src != from || dst != to || frame !== capture) return@launch
                             failed = scanned.isBlank()
                             translated = null
                             if (failed) return@launch
+                            recognized = blocks
                             text = scanned
                             copied = false
                             scanned
                         } else before
-                        val glossary = translator.translate(original, from, to)
-                        val result = (glossary as? AssistResult.Text)?.text
-                            ?: if (translator === MenuTerms) {
-                                if (original.contains(PINYIN_LABEL)) null
-                                else (if (original.length > 512) translateOffline(ctx, original, from, to)
-                                    else translateLiveLines(original, from, to) { line -> translateOffline(ctx, line, from, to) })
-                                    ?: translateOnDevice(ctx, original, from, to)
-                            } else null
+                        val panels = blocks.flatMap { GameLanguage.scriptBlocks(it, from) }
+                        val result = if (translator === MenuTerms && panels.size > 1) {
+                            OfflineModel.withSession(ctx) { session ->
+                                translateBlocks(panels, to, from, fallback = { rows, lang ->
+                                    translateOnDevice(ctx, rows, lang, to)
+                                }) { line, lang -> session.translate(line, lang, to) }
+                            }
+                        } else {
+                            val detected = if (from == GameLanguage.AUTO || (automatic && recognizer === MenuReader && translator === MenuTerms))
+                                GameLanguage.detect(original, from) else from
+                            val glossary = translator.translate(original, detected, to)
+                            (glossary as? AssistResult.Text)?.text
+                                ?: if (translator === MenuTerms && !original.contains(PINYIN_LABEL)) {
+                                    OfflineModel.withSession(ctx) { session ->
+                                        translatePageParts(original, detected, to) { line -> session.translate(line, detected, to) }
+                                    }.fillTranslationGaps { rows, lang -> translateOnDevice(ctx, rows, lang, to) }
+                                } else null
+                        }
                         if (original == text && from == src && to == dst && frame === capture) {
                             translated = result
                             failed = false
@@ -291,8 +336,9 @@ internal fun AssistPage(
         Card {
             Title(stringResource(R.string.as_tts_title))
             val engine = speech.engine
-            val voice = remember(engine, src) { speech.voice(src) }
-            val name = langName(src)
+            val spoken = remember(text, src) { if (src == GameLanguage.AUTO) GameLanguage.detect(text, src) else src }
+            val voice = remember(engine, spoken) { speech.voice(spoken) }
+            val name = langName(spoken)
             val status = when (engine) {
                 SpeechController.Engine.STARTING -> stringResource(R.string.as_tts_starting)
                 SpeechController.Engine.NONE -> stringResource(R.string.as_tts_none)
@@ -308,7 +354,7 @@ internal fun AssistPage(
             PctSlider(R.string.as_rate, rate, "assistRate") { v -> scope.launch { settings.setInt(SettingKeys.ttsRate, v) } }
             PctSlider(R.string.as_pitch, pitch, "assistPitch") { v -> scope.launch { settings.setInt(SettingKeys.ttsPitch, v) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Btn(stringResource(R.string.as_speak), "assistSpeak", enabled = ready && text.isNotBlank()) { ttsFailed = !speech.speak(text, src, rate, pitch) }
+                Btn(stringResource(R.string.as_speak), "assistSpeak", enabled = ready && text.isNotBlank()) { ttsFailed = !speech.speak(text, spoken, rate, pitch) }
                 Btn(stringResource(R.string.as_stop), "assistStop", enabled = speech.speaking) { speech.stop() }
             }
             if (ttsFailed) Text(stringResource(R.string.as_tts_failed), fontSize = 13.sp, color = GaColors.Accent, modifier = Modifier.testTag("assistTtsFailed"))
@@ -317,32 +363,53 @@ internal fun AssistPage(
 }
 
 private suspend fun AssistFrame.recognizeAll(context: android.content.Context, dual: Boolean, language: String, reader: TextRecognizer) =
-    kotlinx.coroutines.withContext(translationWorker) {
-        LiveRegion.split(width, height, dual).flatMap { screen ->
-            val frame = screen.frame
-            val image = AssistImage(frame.width, frame.height, AssistRegion.crop(argb, width, height, frame))
-            textBlocks(context, image, language).mapNotNull { (local, decoded) ->
-                if (decoded != null) return@mapNotNull decoded
-                val block = AssistImage(local.width, local.height,
-                    AssistRegion.crop(image.argb, image.width, image.height, local))
-                readBlock(block, language, reader)
+    kotlinx.coroutines.withContext(recognitionWorker) {
+        if (WideGlyphs.usesVocabulary(language)) OfflineModel.prepareVocabulary(context)
+        PixelOcr(context).use { pixel ->
+            val blocks = LiveRegion.split(width, height, dual).flatMap { screen ->
+                val frame = screen.frame
+                val image = AssistImage(frame.width, frame.height, AssistRegion.crop(argb, width, height, frame))
+                textBlocks(context, image, language).mapNotNull { (local, decoded) ->
+                    if (decoded != null) return@mapNotNull decoded
+                    val block = AssistImage(local.width, local.height,
+                        AssistRegion.crop(image.argb, image.width, image.height, local))
+                    readBlock(block, language, reader, pixel)
+                }
             }
+            visibleAssistBlocks(blocks)
         }
     }
 
 /** Label Chinese by script while preserving the language tags used by the engines. */
 @Composable
 private fun langName(tag: String): String = when (tag) {
+    GameLanguage.AUTO -> stringResource(xyz.goosegba.arc.feature.game.R.string.tr_auto_detect)
     "zh-CN" -> stringResource(R.string.as_zh_hans)
     "zh-TW" -> stringResource(R.string.as_zh_hant)
     else -> Locale.forLanguageTag(tag).let { it.getDisplayName(it) }
 }
 
+private val primaryAssistLanguages = listOf(GameLanguage.AUTO, "en", "ja", "es", "zh-CN", "zh-TW")
+
+internal fun assistLanguageOptions(available: List<String>, selected: String, expanded: Boolean): List<String> =
+    buildList {
+        for (language in primaryAssistLanguages) if (language in available) add(language)
+        // The source also selects the reading voice. Keep saved choices and all other voices accessible.
+        for (language in available) if ((expanded || language == selected) && language !in this) add(language)
+    }
+
 @Composable
 private fun LangRow(label: String, value: String, tag: String, onPick: (String) -> Unit) {
+    var expanded by remember(tag) { mutableStateOf(false) }
+    val available = if (tag == "assistSrc") SettingKeys.assistSources else SettingKeys.assistLangs
+    val options = remember(available, value, expanded) { assistLanguageOptions(available, value, expanded) }
     Text(label, fontSize = 12.sp, color = GaColors.Muted)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (t in SettingKeys.assistLangs) Chip(langName(t), selected = t == value, tag = tag + "_" + t) { onPick(t) }
+        for (t in options) Chip(langName(t), selected = t == value, tag = tag + "_" + t) { onPick(t) }
+        val remaining = available.size - options.size
+        if (remaining > 0) {
+            Chip(stringResource(R.string.rs_more, remaining), selected = false, tag = tag + "_more") { expanded = true }
+        }
     }
 }
 

@@ -45,12 +45,19 @@ class ScreenPipe {
         var nat: Bitmap? = null; var natCanvas: Canvas? = null
         var up: Bitmap? = null; var upCanvas: Canvas? = null
         /** true: [nat] holds this screen's own native picture (coloured, or a plain copy for smoothing) */
+        var shaded = false
         var colour = false; var k = 1; var smooth = false; var s = 0f; var frameNo = -1L
     }
+    private var gpu: ImportedGl? = null
+    private val gpuRect = Rect()
+    private val mixPaint = Paint().apply { isFilterBitmap = false }
+    internal fun closeGl() { gpu?.close(); gpu = null }
+    internal fun resetHistory() { gpu?.resetHistory() }
     private val slots = Array(3) { Slot() }
     private val lock = Any()
     private var ready = -1
     private var inUse = -1
+    internal fun shaderApplied() = synchronized(lock) { ready >= 0 && slots[ready].shaded }
     private var px = IntArray(0)
     private var textScratch = IntArray(0)
     private val nearestPaint = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
@@ -65,13 +72,18 @@ class ScreenPipe {
     private val src = Rect()
 
     /** Display thread (or a still picture): produces the buffers for [frameNo] of [frame]'s [region]. */
-    fun process(frame: Bitmap, region: Rect, frameNo: Long, f: DisplayFilter, table: ColorTable, s: Float, factor: Float, checks: LiveCropSet? = null) {
+    fun process(frame: Bitmap, region: Rect, frameNo: Long, f: DisplayFilter, table: ColorTable, s: Float, factor: Float,
+                checks: LiveCropSet? = null, effect: ImportedEffect? = null, timeline: Int = 0) {
         val t0 = SystemClock.elapsedRealtimeNanos()
         val w = region.width(); val h = region.height()
-        val colour = !table.identity
+        val activeEffect = effect?.forFrame()?.takeIf { s > 0f }
+        val pass = activeEffect?.shader
+        if (pass == null) closeGl()
+        val lut = activeEffect?.lut
+        val colour = !table.identity || lut != null
         val smooth = f.smoothing != Smoothing.NEAREST && s > 0f && FilterMath.visibleAt(f, factor)
         val k = if (smooth) FilterMath.preScale(f.smoothing, factor, w, h) else 1
-        if (!colour && !smooth) { publish(-1); FilterProbe.noteProcess(SystemClock.elapsedRealtimeNanos() - t0, false); return }
+        if (!colour && !smooth && pass == null) { publish(-1); FilterProbe.noteProcess(SystemClock.elapsedRealtimeNanos() - t0, false); return }
         // slots the UI may be drawing right now (the finished one and the one being drawn) are never touched here
         val busy = synchronized(lock) { ready to inUse }
         val i = (0..2).first { it != busy.first && it != busy.second }
@@ -90,6 +102,7 @@ class ScreenPipe {
                 if (px.size != w * h) px = IntArray(w * h)
                 frame.getPixels(px, 0, w, region.left, region.top, w, h)
                 FilterMath.apply(table, px, px, w * h)
+                lut?.apply(px, s)
                 sl.nat!!.setPixels(px, 0, w, 0, 0, w, h)
             } else {
                 val c = sl.natCanvas ?: Canvas(sl.nat!!).also { sl.natCanvas = it }
@@ -103,6 +116,30 @@ class ScreenPipe {
             if (colour) upSrc.set(0, 0, w, h) else upSrc.set(region)
             upDst.set(0, 0, w * k, h * k)
             sl.upCanvas!!.drawBitmap(if (colour) sl.nat!! else frame, upSrc, upDst, nearestPaint)
+        }
+        sl.shaded = false
+        if (pass != null) {
+            val zoom = pass.zoom(factor)
+            val width = (w * zoom).toInt()
+            val height = (h * zoom).toInt()
+            val renderer = gpu ?: ImportedGl().also { gpu = it }
+            val input = if (own) sl.nat!! else frame
+            if (own) gpuRect.set(0, 0, w, h) else gpuRect.set(region)
+            val shaded = renderer.render(pass, input, gpuRect, width, height, frameNo = frameNo, timeline = timeline)
+            if (shaded != null) {
+                if (sl.up?.let { it.width != width || it.height != height } != false) {
+                    sl.up = alloc(width, height)
+                    sl.upCanvas = Canvas(sl.up!!)
+                }
+                val target = sl.upCanvas!!
+                upDst.set(0, 0, width, height)
+                // A shader can return transparent pixels. Always reset the
+                // destination to this frame before compositing, even at 100%.
+                target.drawBitmap(input, gpuRect, upDst, nearestPaint)
+                mixPaint.alpha = (s * 255f + 0.5f).toInt().coerceIn(0, 255)
+                target.drawBitmap(shaded, null, upDst, mixPaint)
+                sl.shaded = true
+            }
         }
         sl.colour = own; sl.k = k; sl.smooth = smooth; sl.s = s; sl.frameNo = frameNo
         // A different raw buffer can be current at draw time. Record only the text crops
@@ -138,7 +175,7 @@ class ScreenPipe {
         val a255 = (alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
         nearest.alpha = a255
         val sl = synchronized(lock) { inUse = ready; if (ready >= 0) slots[ready] else null }
-        val base: Bitmap = if (sl != null && sl.colour) sl.nat!! else frame
+        val base: Bitmap = if (sl?.shaded == true) sl.up!! else if (sl != null && sl.colour) sl.nat!! else frame
         if (base === frame) src.set(region) else src.set(0, 0, base.width, base.height)
         canvas.drawBitmap(base, src, dst, nearest)
         if (sl != null && sl.smooth) {
@@ -175,6 +212,7 @@ class ScreenPipe {
 
     /** Drops every buffer (game switch / view gone). The bitmaps are left to the GC, never recycled under the renderer. */
     fun release() = synchronized(lock) {
+        closeGl()
         for (sl in slots) { sl.source = null; sl.text.reset(null); sl.nat = null; sl.natCanvas = null; sl.up = null; sl.upCanvas = null }
         ready = -1; inUse = -1; px = IntArray(0); textScratch = IntArray(0); patShader = null; patCell = -1
     }
@@ -190,6 +228,7 @@ class FilterStage(private val runtime: GameRuntime, private val invalidate: () -
     @Volatile private var filter = DisplayFilter.RAW
     @Volatile private var strength = 1f
     @Volatile private var adjust = ColorAdjust()
+    @Volatile private var imported: ImportedEffect? = null
     @Volatile private var table = FilterMath.colorTable(DisplayFilter.RAW, 1f)
     @Volatile private var version = 0
     /** Screen pixels per native pixel, one per region (0 = screen hidden). Written by the UI thread. */
@@ -202,11 +241,14 @@ class FilterStage(private val runtime: GameRuntime, private val invalidate: () -
     private val job = Runnable { pending.set(false); processNow(); invalidate() }
 
     /** Something to do: a filter, or (E4-D) a colour adjustment on 原始像素. */
-    val active get() = filter != DisplayFilter.RAW || !adjust.neutral
+    val active get() = filter != DisplayFilter.RAW || !adjust.neutral || imported != null && strength > 0f
 
     /** UI thread: filter, strength and (E4-D) colour adjustment; the tables are rebuilt only when one of them changes. */
-    fun configure(f: DisplayFilter, s: Float, a: ColorAdjust = ColorAdjust()) {
-        if (f == filter && s == strength && a == adjust) return
+    fun configure(f: DisplayFilter, s: Float, a: ColorAdjust = ColorAdjust(), effect: ImportedEffect? = null) {
+        if (f == filter && s == strength && a == adjust && imported === effect) return
+        if (imported?.shader != null && (effect?.shader == null || f != DisplayFilter.RAW || s <= 0f))
+            handler?.post { pipes.forEach { it.closeGl() } }
+        imported = effect
         filter = f; strength = s; adjust = a; table = FilterMath.colorTable(f, s, a); version++
         if (!active) return
         ensureThread(); request()
@@ -220,8 +262,18 @@ class FilterStage(private val runtime: GameRuntime, private val invalidate: () -
     }
 
     fun pipe(i: Int, regions: Int): ScreenPipe {
-        if (pipes.size != regions) pipes = Array(regions) { ScreenPipe() }
+        if (pipes.size != regions) {
+            val previous = pipes
+            if (previous.isNotEmpty()) handler?.post { previous.forEach { it.release() } }
+            pipes = Array(regions) { ScreenPipe() }
+        }
         return pipes[i]
+    }
+
+    /** New OCR mask on the UI thread. The pixels can still have the same frame number. */
+    internal fun onLiveChange() {
+        version++
+        onNewFrame()
     }
 
     /** Core thread, after each frame. Never blocks. */
@@ -246,17 +298,24 @@ class FilterStage(private val runtime: GameRuntime, private val invalidate: () -
     @Synchronized private fun processNow() {
         if (!active) return
         val f = filter
+        val timeline = runtime.filterTimeline
         val frame = runtime.frame() ?: return
         val no = runtime.frameNo.value; val v = version
+        if (timeline != runtime.filterTimeline) { request(); return }
         if (no == doneFrame && v == doneVersion) return // paused: the same frame is not processed again
-        val fs = factors; val n = pipes.size
+        val current = pipes
+        val fs = factors; val n = current.size
         if (n == 0 || fs.size != n) return
         val t = table; val s = strength
         FilterProbe.mark()
         val checks = runtime.liveCrops
+        val effect = imported.takeIf { f == DisplayFilter.RAW }
         for (i in 0 until n) {
-            if (fs[i] <= 0f) continue
-            pipes[i].process(frame, regionOf(frame, i, n, rect), no, f, t, s, fs[i], checks)
+            if (fs[i] <= 0f) {
+                current[i].resetHistory()
+                continue
+            }
+            current[i].process(frame, regionOf(frame, i, n, rect), no, f, t, s, fs[i], checks, effect, timeline)
         }
         doneFrame = no; doneVersion = v
     }
@@ -289,7 +348,9 @@ class FilterStage(private val runtime: GameRuntime, private val invalidate: () -
          * the core frame (the existing screenshot organisation, NDS top over bottom): the same colour tables, sampling
          * and pattern as on screen, drawn on a software canvas. Size: frame width × scale by frame height × scale.
          */
-        fun still(frame: Bitmap, screens: Int, f: DisplayFilter, s: Float, scale: Int, adjust: ColorAdjust = ColorAdjust()): Bitmap {
+        fun still(frame: Bitmap, screens: Int, f: DisplayFilter, s: Float, scale: Int, adjust: ColorAdjust = ColorAdjust(),
+                  effect: ImportedEffect? = null, requireShader: Boolean = false,
+                  shaderFactors: Map<Int, Float> = emptyMap()): Bitmap {
             val n = screens.coerceAtLeast(1)
             val out = Bitmap.createBitmap(frame.width * scale, frame.height * scale, Bitmap.Config.ARGB_8888)
             val c = Canvas(out)
@@ -298,9 +359,15 @@ class FilterStage(private val runtime: GameRuntime, private val invalidate: () -
                 val r = regionOf(frame, i, n)
                 val dst = RectF(r.left * scale.toFloat(), r.top * scale.toFloat(), r.right * scale.toFloat(), r.bottom * scale.toFloat())
                 val p = ScreenPipe()
-                p.process(frame, r, 0, f, table, s, scale.toFloat())
-                p.draw(c, frame, r, dst, f, s)
-                p.release()
+                try {
+                    // A preview can stack two different-sized NDS displays on one canvas.
+                    // Feed the shader each screen's real scale, independent of canvas size.
+                    val factor = shaderFactors[i] ?: scale.toFloat()
+                    p.process(frame, r, 0, f, table, s, factor, effect = effect)
+                    // A failed GL pass may fall back during gameplay. A preview must report it.
+                    if (requireShader) require(p.shaderApplied())
+                    p.draw(c, frame, r, dst, f, s)
+                } finally { p.release() }
             }
             return out
         }

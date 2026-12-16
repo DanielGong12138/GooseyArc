@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import xyz.goosegba.arc.core.data.RecIdentity
 import xyz.goosegba.arc.core.data.RecordingsHub
 import xyz.goosegba.arc.core.model.EncoderCaps
+import xyz.goosegba.arc.core.model.NdsRecLayout
 import xyz.goosegba.arc.core.model.Platform
 import xyz.goosegba.arc.core.model.RecAudioAligner
 import xyz.goosegba.arc.core.model.RecClock
@@ -46,22 +47,58 @@ class RawFrameSource(private val rt: GameRuntime, override val width: Int, overr
     override fun grab(dst: IntArray) = rt.copyFrame(dst) != null
 }
 
+internal fun lowerRecordingFactor(w: Int, h: Int, screens: Int, scale: Int, layout: NdsRecLayout): Float {
+    if (screens != 2 || layout != NdsRecLayout.PIP) return scale.toFloat()
+    val inset = RecLayout.plan(w, h, screens, layout, scale).regions[1]
+    // The inset's width is truncated independently of its height. Use the
+    // larger ratio so ScreenPipe's conversion to whole pixels keeps both.
+    return maxOf(inset.dw.toFloat() / inset.sw, inset.dh.toFloat() / inset.sh)
+}
+
 /** The core picture through the current filter and colour adjustment (as the "应用当前滤镜" screenshot). */
 class FilteredFrameSource(
     private val rt: GameRuntime, private val w: Int, private val h: Int, override val screens: Int, private val scale: Int,
     private val filter: DisplayFilter, private val strength: Float, private val adjust: ColorAdjust,
+    private var effect: ImportedEffect? = null,
+    layout: NdsRecLayout = NdsRecLayout.STACKED,
 ) : RecFrameSource {
     override val width = w * scale
     override val height = h * scale
     override val planScale = 1
+    private val lowerFactor = if (effect?.shader != null) lowerRecordingFactor(w, h, screens, scale, layout) else scale.toFloat()
     private val raw = IntArray(w * h)
     private val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    override fun grab(dst: IntArray): Boolean {
-        if (rt.copyFrame(raw) == null) return false
-        bmp.setPixels(raw, 0, w, 0, 0, w, h)
-        val out = FilterStage.still(bmp, screens, filter, strength, scale, adjust)
-        out.getPixels(dst, 0, width, 0, 0, width, height)
+    // A history pass needs isolated previous pictures per NDS screen. Other passes
+    // continue to share a single EGL context on the dedicated recorder thread.
+    private val pipes = Array(if ((effect?.shader?.history ?: 0) > 0) screens.coerceIn(1, 2) else 1) { ScreenPipe() }
+    private val table = FilterMath.colorTable(filter, strength, adjust)
+    private val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val target = android.graphics.Canvas(out)
+    fun close() {
+        pipes.forEach { it.release() }
         out.recycle()
+        bmp.recycle()
+    }
+    override fun grab(dst: IntArray): Boolean {
+        val timeline = rt.filterTimeline
+        if (rt.copyFrame(raw) == null) return false
+        val frameNo = rt.frameNo.value
+        if (timeline != rt.filterTimeline) return false
+        bmp.setPixels(raw, 0, w, 0, 0, w, h)
+        // Check once for both screens. Passing null closes the EGL context
+        // on this recorder thread and keeps the original colour adjustment.
+        effect = effect?.forFrame()
+        for (i in 0 until screens.coerceAtLeast(1)) {
+            val rect = FilterStage.regionOf(bmp, i, screens.coerceAtLeast(1))
+            val area = android.graphics.RectF(rect).apply {
+                set(left * scale, top * scale, right * scale, bottom * scale)
+            }
+            val pipe = pipes.getOrElse(i) { pipes[0] }
+            val factor = if (i == 1) lowerFactor else scale.toFloat()
+            pipe.process(bmp, rect, frameNo, filter, table, strength, factor, effect = effect, timeline = timeline)
+            pipe.draw(target, bmp, rect, area, filter, strength)
+        }
+        out.getPixels(dst, 0, width, 0, 0, width, height)
         return true
     }
 }
@@ -285,6 +322,7 @@ class GameRecorder(private val caps: EncoderCaps) {
                 capturing.set(false)
                 if (audio != null && audio.tap === tap) audio.tap = null
                 (src as? WindowFrameSource)?.close()
+                (src as? FilteredFrameSource)?.close()
             }
             _state.value = RecState.Finishing
             val stats = RecStats(encoded, dropped, if (encoded > 0) encNs / 1e6 / encoded else 0.0, maxNs / 1e6, enc.audioFrames, enc.bytesWritten,

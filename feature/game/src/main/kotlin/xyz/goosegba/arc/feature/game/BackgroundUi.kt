@@ -92,8 +92,8 @@ import xyz.goosegba.arc.core.model.SettingKeys
  * picker (it falls back to the system file picker by itself) — no storage, photo or network permission.
  */
 
-private fun scopeFamilies() = listOf<LayoutFamily?>(null, LayoutFamily.GB, LayoutFamily.GBA, LayoutFamily.NDS)
-private fun familyLabel(f: LayoutFamily?, all: String) = when (f) { null -> all; LayoutFamily.GB -> "GB / GBC"; LayoutFamily.GBA -> "GBA"; LayoutFamily.NDS -> "NDS" }
+private fun scopeFamilies() = listOf<LayoutFamily?>(null) + LayoutFamily.entries
+private fun familyLabel(f: LayoutFamily?, all: String) = f?.label ?: all
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -298,7 +298,7 @@ fun BackgroundAdjustScreen(scope: BgScope, initial: BgPlacement, onCancel: () ->
     BackHandler(onBack = onCancel)
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val family = scope.family ?: LayoutFamily.GBA
-    val platform = when (family) { LayoutFamily.GB -> Platform.GB; LayoutFamily.NDS -> Platform.NDS; LayoutFamily.GBA -> Platform.GBA }
+    val platform = family.platform
     val cur by rememberUpdatedState(p)
     val bg = img?.let { p to it }
     Box(Modifier.fillMaxSize().background(GaColors.Bg).onSizeChanged { size = it }.testTag("bgAdjust")) {

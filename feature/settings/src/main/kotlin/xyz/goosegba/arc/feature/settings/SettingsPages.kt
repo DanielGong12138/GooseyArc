@@ -16,7 +16,7 @@ enum class SettingsPage(@StringRes val title: Int) {
     MOTION(R.string.ui_motion),
     INPUT(R.string.ui_controller),
     SPEED(R.string.ui_speed),
-    APP(R.string.st_title),
+    APP(R.string.data_management_page),
     RECORD(R.string.ui_media),
     ADVANCED(R.string.ui_performance),
     HELP(R.string.page_help),
@@ -35,6 +35,10 @@ sealed interface Row {
 }
 
 object SettingsCatalogUi {
+    const val TARGET_MIGRATION = "save-migration"
+    const val TARGET_FEEDBACK = "feedback"
+    const val TARGET_UPDATES = "software-update"
+    const val TARGET_HISTORY = "software-history"
     const val TARGET_ABOUT = "about"
     const val TARGET_SUPPORT = "support"
     const val TARGET_MOCKRUN = "mockrun"
@@ -61,6 +65,7 @@ object SettingsCatalogUi {
     const val TARGET_STICK = "stickCalibration"
     const val TARGET_SKIN = "studio"
     const val TARGET_GB = "gbLayout"
+    const val TARGET_FC = "fcLayout"
     const val TARGET_NDS = "ndsLayout"
 
     val groups = listOf(
@@ -99,6 +104,7 @@ object SettingsCatalogUi {
             Row.Link(R.string.ui_skin, TARGET_SKIN),
             Row.Link(R.string.ui_gba, TARGET_LAYOUT),
             Row.Link(R.string.ui_gb, TARGET_GB),
+            Row.Link(R.string.ui_fc, TARGET_FC),
             Row.Link(R.string.ui_nds, TARGET_NDS),
             Row.Setting(R.string.s_dpad_style, SettingKeys.dpadStyle),
             Row.Setting(R.string.s_ab_style, SettingKeys.abStyle),
@@ -122,6 +128,7 @@ object SettingsCatalogUi {
             Row.Setting(R.string.s_rewind_seconds, SettingKeys.rewindSeconds),
         )
         SettingsPage.APP -> listOf(
+            Row.Link(R.string.s_migrate_saves, TARGET_MIGRATION),
             Row.Link(R.string.ui_folder, TARGET_STORAGE, R.string.st_title_keys),
             Row.Link(R.string.stat_title, TARGET_STATS, R.string.stat_title_keys),
             Row.Link(R.string.note_all_title, TARGET_NOTES),
@@ -158,13 +165,16 @@ object SettingsCatalogUi {
             Row.Link(R.string.dsi_files, TARGET_DSI_FILES),
         ) else emptyList()
         SettingsPage.HELP -> listOf(
+            Row.Link(R.string.s_feedback, TARGET_FEEDBACK),
             Row.Info(R.string.ui_guide, R.string.ui_guide_text),
             Row.Link(R.string.about_email, TARGET_SUPPORT),
         )
         SettingsPage.ABOUT -> listOf(
-            Row.Link(R.string.ui_version, TARGET_ABOUT),
-            Row.Info(R.string.s_update, if (playChannel) R.string.s_update_play else R.string.s_update_web),
+            Row.Link(R.string.version_credits, TARGET_ABOUT),
+            Row.Link(R.string.s_update, TARGET_UPDATES),
+            Row.Link(R.string.about_changelog, TARGET_HISTORY),
             Row.Link(R.string.oss_title, "oss-licenses"),
+            Row.Link(R.string.s_feedback, TARGET_FEEDBACK),
         )
     }
 }

@@ -29,7 +29,7 @@ private enum class StepState { WAIT, NOW, DONE, FAILED }
  * offers only "返回游戏库" (the old core did not stop in time, so no other game may start).
  */
 @Composable
-fun SwitchProgress(phase: SwitchPhase, from: String, to: String, saveResult: SwitchSave?, onRetry: () -> Unit, onContinue: () -> Unit, onLibrary: () -> Unit) {
+fun SwitchProgress(phase: SwitchPhase, from: String, to: String, saveResult: SwitchSave?, onRetry: () -> Unit, onContinue: () -> Unit, onLibrary: () -> Unit, fc: Boolean = false) {
     val buttons = when (phase) {
         SwitchPhase.SAVE_FAILED -> listOf(
             DialogButton(stringResource(R.string.sw_continue), tag = "switchContinue", onClick = onContinue),
@@ -53,19 +53,20 @@ fun SwitchProgress(phase: SwitchPhase, from: String, to: String, saveResult: Swi
             SwitchPhase.INSERTING -> StepState.DONE
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Step(save, stringResource(R.string.sw_step_save, from), "switchStepSave")
+            Step(save, stringResource(if (fc) R.string.fc_switch_prepare else R.string.sw_step_save, from), "switchStepSave")
             Step(play, stringResource(R.string.sw_step_play), "switchStepPlay")
             Step(release, stringResource(R.string.sw_step_release), "switchStepRelease")
             Step(StepState.WAIT, stringResource(R.string.sw_step_insert, to), "switchStepInsert")
         }
         val note = when (phase) {
-            SwitchPhase.SAVE_FAILED -> stringResource(R.string.sw_save_failed, from) + " " + stringResource(when (saveResult) {
+            SwitchPhase.SAVE_FAILED -> if (fc) stringResource(R.string.fc_switch_failed, from)
+                else stringResource(R.string.sw_save_failed, from) + " " + stringResource(when (saveResult) {
                 SwitchSave.RESUME_FAILED -> R.string.sw_fail_resume
                 SwitchSave.TIMEOUT -> R.string.sw_fail_timeout
                 SwitchSave.STILL_SAVING -> R.string.sw_fail_busy
                 else -> R.string.sw_fail_sav
             })
-            SwitchPhase.RELEASE_FAILED -> stringResource(R.string.sw_release_failed, from)
+            SwitchPhase.RELEASE_FAILED -> stringResource(if (fc) R.string.fc_release_failed else R.string.sw_release_failed, from)
             else -> null
         }
         // only a stop says something; the steps above show the rest

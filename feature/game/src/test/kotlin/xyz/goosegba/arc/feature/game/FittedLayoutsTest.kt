@@ -224,6 +224,45 @@ class FittedLayoutsTest {
         }
     }
 
+    @Test fun overlappingNdsScreensAreOneObstacleEvenWhenIntegerScalingMakesThemEqual() {
+        val c = LayoutCanvas(1280f, 960f, 2f)
+        for (swapped in listOf(false, true)) for (mode in ScaleMode.entries) {
+            val same = NormScreen(.5f, .5f, .75f)
+            val second = if (mode == ScaleMode.INTEGER) same.copy(w = .70f) else same
+            val config = NdsConfig(NdsLayoutKind.BIG_SMALL, swapped,
+                mapOf(NdsScreen.TOP to same, NdsScreen.BOTTOM to second))
+            val raw = NdsScreens.rects(config, c.w, c.h, c.dp, true)
+            val screens = DisplayFit.ndsRects(raw, mode)
+            val bottom = screens.getValue(NdsScreen.BOTTOM)!!
+            assertEquals(bottom, screens[NdsScreen.TOP])
+            val fit = FittedLayouts.fitted(LayoutFamily.NDS, true, c, screens.values.filterNotNull(), bottom)
+            assertEquals(FittedLayouts.fitted(LayoutFamily.NDS, true, c, listOf(bottom), bottom), fit)
+            assertEquals(NdsScreen.BOTTOM, NdsScreens.screenAt(config, screens, bottom.cx, bottom.cy))
+            slots(fit, LayoutFamily.NDS, c).forEach { assertTrue(it.id, inside(it.rect, c)) }
+        }
+    }
+
+    @Test fun ndsWindowShorterThanDpadFitsKeysInsideSafeAreaWithoutChangingScreens() {
+        for (c in listOf(LayoutCanvas(960f, 320f, 2f),
+            LayoutCanvas(960f, 360f, 2f, safeTop = 32f, safeBottom = 26f, safeLeft = 50f),
+            LayoutCanvas(720f, 368f, 2.625f, safeRight = 68f))) {
+            for (kind in listOf(NdsLayoutKind.SINGLE, NdsLayoutKind.BIG_SMALL, NdsLayoutKind.PIP)) {
+                val screens = NdsScreens.defaults(kind, true, c.w, c.h, c.dp, true,
+                    c.safeTop, c.safeBottom, c.safeLeft, c.safeRight)
+                val bottom = screens.getValue(NdsScreen.BOTTOM)!!
+                val fit = FittedLayouts.fitted(LayoutFamily.NDS, true, c, screens.values.filterNotNull(), bottom)
+                assertEquals(PadLayout.default(LayoutFamily.NDS, true).keys.keys, fit.keys.keys)
+                assertEquals(null, fit.screen)
+                val keys = slots(fit, LayoutFamily.NDS, c)
+                noOverlaps(keys, "$kind $c")
+                for (key in keys) with(key.rect) {
+                    assertTrue("$kind $c ${key.id} $this", width > 0f && height > 0f &&
+                        left >= c.safeLeft && top >= c.safeTop && right <= c.w - c.safeRight && this.bottom <= c.h - c.safeBottom)
+                }
+            }
+        }
+    }
+
     @Test fun ndsSideBySideSmallKeysLeaveTheTouchScreenOnPhones() {
         for ((w, h, d) in canvases.filter { it.first / it.second in 2.0f..2.25f }) {
             val c = LayoutCanvas(w, h, d)
@@ -248,7 +287,7 @@ class FittedLayoutsTest {
     }
 
     @Test fun portraitAndSavedLayoutsAreUntouched() {
-        for (f in LayoutFamily.entries) assertEquals(PadLayout.default(f, false), FittedLayouts.fitted(f, false, LayoutCanvas(1216f, 2688f, 2.8125f)))
+        for (f in listOf(LayoutFamily.GB, LayoutFamily.GBA, LayoutFamily.NDS)) assertEquals(PadLayout.default(f, false), FittedLayouts.fitted(f, false, LayoutCanvas(1216f, 2688f, 2.8125f)))
         // no canvas yet (first frame): the stored default
         for (f in LayoutFamily.entries) assertEquals(PadLayout.default(f, true), FittedLayouts.fitted(f, true, LayoutCanvas(0f, 0f, 2.8125f)))
     }

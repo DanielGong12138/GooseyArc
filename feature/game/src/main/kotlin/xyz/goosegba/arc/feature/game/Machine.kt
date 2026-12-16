@@ -56,6 +56,7 @@ import kotlin.random.Random
 /** Native screen aspect per platform. NDS shows one 4:3 screen until the dual-screen batch. */
 fun screenAspect(p: Platform): Float = when (p.filterGroup) {
     Platform.GB, Platform.GBC -> 10f / 9f
+    Platform.FC -> 256f / 240f
     Platform.NDS -> 4f / 3f
     else -> 3f / 2f
 }

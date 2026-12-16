@@ -432,6 +432,10 @@ bool GBALoadROM(struct GBA* gba, struct VFile* vf) {
 #else
 		gba->memory.rom = anonymousMemoryMap(SIZE_CART0);
 #endif
+		// GooseyArc: anonymousMemoryMap can return NULL or POSIX MAP_FAILED.
+		if (!gba->memory.rom || gba->memory.rom == (void*) -1) {
+			goto mapFailed;
+		}
 		vf->read(vf, gba->memory.rom, gba->pristineRomSize);
 		memcpy(&gba->memory.rom[0x40000], gba->memory.rom, 0x00100000);
 		memcpy(&gba->memory.rom[0x80000], gba->memory.rom, 0x00100000);
@@ -440,10 +444,8 @@ bool GBALoadROM(struct GBA* gba, struct VFile* vf) {
 		gba->memory.rom = vf->map(vf, gba->pristineRomSize, MAP_READ);
 		gba->memory.romSize = gba->pristineRomSize;
 	}
-	if (!gba->memory.rom) {
-		gba->romVf = NULL;
-		mLOG(GBA, WARN, "Couldn't map ROM");
-		return false;
+	if (!gba->memory.rom || gba->memory.rom == (void*) -1) {
+		goto mapFailed;
 	}
 	gba->yankedRomSize = 0;
 	gba->memory.romMask = toPow2(gba->memory.romSize) - 1;
@@ -452,6 +454,10 @@ bool GBALoadROM(struct GBA* gba, struct VFile* vf) {
 		// This ROM is either a bad dump or homebrew. Emulate flash cart behavior.
 #ifndef FIXED_ROM_BUFFER
 		void* newRom = anonymousMemoryMap(SIZE_CART0);
+		if (!newRom || newRom == (void*) -1) {
+			vf->unmap(vf, gba->memory.rom, gba->pristineRomSize);
+			goto mapFailed;
+		}
 		memcpy(newRom, gba->memory.rom, gba->pristineRomSize);
 		gba->memory.rom = newRom;
 #endif
@@ -466,6 +472,15 @@ bool GBALoadROM(struct GBA* gba, struct VFile* vf) {
 	GBAVFameDetect(&gba->memory.vfame, gba->memory.rom, gba->memory.romSize);
 	// TODO: error check
 	return true;
+
+mapFailed:
+	// An unsuccessful load leaves the VFile with the caller.
+	gba->romVf = NULL;
+	gba->memory.rom = NULL;
+	gba->memory.romSize = 0;
+	gba->memory.romMask = 0;
+	mLOG(GBA, WARN, "Couldn't map ROM");
+	return false;
 }
 
 bool GBALoadSave(struct GBA* gba, struct VFile* sav) {

@@ -1,7 +1,7 @@
 {
   "schema": "gooseyarc-components/1",
   "reviewed": "2026-12-14",
-  "note": "Component scope for building GooseyArc 1.0.0. Binary releases and channel permissions remain separate. Private records are excluded.",
+  "note": "Component scope for building GooseyArc 1.0.6. Binary releases and channel permissions remain separate. Private records are excluded.",
   "statuses": {
     "APPROVED": "Ten-step audit complete, every obligation checked and fulfilled, no open condition, AND confirmed in writing by the project owner (and legal review where required) - either per item, or for ordinary licence registrations under the owner's written delegation of D-133 §5.1 (recorded in audit.ownerConfirmed with the evidence). Components with an open legal review, rights or trademark question are never APPROVED by delegation.",
     "CONDITIONAL": "Licence is on the whitelist and the audit found no blocking problem, but listed conditions (owner confirmation, notice check, wording) must be closed before a public release.",
@@ -1149,7 +1149,7 @@
         "third_party/mgba/**",
         "cores/mgba/src/main/cpp/version.c"
       ],
-      "modifications": "GooseyArc removed the MSVC-only constructor macro in include/mgba-util/common.h on 2026-12-14. The Android branch is unchanged. GooseyArc adds cores/mgba (adapter + build script); version.c is the generated form of upstream src/core/version.c.in with the tag values.",
+      "modifications": "GooseyArc removed the MSVC-only constructor macro in include/mgba-util/common.h on 2026-12-14. On 2026-12-15 GooseyArc added linear cartridge windows, ARM and Thumb boundary fetches and state restoration checks. On 2026-12-16 GooseyArc added ROM allocation failure checks and limited CPU and DMA halfword EEPROM accesses to the final 256-byte port area for linear images over 80 MiB. On 2026-12-16 GooseyArc also fixed stale bytes on short Matrix cartridge reads and failed seeks. See third_party/mgba/UPSTREAM.md for the changed MPL-2.0 files. GooseyArc adds cores/mgba (adapter and build script). version.c is the generated form of upstream src/core/version.c.in with the tag values.",
       "status": "APPROVED",
       "conditions": [],
       "review": {
@@ -1919,6 +1919,105 @@
         "by": "Claude Code (AI agent)",
         "date": "2026-12-01",
         "ownerConfirmed": null
+      }
+    },
+    {
+      "id": "core-binjnes",
+      "name": "binjnes (FC / NES)",
+      "name_zh": "binjnes（FC / NES）",
+      "kind": "core",
+      "scope": "shipped",
+      "group": "core",
+      "purpose": "Emulates supported NTSC and PAL cartridges in iNES and NES 2.0 format.",
+      "purpose_zh": "运行受支持的 iNES 和 NES 2.0 格式 NTSC 与 PAL 卡带。",
+      "version": "e2f5871a28ff189daa82b70be9324a42e2aaf9fd",
+      "license": "MIT",
+      "licenseFiles": [
+        "MIT-binjnes.txt"
+      ],
+      "copyright": "Copyright 2021 Ben Smith. File headers: Copyright (C) 2017 Ben Smith, Copyright (C) 2018 Ben Smith, Copyright (C) 2021 Ben Smith.",
+      "source": "https://github.com/binji/binjnes/tree/e2f5871a28ff189daa82b70be9324a42e2aaf9fd",
+      "paths": [
+        "third_party/binjnes/src/**",
+        "third_party/binjnes/LICENSE"
+      ],
+      "modifications": "Selected mappers 0–4, 7, 11, 66, 71, 94 and 180. Local palette, timing, two pads, state restore and ROM read filter. See third_party/binjnes/CHANGES.md.",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI-assisted engineering review)",
+        "date": "2026-12-16",
+        "ownerConfirmed": "Component selected for website distribution. See licence, notices and corresponding source."
+      },
+      "review": {
+        "publicRelease": "APPROVED",
+        "productionScope": {
+          "decision": "2026-12-16. Owner requested the FC core and adapter in website and Google Play production configurations, subject to licence compliance. Component selection only. No signing, publication or binary distribution in this task.",
+          "distributionAuthorized": false,
+          "requiredBeforeDistribution": [
+            "Check attribution and FC library contents of each actual binary.",
+            "Provide exact dated source, build inputs and installation instructions for that binary."
+          ]
+        }
+      },
+      "obligations": {
+        "linking": "binjnes emulator.c and the project adapter compile into libga_fc.so. libga_runtime.so loads the shared library.",
+        "sourceOffer": "Convey the exact modified core, adapter, ABI, host, scripts and installation materials with the GPL-3.0-only combined work.",
+        "modificationNotice": "Keep author headers and dated modification notes. See third_party/binjnes/CHANGES.md.",
+        "copyrightNotice": "Copyright 2021 Ben Smith. File headers: Copyright (C) 2017 Ben Smith, Copyright (C) 2018 Ben Smith, Copyright (C) 2021 Ben Smith.",
+        "relinking": "Keep source and build scripts for rebuilding the combined work. No separate LGPL library in the FC core.",
+        "licenceTextInPackage": "MIT-binjnes.txt",
+        "commercialUse": "Permitted under MIT subject to compliance. Confirm the specific binary and source offer before distribution."
+      }
+    },
+    {
+      "id": "fc-adapter",
+      "name": "GooseyArc FC adapter",
+      "name_zh": "GooseyArc FC 适配层",
+      "kind": "first-party",
+      "scope": "shipped",
+      "group": "app",
+      "purpose": "Connects the FC core to the GooseyArc ABI.",
+      "purpose_zh": "将 FC 核心接入模拟器接口。",
+      "version": "ABI 2",
+      "license": "GPL-3.0-only",
+      "licenseFiles": [
+        "GPL-3.0.txt"
+      ],
+      "copyright": "Copyright © 2026 Little Goosey",
+      "source": "cores/fc/ in this repository",
+      "paths": [
+        "cores/fc/**"
+      ],
+      "modifications": "Original loader, two gamepads, audio, battery saves, snapshots, cheats and CMake integration.",
+      "status": "APPROVED",
+      "conditions": [],
+      "openQuestions": [],
+      "audit": {
+        "by": "OpenAI Codex (AI-assisted engineering review)",
+        "date": "2026-12-16",
+        "ownerConfirmed": "Component selected for website distribution. See licence, notices and corresponding source."
+      },
+      "review": {
+        "publicRelease": "APPROVED",
+        "productionScope": {
+          "decision": "2026-12-16. Owner requested the FC core and adapter in website and Google Play production configurations, subject to licence compliance. Component selection only. No signing, publication or binary distribution in this task.",
+          "distributionAuthorized": false,
+          "requiredBeforeDistribution": [
+            "Check attribution and FC library contents of each actual binary.",
+            "Provide exact dated source, build inputs and installation instructions for that binary."
+          ]
+        }
+      },
+      "obligations": {
+        "linking": "binjnes emulator.c and the project adapter compile into libga_fc.so. libga_runtime.so loads the shared library.",
+        "sourceOffer": "Convey the exact modified core, adapter, ABI, host, scripts and installation materials with the GPL-3.0-only combined work.",
+        "modificationNotice": "Keep author headers and dated modification notes. See third_party/binjnes/CHANGES.md.",
+        "copyrightNotice": "Copyright © 2026 Little Goosey",
+        "relinking": "Keep source and build scripts for rebuilding the combined work. No separate LGPL library in the FC core.",
+        "licenceTextInPackage": "GPL-3.0.txt",
+        "commercialUse": "Permitted under GPL-3.0-only subject to compliance. Confirm the specific binary and source offer before distribution."
       }
     }
   ]

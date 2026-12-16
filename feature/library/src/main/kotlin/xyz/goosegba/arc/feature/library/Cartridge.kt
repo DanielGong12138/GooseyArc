@@ -190,6 +190,12 @@ private fun DrawScope.drawPlus() {
 
 /** The cartridge rectangle inside a slot of size [s] (also used by the insert animation). */
 fun cartRect(p: Platform, s: Size): Rect {
+    if (p == Platform.FC) {
+        val w = s.width * 0.74f
+        val h = s.height * 0.78f
+        val x = (s.width - w) / 2f
+        return Rect(x, s.height * 0.09f, x + w, s.height * 0.09f + h)
+    }
     val wide = p.isWideCart()
     val w = s.width * (if (wide) 0.82f else 0.58f)
     val h = s.height * (if (wide) 0.74f else 0.79f)
@@ -248,6 +254,18 @@ fun DrawScope.drawCartridge(measurer: TextMeasurer, brand: BrandPainters, p: Pla
     // Label (default cover artwork).
     val label = Rect(r.left + w * 0.085f, r.top + h * 0.205f, r.right - w * 0.085f, r.top + h * 0.835f)
     drawCoverArt(measurer, brand, p, label, CornerRadius(w * 0.045f), dim, cover)
+    if (p == Platform.FC) {
+        // Paired side vents and a recessed contact rail. Shares the same silhouette in the slot and in flight.
+        for (edge in listOf(0.042f, 0.958f)) for (i in 0..4) {
+            val pt = Offset(r.left + w * edge, r.top + h * (.36f + i * .074f))
+            drawRoundRect(Color(0xff14181f).dim(dim), pt - Offset(.011f * w, 0f), Size(.022f * w, .048f * h), CornerRadius(.01f * w))
+        }
+        drawRoundRect(Color(0xff101319).dim(dim), Offset(r.left + w * .19f, r.top + h * .882f),
+            Size(w * .62f, h * .089f), CornerRadius(w * .022f))
+        for (i in 0..11) drawRect(accent.dim(dim), Offset(r.left + (.218f + i * .049f) * w, r.top + .907f * h),
+            Size(.025f * w, .04f * h))
+        return
+    }
     // Grip ridges.
     val gripCol = Color(0xFF5E6672).dim(dim)
     for (i in 0 until 3) {
@@ -285,6 +303,17 @@ fun DrawScope.drawCoverArt(measurer: TextMeasurer, brand: BrandPainters, p: Plat
         val dx = r.width * 0.95f
         val dy = r.height * 0.15f
         drawCircle(GaColors.platformLabelArc(p).dim(dim), radius = kotlin.math.sqrt(dx * dx + dy * dy), center = Offset(cx, cy))
+        if (p == Platform.FC) {
+            // A small original pixel pad emblem; never draw over a player's custom cover.
+            val unit = minOf(r.width / 26f, r.height / 16f)
+            val x = r.left + r.width * .09f
+            val y = r.top + r.height * .59f
+            val ink = Color.White.copy(alpha = dim * .91f)
+            drawRect(ink, Offset(x, y + unit), Size(3 * unit, unit))
+            drawRect(ink, Offset(x + unit, y), Size(unit, 3 * unit))
+            drawCircle(ink, unit * .68f, Offset(x + unit * 6, y + unit * 2))
+            drawCircle(ink, unit * .68f, Offset(x + unit * 8, y + unit))
+        }
         // Brand goose head (original proportions), standing on the label's bottom edge.
         val gh = r.height * 0.56f
         val gw = gh * (BrandGeometry.GOOSE_W / BrandGeometry.GOOSE_H)
@@ -292,7 +321,7 @@ fun DrawScope.drawCoverArt(measurer: TextMeasurer, brand: BrandPainters, p: Plat
             with(brand.goose) { draw(Size(gw, gh), alpha = dim) }
         }
         val name = measurer.measure(
-            p.shortName,
+            if (p == Platform.FC) "FC / NES" else p.shortName,
             TextStyle(color = Color.White.copy(alpha = dim), fontSize = (r.height * 0.13f).toSp(), fontWeight = FontWeight.Bold),
             softWrap = false, maxLines = 1,
         )

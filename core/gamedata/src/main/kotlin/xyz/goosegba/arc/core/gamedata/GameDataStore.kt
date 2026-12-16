@@ -67,16 +67,21 @@ class GameDataStore(root: File, val contentId: String, private val faults: Fault
     /** A test save's reported size must not reject or truncate a real first import. */
     fun importSavSize(coreId: String?, nds: Boolean): Int? {
         if (coreId != null && prefs[PrefsStore.SAV_CORE] != coreId) return null
+        // The presence of an old file alone cannot establish an FC cartridge's battery flag.
+        if (coreId == "fc") return sav.reportedSize()?.takeIf { it == SavRules.FC_BATTERY_BYTES }
         return sav.reportedSize() ?: if (nds) null else sav.size()?.toInt()
     }
 
     /** A failed pre-import backup leaves the current cartridge and continue point untouched. */
     fun importSav(bytes: ByteArray, coreId: String?): Boolean {
+        if (coreId == "fc" && bytes.size != SavRules.FC_BATTERY_BYTES) return false
         if (coreId != null) prepareSavForCore(coreId)
+        // A same-size FC import cannot change the chip. Keep its verified size across a failed relaunch.
+        val keepFcSize = coreId == "fc" && sav.reportedSize() == bytes.size
         if (backups.create(sav.read(), BackupSource.BEFORE_IMPORT) is BackupResult.Failed) return false
         sav.write(bytes)
         resume.delete()
-        sav.forgetReportedSize()
+        if (!keepFcSize) sav.forgetReportedSize()
         return true
     }
 
@@ -464,6 +469,12 @@ class SlotStore(private val dir: File, private val contentId: String, private va
         val m = main(slot)
         if (m.isFile && StateContainer.decode(m.readBytes()) is StateDecode.Ok) m.readBytes()
         else previous(slot).takeIf { it.isFile && StateContainer.decode(it.readBytes()) is StateDecode.Ok }?.readBytes()
+    }
+
+    /** The library migration preview promises an empty slot. Recheck inside the same lock as import. */
+    internal fun importEmpty(slot: Int, bytes: ByteArray): SlotImport = synchronized(lock) {
+        if (slot !in 1 until COUNT || main(slot).exists() || previous(slot).exists()) return SlotImport.Locked
+        import(slot,bytes).also { if (it is SlotImport.Ok) reserve(slot).delete() }
     }
 
     /** "导入" into [slot]: must be a valid state of this same game (F-SLOT-04). */

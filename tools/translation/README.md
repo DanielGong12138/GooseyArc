@@ -33,3 +33,30 @@ python -IB tools/translation/verify_assets.py $env:GOOSEYARC_TRANSLATION_DIR --a
 For historical packages containing all three models, omit the final flag. Archives from different delivery modes cannot be paired. Reported resource lengths are uncompressed bytes. These checks do not establish store download sizes, network availability or publishing approval.
 
 Weights are quantized row-wise. No pickle objects or remote model code are executed. Inspect changed files against the pinned SHA-256 list before considering any model update. License metadata belongs to the upstream model repository. The accompanying MIT text and attribution are taken from [fairseq](https://github.com/facebookresearch/fairseq/blob/main/LICENSE). The model repository does not carry a separate LICENSE file. Re-check provenance, notices and commercial redistribution rights before any replacement.
+
+### Optional English to simplified Chinese experiment
+
+For local debug builds, keep `GOOSEYARC_TRANSLATION_DIR` configured as above. The app still requires the verified M2M100 pack to be ready on the device and uses it for unsupported inputs and other languages.
+
+Place the six pinned inputs from [opus-origin.json](opus-origin.json) in a separate source directory outside the checkout. Use a fresh output directory. Run from the repository root in PowerShell.
+
+```powershell
+$opusSource = 'E:/translation/opus-source'
+$env:GOOSEYARC_EN_ZH_DIR = 'E:/translation/opus-debug'
+New-Item -ItemType Directory -Path $env:GOOSEYARC_EN_ZH_DIR
+python -IB tools/translation/export_opus.py "$opusSource/pytorch_model.bin" "$env:GOOSEYARC_EN_ZH_DIR/weights-opus.gam"
+python -IB tools/translation/export_tokens.py $opusSource "$env:GOOSEYARC_EN_ZH_DIR/tokens.gam"
+.\gradlew.bat :app:prepareEnglishTranslationDebug
+```
+
+Gradle checks both hashes and stages the two files under `translation/en-zh/` for debug builds only. No automatic download or production inclusion occurs. Unset `GOOSEYARC_EN_ZH_DIR` to disable the experiment.
+
+The [Helsinki-NLP model card](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/blob/408d9bc410a388e1d9aef112a2daba955b945255/README.md) declares [Apache 2.0](../../licenses/Apache-2.0.txt). The [original eng-zho archive](https://object.pouta.csc.fi/Tatoeba-MT-models/eng-zho/opus-2020-07-17.zip) linked by the card contains a [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) LICENSE. The manifest records both sources separately. Redistribution review is incomplete.
+
+### Optional local pack for development and testing
+
+Run `python -IB tools/translation/build_english_pack.py EXPORT_DIR OUTPUT_DIR` on those two verified exports. Keep both output files together. The unchanged GooseyArc-en-zh.zip contains the two uncompressed data files, an Apache 2.0 licence and a notice identifying both changes. GooseyArc-en-zh-ATTRIBUTION.txt carries the [bilingual attribution](../../feature/game/src/main/res/raw/opus_en_zh_attribution.txt) also shown alongside those original notices in the app. The builder checks both digests and refuses to overwrite either file. Import only the ZIP and do not recompress it.
+
+Install the multilingual pack first. From the in-game assistance page open the offline language packs dialog and import the ZIP directly. No network requests are made for the add-on. A private copy is accepted only after its length and SHA-256 match the version pinned in the client. The client reads fixed ranges without unpacking ZIP paths. The file and the main pack have separate removal controls.
+
+The add-on is for English to Simplified Chinese. Android 10 or newer can also render its output in Traditional Chinese using system conversion. The main model remains available for unsupported input, missing vocabulary and other languages. Availability of the English module does not establish translation quality or latency for a particular text or device. This procedure does not publish or activate a download endpoint.

@@ -74,7 +74,7 @@ fun quickLabel(a: QuickAction): Int = when (a) {
     QuickAction.LAYOUT -> R.string.qa_layout
     QuickAction.FILTERS -> R.string.qa_filter
     QuickAction.REWIND -> R.string.qa_rewind
-    QuickAction.SPEED -> R.string.qa_speed
+    QuickAction.SPEED -> R.string.speed_title
     QuickAction.PAUSE -> R.string.qa_pause
     QuickAction.KEY_LOCK -> R.string.qa_keylock
     QuickAction.FULL_MENU -> R.string.qa_menu
@@ -111,7 +111,7 @@ fun QuickMenuSettingsScreen(settings: SettingsStore, family: LayoutFamily, lands
     // window y of the scrolled content's top, so the sorting strip knows where it sits inside the page
     val contentTop = remember { floatArrayOf(0f) }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    val famName = when (fam) { LayoutFamily.GB -> "GB / GBC"; LayoutFamily.GBA -> "GBA"; LayoutFamily.NDS -> "NDS" }
+    val famName = fam.label
     val orient = stringResource(if (land) R.string.qms_landscape else R.string.qms_portrait)
     BackHandler(enabled = !preview && !placing) { onBack() }
 
@@ -124,8 +124,8 @@ fun QuickMenuSettingsScreen(settings: SettingsStore, family: LayoutFamily, lands
                 }
                 Spacer(Modifier.weight(1f))
                 Seg(listOf(stringResource(R.string.qms_landscape), stringResource(R.string.qms_portrait)), if (land) 0 else 1, "qsOrient") { land = it == 0 }
-                Seg(listOf("GBA", "GB / GBC", "NDS"), when (fam) { LayoutFamily.GBA -> 0; LayoutFamily.GB -> 1; else -> 2 }, "qsFamily") {
-                    fam = when (it) { 0 -> LayoutFamily.GBA; 1 -> LayoutFamily.GB; else -> LayoutFamily.NDS }
+                Seg(LayoutFamily.settingsOrder.map { it.label }, LayoutFamily.settingsOrder.indexOf(fam), "qsFamily") {
+                    fam = LayoutFamily.settingsOrder[it]
                 }
             }
             Spacer(Modifier.height(12.dp))

@@ -54,6 +54,16 @@ object SavRules {
     /** Anything above this is not a battery save (largest supported chip is 512 KiB on extended carts; NDS up to 1 MiB). */
     const val MAX_SAV_BYTES = 2L * 1024 * 1024
 
+    const val FC_BATTERY_BYTES = 8 * 1024
+
+    /** The supported FC boards expose a fixed raw battery image, with no RTC or footer. */
+    fun importFcBytes(file: ByteArray, cartSize: Int?): SavImport = when {
+        file.isEmpty() -> SavImport.Rejected(SavImport.Reason.EMPTY)
+        cartSize != FC_BATTERY_BYTES || file.size != cartSize ->
+            SavImport.Rejected(SavImport.Reason.SIZE_MISMATCH, file.size.toLong(), (cartSize ?: 0).toLong())
+        else -> SavImport.Ok(file)
+    }
+
     /** Library ID strings that GBA SDK backup libraries embed in ROMs (public, used by every emulator). */
     fun detectGba(rom: ByteArray): GbaDetected {
         fun has(s: String) = indexOf(rom, s.toByteArray(Charsets.US_ASCII)) >= 0

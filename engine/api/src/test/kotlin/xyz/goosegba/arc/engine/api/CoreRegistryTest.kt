@@ -8,11 +8,33 @@ import xyz.goosegba.arc.core.model.Platform
 
 class CoreRegistryTest {
 
-    @Test fun productionRequiresExactlyBothGrantsAndNeverEnablesTestCores() {
+    @Test fun fcRequiresAnIncludedCoreAndProductionRequiresAllThree() {
+        val pair = setOf("mgba", "melonds")
+        for (reg in listOf(CoreRegistry.default(), CoreRegistry.internal(), CoreRegistry.candidate(pair))) {
+            assertTrue(!reg.fcEnabled && reg.select(Platform.FC, 16400) is CoreSelection.Blocked)
+        }
+        assertTrue(runCatching { CoreRegistry.candidate(setOf("fc")) }.isFailure)
+        assertTrue(runCatching { CoreRegistry.production(pair, "enabled", false) }.isFailure)
+        assertTrue(runCatching { CoreRegistry.production(pair, "pending", true) }.isFailure)
+        val approved = CoreRegistry.production(pair + "fc", "enabled", false)
+        assertTrue(approved.fcEnabled)
+        assertEquals(CoreApproval.APPROVED, (approved.select(Platform.FC, Platform.FC_MAX_BYTES) as CoreSelection.Selected).core.approval)
+        val pending = CoreRegistry.production(pair + "fc", "pending", true)
+        assertTrue(pending.fcEnabled)
+        assertEquals(CoreApproval.INTERNAL_DEV, (pending.select(Platform.FC, 16400) as CoreSelection.Selected).core.approval)
+        val reg = CoreRegistry.internal(includeFc = true)
+        assertTrue(reg.fcEnabled)
+        val fc = (reg.select(Platform.FC, Platform.FC_MAX_BYTES) as CoreSelection.Selected).core
+        assertEquals(CoreDescriptor("fc", "ga_fc", setOf(Platform.FC), "MIT", CoreApproval.INTERNAL_DEV), fc)
+        assertEquals(BlockReason.ROM_TOO_LARGE, (reg.select(Platform.FC, Platform.FC_MAX_BYTES + 1) as CoreSelection.Blocked).reason)
+        assertTrue(CoreRegistry(listOf(fc)).select(Platform.FC, 16400) is CoreSelection.Blocked)
+    }
+
+    @Test fun productionRequiresAllGrantsAndNeverEnablesTestCores() {
         for (ids in listOf(emptySet(), setOf("mgba"), setOf("melonds"), setOf("mgba", "melonds", "mock"))) {
             assertTrue(runCatching { CoreRegistry.production(ids, "enabled", false) }.isFailure)
         }
-        val reg = CoreRegistry.production(setOf("mgba", "melonds"), "enabled", false)
+        val reg = CoreRegistry.production(setOf("mgba", "melonds", "fc"), "enabled", false)
         assertEquals(null, reg.testCore())
         assertTrue(reg.select(Platform.TEST, 0) is CoreSelection.Blocked)
         for (p in listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS)) {
@@ -26,7 +48,7 @@ class CoreRegistryTest {
     }
 
     @Test fun localProductionRequiresPendingChannelAndKeepsInternalApprovals() {
-        val both = setOf("mgba", "melonds")
+        val both = setOf("mgba", "melonds", "fc")
         val local = CoreRegistry.production(both, "pending", true)
         assertEquals(null, local.testCore())
         for (p in listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS)) {
@@ -50,7 +72,9 @@ class CoreRegistryTest {
                 val id = if (p == Platform.NDS) "melonds" else "mgba"
                 assertEquals(id.takeIf { it in ids }, (reg.select(p, 1024) as? CoreSelection.Selected)?.core?.id)
             }
-            assertTrue(reg.select(Platform.GBA, 33L shl 20) is CoreSelection.Blocked)
+            // ASSERTION-CHANGE: always blocked → selectable with mGBA's extended windows.
+            // The 33 MiB case must still fail when only melonDS is packaged.
+            assertEquals("mgba".takeIf { it in ids }, (reg.select(Platform.GBA, 33L shl 20) as? CoreSelection.Selected)?.core?.id)
         }
         assertTrue(runCatching { CoreRegistry.candidate(setOf("mock")) }.isFailure)
         assertTrue(runCatching { CoreRegistry.candidate(emptySet()) }.isFailure)
@@ -72,6 +96,19 @@ class CoreRegistryTest {
         val reg = CoreRegistry(listOf(std, ext))
         assertEquals("std", (reg.select(Platform.GBA, 32L * 1024 * 1024) as CoreSelection.Selected).core.id)
         assertEquals("ext", (reg.select(Platform.GBA, 32L * 1024 * 1024 + 1) as CoreSelection.Selected).core.id)
+    }
+
+    @Test fun productionRoutesCompleteCartridgesIncludingOddSizes() {
+        val reg = CoreRegistry.production(setOf("mgba", "melonds", "fc"), "enabled", false)
+        for (platform in listOf(Platform.GBA, Platform.GBA_EXTENDED)) {
+            for (n in listOf((32L shl 20) + 1, 64L shl 20, (64L shl 20) + 3, 96L shl 20)) {
+                assertEquals("mgba", (reg.select(platform, n) as CoreSelection.Selected).core.id)
+            }
+            assertEquals(BlockReason.ROM_TOO_LARGE, (reg.select(platform, (96L shl 20) + 1) as CoreSelection.Blocked).reason)
+        }
+        for (n in listOf((512L shl 20) + 1, 1024L shl 20)) {
+            assertEquals("melonds", (reg.select(Platform.NDS, n) as CoreSelection.Selected).core.id)
+        }
     }
 
     @Test fun melonDs_isInternalOnly_forNdsOnly() {

@@ -48,6 +48,11 @@ object FittedLayouts {
         val w = c.w - c.safeLeft - c.safeRight
         val h = c.h - c.safeTop - c.safeBottom
         if (w <= 0f || h <= 0f) return null
+        return PairFit(ndsEdgeKeys(c, w, h), NdsScreens.rects(config, c.w, c.h, c.dp, true,
+            c.safeTop, c.safeBottom, c.safeLeft, c.safeRight))
+    }
+
+    private fun ndsEdgeKeys(c: LayoutCanvas, w: Float, h: Float): PadLayout {
         val unit = minOf(c.dp, w / 820f, h / 335f)
         val scale = unit / c.dp
         val left = c.safeLeft + 10 * unit
@@ -73,12 +78,14 @@ object FittedLayouts {
         key(PadKey.FF, center - 71 * unit, bottom - 24 * unit)
         key(PadKey.SWAP, center + 64 * unit, bottom - 24 * unit)
         key(PadKey.MENU, center + 159 * unit, bottom - 24 * unit)
-        return PairFit(PadLayout(keys), NdsScreens.rects(config, c.w, c.h, c.dp, true,
-            c.safeTop, c.safeBottom, c.safeLeft, c.safeRight))
+        return PadLayout(keys)
     }
 
     /** The fitted default for [family] and direction on [canvas]; [ndsScreens] = the NDS screens shown (landscape). */
     fun fitted(family: LayoutFamily, landscape: Boolean, canvas: LayoutCanvas, ndsScreens: List<ScreenRect>? = null, touchScreen: ScreenRect? = null): PadLayout {
+        if (family == LayoutFamily.FC && canvas.w > canvas.safeLeft + canvas.safeRight &&
+            canvas.h > canvas.safeTop + canvas.safeBottom && (canvas.w > canvas.h) == landscape)
+            return fc(canvas, landscape)
         val base = PadLayout.default(family, landscape)
         if (!landscape || canvas.w <= 0f || canvas.h <= 0f || canvas.w <= canvas.h) return base
         return when (family) {
@@ -99,7 +106,7 @@ object FittedLayouts {
      */
     fun fits(family: LayoutFamily, layout: PadLayout, c: LayoutCanvas): Boolean {
         val s = resolveSlots(layout, family, true, c.w, c.h, c.dp, 1f)
-        val glass = machineGeometry(c.w, c.h, c.dp, if (family == LayoutFamily.GB) Platform.GB else Platform.GBA, true, screen = layout.screen).screen
+        val glass = machineGeometry(c.w, c.h, c.dp, family.platform, true, screen = layout.screen).screen
         val area = Rect(c.safeLeft, c.safeTop, c.w - c.safeRight, c.h - c.safeBottom)
         for ((i, a) in s.withIndex()) {
             val r = a.rect
@@ -118,6 +125,65 @@ object FittedLayouts {
         NdsScreens.defaults(NdsLayoutKind.SIDE_BY_SIDE, false, c.w, c.h, c.dp, true, c.safeTop, c.safeBottom, c.safeLeft, c.safeRight).values.filterNotNull()
 
     private fun place(cx: Float, cy: Float, c: LayoutCanvas, scale: Float = 1f, vertical: Boolean = false) = Placement(cx / c.w, cy / c.h, scale, null, vertical)
+
+    /** Independent FC pad. Keep the two rapid-fire keys editable like player-added ones.
+     * The two side rails become a bottom deck in portrait, including on near-square foldables. */
+    internal fun fc(c: LayoutCanvas, landscape: Boolean): PadLayout {
+        val w = c.w - c.safeLeft - c.safeRight
+        val h = c.h - c.safeTop - c.safeBottom
+        val unit = if (landscape) minOf(c.dp, w / 630f, h / 306f)
+            else minOf(c.dp, w / 310f, h / 494f)
+        val k = linkedMapOf<PadKey, Placement>()
+        fun p(x: Float, y: Float, scale: Float = 1f) = place(x, y, c, scale * unit / c.dp)
+        val left = c.safeLeft
+        val top = c.safeTop
+        val right = c.w - c.safeRight
+        val bottom = c.h - c.safeBottom
+        val aspect = screenAspect(Platform.FC)
+        val sw: Float
+        val sy: Float
+        val ta: Placement
+        val tb: Placement
+        if (landscape) {
+            sw = minOf(w - 396 * unit, (h - 46 * unit) * aspect)
+            sy = top + h / 2 - 9 * unit
+            val x = minOf((w - sw) / 4, 128 * unit)
+            val lx = left + x
+            val rx = right - x
+            val y = bottom - 143 * unit
+            k[PadKey.DPAD] = p(lx, y)
+            k[PadKey.FF] = p(lx, top + 36 * unit)
+            k[PadKey.REWIND] = p(rx - 42 * unit, top + 36 * unit)
+            k[PadKey.MENU] = p(rx + 42 * unit, top + 36 * unit)
+            k[PadKey.SELECT] = p(lx, bottom - 28 * unit)
+            k[PadKey.START] = p(rx, bottom - 28 * unit)
+            k[PadKey.A] = p(rx + 42 * unit, y + 28 * unit)
+            k[PadKey.B] = p(rx - 42 * unit, y + 48 * unit)
+            ta = p(rx + 42 * unit, y - 48 * unit, .77f)
+            tb = p(rx - 42 * unit, y - 28 * unit, .77f)
+        } else {
+            sw = minOf(w - 34 * unit, (h - 292 * unit) * aspect)
+            sy = top + 16 * unit + sw / (2 * aspect)
+            val edge = minOf(w * .24f, 112 * unit)
+            val x = right - edge
+            val y = bottom - 124 * unit
+            k[PadKey.DPAD] = p(left + edge, y)
+            k[PadKey.FF] = p(left + edge, bottom - 214 * unit, .83f)
+            k[PadKey.REWIND] = p(x, bottom - 214 * unit)
+            k[PadKey.MENU] = p(c.axis, bottom - 32 * unit)
+            k[PadKey.SELECT] = p(c.axis - 80 * unit, bottom - 32 * unit)
+            k[PadKey.START] = p(c.axis + 80 * unit, bottom - 32 * unit)
+            k[PadKey.A] = p(x + 33 * unit, y + 18 * unit)
+            k[PadKey.B] = p(x - 33 * unit, y + 35 * unit)
+            ta = p(x + 33 * unit, y - 40 * unit, .8f)
+            tb = p(x - 33 * unit, y - 23 * unit, .8f)
+        }
+        val turbo = listOf(
+            CustomKey("fc-ta", CustomKind.TURBO, xyz.goosegba.arc.engine.api.Buttons.A, "A+", ta),
+            CustomKey("fc-tb", CustomKind.TURBO, xyz.goosegba.arc.engine.api.Buttons.B, "B+", tb),
+        )
+        return PadLayout(k, custom = turbo, cross = true, screen = NormScreen(c.axis / c.w, sy / c.h, sw / c.w))
+    }
 
     // ---- GB / GBC / GBA landscape ----------------------------------------------------------------------------------
     private fun machine(family: LayoutFamily, base: PadLayout, c: LayoutCanvas): PadLayout {
@@ -222,6 +288,12 @@ object FittedLayouts {
         val (lw, lh) = PadSizes.of(PadKey.L, true)
         val d = FACE_D * dp
         val dpad = (dpadW * dp)
+        // A split window can be shorter than the D-pad itself. Fit the existing
+        // edge controls as a group before trying to clamp full-size key centres.
+        val safeW = c.w - c.safeLeft - c.safeRight
+        val safeH = c.h - c.safeTop - c.safeBottom
+        if (safeW <= 0f || safeH <= 0f) return base
+        if (min(safeW, safeH) <= dpad) return ndsEdgeKeys(c, safeW, safeH)
         // D-pad bottom-left; diamond bottom-right (A at the edge, B at the bottom): every key fully on screen
         val dpadX = edgeL + dpad / 2f; val dpadY = bottom - dpad / 2f
         k[PadKey.DPAD] = place(dpadX, dpadY, c)
@@ -271,8 +343,10 @@ object FittedLayouts {
         }
         // screens side by side filling the view (no band, no columns): the small keys go in rows at the bottom of the
         // screen that does not take touch, between the D-pad / diamond and the touch screen
-        if (touch != null && screens.size == 2) {
-            val other = screens.first { it !== touch && it != touch }
+        // Two custom LCDs can overlap exactly, including after integer fitting.
+        // They occupy one area, so there is no non-touch side for extra keys.
+        val other = if (screens.size == 2) screens.firstOrNull { it != touch } else null
+        if (touch != null && other != null) {
             val col = if (touch.left >= other.left) (dpadX + dpad / 2f + g) to (touch.left - g) else (touch.right + g) to (fx - d - ab * dp / 2f - g)
             val order = listOf(PadKey.SELECT, PadKey.REWIND, PadKey.FF, PadKey.SWAP, PadKey.MENU, PadKey.START)
             val top = maxOf(c.safeTop + EDGE * dp, bottom - 200f * dp)

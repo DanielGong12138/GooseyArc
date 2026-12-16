@@ -29,6 +29,17 @@ class RecBadgeLogicTest {
         assertTrue(RecBadgeMath.buttonsLive(x, y, pw, ph, listOf(key)))
     }
 
+    @Test fun recordingNeverStealsTheLastRowsOfTheLowerScreen() {
+        fun live(y: Float, scale: Float = 1f) =
+            RecBadgeMath.clearOfStylus(420f, y, pw, ph, listOf(key), 48f, scale)
+        assertFalse(live(64f))
+        assertFalse(live(84f))
+        assertTrue(live(86f))
+        assertFalse(live(90f, 1.5f))
+        assertTrue(live(99f, 1.5f))
+        assertFalse(RecBadgeMath.clearOfStylus(0f,0f,0f,0f,emptyList(),48f,1f))
+    }
+
     @Test fun manual_placeKept_onAKey_buttonsOff() {
         val cfg = RecBadgeConfig(auto = false, x = 0.42f, y = 0f)
         val (x, y) = RecBadgeMath.place(cfg, w, h, pw, ph, listOf(key), emptyList(), w / 2 to ph / 2, 12f, 6f)

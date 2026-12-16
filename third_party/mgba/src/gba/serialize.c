@@ -127,8 +127,12 @@ bool GBADeserialize(struct GBA* gba, const struct GBASerializedState* state) {
 		error = true;
 	}
 	LOAD_32(check, ARM_PC * sizeof(state->cpu.gprs[0]), state->cpu.gprs);
-	int region = (check >> BASE_OFFSET);
-	if ((region == REGION_CART0 || region == REGION_CART1 || region == REGION_CART2) && ((check - WORD_SIZE_ARM) & SIZE_CART0) >= gba->memory.romSize - WORD_SIZE_ARM) {
+	// GooseyArc: validate the saved instruction within its window, not the WS1 selector bit.
+	LOAD_32(ucheck, 0, &state->cpu.cpsr.packed);
+	uint32_t instruction = (uint32_t) check - ((ucheck & 0x20) ? WORD_SIZE_THUMB : WORD_SIZE_ARM);
+	int region = instruction >> BASE_OFFSET;
+	if (region >= REGION_CART0 && region <= REGION_CART2_EX &&
+	    (instruction & (SIZE_CART0 - 1)) >= gba->memory.romSize) {
 		mLOG(GBA_STATE, WARN, "Savestate created using a differently sized version of the ROM");
 		error = true;
 	}
@@ -165,6 +169,17 @@ bool GBADeserialize(struct GBA* gba, const struct GBASerializedState* state) {
 		LOAD_32(gba->memory.biosPrefetch, 0, &state->biosPrefetch);
 	}
 	LOAD_32(gba->memory.lastPrefetchedPc, 0, &state->lastPrefetchedPc);
+	// GooseyArc: the saved PC addresses prefetch[1]. Reconstructing a
+	// missing pair at a window boundary must fetch prefetch[0] from the
+	// preceding window, without switching the active region or touching I/O.
+	const uint32_t* firstRegion = gba->cpu->memory.activeRegion;
+	if (gba->memory.linearRom[0]) {
+		if (gba->cpu->gprs[ARM_PC] == BASE_CART1) {
+			firstRegion = gba->memory.rom;
+		} else if (gba->cpu->gprs[ARM_PC] == BASE_CART2) {
+			firstRegion = gba->memory.linearRom[0];
+		}
+	}
 	if (gba->cpu->cpsr.t) {
 		gba->cpu->executionMode = MODE_THUMB;
 		if (state->cpuPrefetch[0] && state->cpuPrefetch[1]) {
@@ -174,7 +189,7 @@ bool GBADeserialize(struct GBA* gba, const struct GBASerializedState* state) {
 			gba->cpu->prefetch[1] &= 0xFFFF;
 		} else {
 			// Maintain backwards compat
-			LOAD_16(gba->cpu->prefetch[0], (gba->cpu->gprs[ARM_PC] - WORD_SIZE_THUMB) & gba->cpu->memory.activeMask, gba->cpu->memory.activeRegion);
+			LOAD_16(gba->cpu->prefetch[0], (gba->cpu->gprs[ARM_PC] - WORD_SIZE_THUMB) & gba->cpu->memory.activeMask, firstRegion);
 			LOAD_16(gba->cpu->prefetch[1], (gba->cpu->gprs[ARM_PC]) & gba->cpu->memory.activeMask, gba->cpu->memory.activeRegion);
 		}
 	} else {
@@ -184,7 +199,7 @@ bool GBADeserialize(struct GBA* gba, const struct GBASerializedState* state) {
 			LOAD_32(gba->cpu->prefetch[1], 4, state->cpuPrefetch);
 		} else {
 			// Maintain backwards compat
-			LOAD_32(gba->cpu->prefetch[0], (gba->cpu->gprs[ARM_PC] - WORD_SIZE_ARM) & gba->cpu->memory.activeMask, gba->cpu->memory.activeRegion);
+			LOAD_32(gba->cpu->prefetch[0], (gba->cpu->gprs[ARM_PC] - WORD_SIZE_ARM) & gba->cpu->memory.activeMask, firstRegion);
 			LOAD_32(gba->cpu->prefetch[1], (gba->cpu->gprs[ARM_PC]) & gba->cpu->memory.activeMask, gba->cpu->memory.activeRegion);
 		}
 	}

@@ -104,6 +104,8 @@ struct GBAMemory {
 	uint32_t* wram;
 	uint32_t* iwram;
 	uint32_t* rom;
+	// GooseyArc: optional adapter-owned, complete 32 MiB WS1 and WS2 windows.
+	uint32_t* linearRom[2];
 	uint16_t io[512];
 
 	struct GBACartridgeHardware hw;
@@ -114,6 +116,7 @@ struct GBAMemory {
 	size_t romSize;
 	uint32_t romMask;
 	uint16_t romID;
+	bool linearWs2High; // GooseyArc: actual image data reaches 0x0D000000.
 	int fullBios;
 
 	char waitstatesSeq32[256];
@@ -141,6 +144,12 @@ struct GBAMemory {
 
 	bool mirroring;
 };
+
+// GooseyArc: for halfword accesses in REGION_CART2_EX, reserve only the
+// last 256 bytes when the upper half of the linear WS2 window contains ROM.
+static inline bool GBAMemoryEepromPort(const struct GBAMemory* memory, uint32_t address) {
+	return !memory->linearWs2High || address >= BASE_CART_SRAM - 0x100;
+}
 
 struct GBA;
 void GBAMemoryInit(struct GBA* gba);

@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Little Goosey contributors
  *
- * GooseyArc adapter for the mGBA core (upstream mGBA 0.10.5, MPL-2.0, in third_party/mgba, unmodified).
+ * GooseyArc adapter for the mGBA core (mGBA 0.10.5, MPL-2.0, see third_party/mgba/UPSTREAM.md).
  * Implements the GooseyArc core ABI (engine/abi/include/ga_core.h) on top of mGBA's public mCore API.
  * Written for GooseyArc from mGBA's public headers; no code from any other frontend is used.
  *
  * Phase 1 / 2 scope (owner request 2026-12-01): ROM loading, video, audio, buttons, pause / resume driven by
- * the host, in-game save RAM, save states and memory reads. Cheats are not wired yet (capability not set).
+ * the host, in-game save RAM, save states and memory reads.
  * M-2 (D-123 §11): GBA save type choice through set_option("gba.saveType", ...), no ABI change.
  * D-126: cartridge motion sensors (GBA tilt / gyro cartridges, GB MBC7) through mGBA's mRotationSource, fed from
  * ga_input_state accel_* / gyro_z (GA_CAP_MOTION); the game's sensors are reported in ga_av_info.sensors.
@@ -23,12 +23,14 @@
 #include <mgba/gb/core.h>
 #include <mgba/internal/gb/cheats.h>
 #include <mgba/internal/gba/cheats.h>
+#include "gba_actions.h"
 #include <mgba/internal/gba/gba.h>
 #include <mgba/internal/gba/savedata.h>
 #include <mgba/internal/gba/cart/gpio.h>
 #include <mgba/internal/gb/gb.h>
 #include <math.h>
 #include <mgba-util/vfs.h>
+#include <mgba-util/crc32.h>
 
 #include <android/log.h>
 #include <stdlib.h>
@@ -38,8 +40,7 @@
 #define OUT_RATE 48000
 #define AUDIO_CHUNK 1024
 
-/* Cheats (D-124 M-5). The `format` of cheat_set is not numbered in ga_core.h (ABI unchanged; registered as a gap):
- * this core understands only the two formats verified on self-made programs. Everything else is refused. */
+/* Stable cheat_set format numbers, shared with CheatFormat. */
 #define GA_MGBA_CHEATS 64
 #define GA_MGBA_CHEAT_GBA_RAW 1      /* "AAAAAAAA:VV" / ":VVVV" / ":VVVVVVVV", GBA work RAM only (mGBA's VBA parser) */
 #define GA_MGBA_CHEAT_GB_GAMESHARK 2 /* "01VVAAAA", GB / GBC work RAM C000-DFFF only */
@@ -85,7 +86,7 @@ static const ga_core_info k_info = {
     "mGBA",
     "0.10.5",
     "MPL-2.0",
-    GA_PLATFORM_GB | GA_PLATFORM_GBC | GA_PLATFORM_GBA,
+    GA_PLATFORM_GB | GA_PLATFORM_GBC | GA_PLATFORM_GBA | GA_PLATFORM_GBA_EXT,
     GA_CAP_SAVESTATE | GA_CAP_SAVE_RAM | GA_CAP_MEMORY_READ | GA_CAP_CHEATS | GA_CAP_MOTION,
     0,
 };
@@ -223,24 +224,36 @@ static uint32_t save_crc(ga_core* c) {
 }
 
 static int gb_header_ok(const uint8_t* d, size_t size) {
-    if (size < 0x150 || size % 0x4000) return 0;
+    if (size < 0x150 || size > (8u << 20)) return 0;
     uint8_t x = 0;
     for (size_t i = 0x134; i <= 0x14C; ++i) x = (uint8_t) (x - d[i] - 1);
     return x == d[0x14D];
 }
 
+/* Align backing memory only. File identity and all file reads use the real extent.
+ * A trimmed GB image needs complete 16 KiB switchable banks and both boot banks. */
+static size_t rom_capacity(size_t size) {
+    if (size > SIZE_CART0) return size > 2 * SIZE_CART0 ? 3 * SIZE_CART0 : 2 * SIZE_CART0;
+    if (size > (8u << 20)) return size;
+    return size < 0x8000 ? 0x8000 : (size + 0x3FFF) & ~(size_t)0x3FFF;
+}
+
 static int install_rom(ga_core* c, uint8_t* data, size_t size) {
-    unload_game(c);
-    c->rom = data;
-    c->rom_size = size;
-    struct VFile* rom = VFileFromConstMemory(c->rom, size);
-    if (!rom) return GA_ERR_NOMEM;
+    if (size < rom_capacity(size)) memset(data + size, 0xFF, rom_capacity(size) - size);
+    struct VFile* rom = VFileFromConstMemory(data, size);
+    if (!rom) { free(data); return GA_ERR_NOMEM; }
+    /* mGBA reserves game codes starting in M for a 26-bit Matrix mapper. */
+    if ((size > (8u << 20) && !GBAIsROM(rom)) || (size > 2 * SIZE_CART0 && data[0xAC] == 'M')) {
+        rom->close(rom);
+        free(data);
+        return GA_ERR_INVALID;
+    }
     struct mCore* core = mCoreFindVF(rom);
     /* mGBA recognises a GB ROM by the logo bitmap at 0x104. Self-made test programs and homebrew without that
      * logo are accepted when the cartridge header checksum (0x134..0x14C -> 0x14D) is valid. */
     if (!core && gb_header_ok(data, size)) core = GBCoreCreate();
-    if (!core) { rom->close(rom); return GA_ERR_INVALID; }
-    if (!core->init(core)) { rom->close(rom); return GA_ERR_STATE; }
+    if (!core) { rom->close(rom); free(data); return GA_ERR_INVALID; }
+    if (!core->init(core)) { rom->close(rom); free(data); return GA_ERR_STATE; }
     mCoreInitConfig(core, NULL);
     /* no BIOS file: mGBA's built-in HLE BIOS for GBA, no boot ROM for GB (no Nintendo BIOS is used) */
     core->opts.useBios = false;
@@ -254,16 +267,49 @@ static int install_rom(ga_core* c, uint8_t* data, size_t size) {
     /* no Super Game Boy border: the picture is the GB screen itself */
     mCoreConfigSetDefaultIntValue(&core->config, "sgb.borders", 0);
     mCoreLoadConfig(core);
-    /* buffer for the largest picture (GB with SGB border 256 x 224, GBA 240 x 160); the size is read after loading */
-    c->stride = 256;
-    c->video = calloc((size_t) 256 * 224, BYTES_PER_PIXEL);
-    if (!c->video) { core->deinit(core); rom->close(rom); return GA_ERR_NOMEM; }
-    core->setVideoBuffer(core, c->video, c->stride);
+    /* Stage the replacement before touching the live cart or its dirty save.
+     * 256 x 224 is the largest frame, including an SGB border. */
+    const unsigned stride = 256;
+    color_t* video = calloc((size_t) stride * 224, BYTES_PER_PIXEL);
+    struct VFile* save = video ? VFileMemChunk(NULL, 0) : NULL;
+    if (!save) {
+        mCoreConfigDeinit(&core->config);
+        core->deinit(core);
+        rom->close(rom);
+        free(video);
+        free(data);
+        return GA_ERR_NOMEM;
+    }
+    core->setVideoBuffer(core, video, stride);
     core->setAudioBufferSize(core, AUDIO_CHUNK);
-    if (!core->loadROM(core, rom)) { free(c->video); c->video = NULL; core->deinit(core); return GA_ERR_INVALID; }
-    c->save_vf = VFileMemChunk(NULL, 0);
-    if (c->save_vf) core->loadSave(core, c->save_vf);
+    const bool loaded = core->loadROM(core, rom);
+    if (!loaded || !core->loadSave(core, save)) {
+        /* GBLoadROM retains vf on a map failure. GBALoadROM releases ownership. */
+        if (!loaded && core->platform(core) == mPLATFORM_GBA) rom->close(rom);
+        save->close(save);
+        core->unloadROM(core);
+        mCoreConfigDeinit(&core->config);
+        core->deinit(core);
+        free(video);
+        free(data);
+        return GA_ERR_INVALID;
+    }
+    unload_game(c);
+    c->rom = data;
+    c->rom_size = size;
+    c->stride = stride;
+    c->video = video;
+    c->save_vf = save;
     c->platform = core->platform(core);
+    if (c->platform == mPLATFORM_GBA && size > SIZE_CART0 && data[0xAC] != 'M') {
+        struct GBA* gba = core->board;
+        /* The upstream mapping owns only WS0. The other windows borrow our
+         * padded allocation until unload_game deinitializes the entire core. */
+        gba->memory.linearRom[0] = (uint32_t*)(data + SIZE_CART0);
+        if (size > 2 * SIZE_CART0) gba->memory.linearRom[1] = (uint32_t*)(data + 2 * SIZE_CART0);
+        gba->memory.linearWs2High = size > BASE_CART2_EX - BASE_CART0;
+        gba->romCrc32 = crc32(gba->romCrc32, data + SIZE_CART0, size - SIZE_CART0);
+    }
     c->cart_rtc = c->platform == mPLATFORM_GBA && cart_uses_rtc(data, size);
     /* a chosen GBA save type replaces mGBA's detection; loadSave keeps it afterwards (GBALoadSave) */
     if (c->platform == mPLATFORM_GBA && c->save_type != SAVEDATA_AUTODETECT)
@@ -349,13 +395,13 @@ static size_t state_size(ga_core* c) { return c && c->core ? c->core->stateSize(
 
 static int state_save(ga_core* c, void* buffer, size_t size) {
     if (!c || !c->core) return GA_ERR_STATE;
-    if (size < c->core->stateSize(c->core)) return GA_ERR_INVALID;
+    if (!buffer || size < c->core->stateSize(c->core)) return GA_ERR_INVALID;
     return c->core->saveState(c->core, buffer) ? GA_OK : GA_ERR_IO;
 }
 
 static int state_load(ga_core* c, const void* buffer, size_t size) {
     if (!c || !c->core) return GA_ERR_STATE;
-    if (size < c->core->stateSize(c->core)) return GA_ERR_INVALID;
+    if (!buffer || size < c->core->stateSize(c->core)) return GA_ERR_INVALID;
     music_stop(&c->music);
     if (!c->core->loadState(c->core, buffer)) return GA_ERR_INVALID;
     attach_cart_clock(c, c->core); /* old states can restore HW_NONE */
@@ -399,50 +445,20 @@ static int save_ram_load(ga_core* c, const uint8_t* data, size_t size) {
 
 static int flush_save(ga_core* c) { (void) c; return GA_ERR_UNSUPPORTED; }
 
-static int hexval(char ch) {
-    if (ch >= '0' && ch <= '9') return ch - '0';
-    if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
-    if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
-    return -1;
-}
-
 /* Strict check of one line of a supported format (the parsers of mGBA accept more than is verified here). */
-static int cheat_line_ok(const char* l, size_t n, uint32_t fmt) {
-    uint32_t v = 0;
-    if (fmt == GA_MGBA_CHEAT_GBA_RAW) {
-        if (n != 11 && n != 13 && n != 17) return 0;
-        if (l[8] != ':') return 0;
-        for (size_t i = 0; i < n; ++i) { if (i == 8) continue; if (hexval(l[i]) < 0) return 0; }
-        for (int i = 0; i < 8; ++i) v = v << 4 | (uint32_t) hexval(l[i]);
-        /* work RAM only: EWRAM 0x02000000-0x0203FFFF, IWRAM 0x03000000-0x03007FFF (no ROM patches, no I/O) */
-        int w = (int) (n - 9) / 2;
-        return (v >= 0x02000000u && v + (uint32_t) w <= 0x02040000u) || (v >= 0x03000000u && v + (uint32_t) w <= 0x03008000u);
-    }
+static int simple_line(struct mCheatSet* set, const char* l, size_t n, uint32_t fmt) {
+    if (fmt == GA_MGBA_CHEAT_GBA_RAW) return ga_raw_line(set, l);
     if (fmt == GA_MGBA_CHEAT_GB_GAMESHARK) {
         if (n != 8) return 0;
         for (size_t i = 0; i < n; ++i) if (hexval(l[i]) < 0) return 0;
         if (l[0] != '0' || l[1] != '1') return 0;
         uint32_t a = (uint32_t) (hexval(l[6]) << 12 | hexval(l[7]) << 8 | hexval(l[4]) << 4 | hexval(l[5]));
-        return a >= 0xC000u && a <= 0xDFFFu;
+        return a >= 0xC000u && a <= 0xDFFFu && mCheatAddLine(set, l, GB_CHEAT_GAMESHARK);
     }
     return 0;
 }
 
-/* Sets cheat [i]: a new mGBA cheat set with every line of [code] (lines split at '\n'). A set that does not parse is
- * not added and the old one at [i] stays as it was. [code] NULL removes cheat [i]. */
-static int cheat_set(ga_core* c, uint32_t i, int e, const char* code, uint32_t fmt) {
-    if (!c || !c->core) return GA_ERR_STATE;
-    if (i >= GA_MGBA_CHEATS) return GA_ERR_INVALID;
-    struct mCheatDevice* dev = c->core->cheatDevice(c->core);
-    if (!dev) return GA_ERR_UNSUPPORTED;
-    if (!code) {
-        if (c->cheats[i]) { mCheatRemoveSet(dev, c->cheats[i]); mCheatSetDeinit(c->cheats[i]); c->cheats[i] = NULL; }
-        return GA_OK;
-    }
-    int type;
-    if (fmt == GA_MGBA_CHEAT_GBA_RAW && c->platform == mPLATFORM_GBA) type = GBA_CHEAT_VBA;
-    else if (fmt == GA_MGBA_CHEAT_GB_GAMESHARK && c->platform == mPLATFORM_GB) type = GB_CHEAT_GAMESHARK;
-    else return GA_ERR_UNSUPPORTED;
+static int simple_cheat(struct mCheatDevice* dev, const char* code, uint32_t fmt, struct mCheatSet** result) {
     struct mCheatSet* set = dev->createSet(dev, NULL);
     if (!set) return GA_ERR_NOMEM;
     char line[32];
@@ -454,15 +470,45 @@ static int cheat_set(ga_core* c, uint32_t i, int e, const char* code, uint32_t f
         while (n && (p[n - 1] == '\r' || p[n - 1] == ' ')) --n;
         while (n && *p == ' ') { ++p; --n; }
         if (n) {
-            if (n >= sizeof(line) || !cheat_line_ok(p, n, fmt)) { mCheatSetDeinit(set); return GA_ERR_INVALID; }
+            if (n >= sizeof(line)) { mCheatSetDeinit(set); return GA_ERR_INVALID; }
             memcpy(line, p, n); line[n] = 0;
-            if (!mCheatAddLine(set, line, type)) { mCheatSetDeinit(set); return GA_ERR_INVALID; }
+            if (!simple_line(set, line, n, fmt)) { mCheatSetDeinit(set); return GA_ERR_INVALID; }
             ++lines;
         }
         if (!q) break;
         p = q + 1;
     }
     if (!lines) { mCheatSetDeinit(set); return GA_ERR_INVALID; }
+    *result = set;
+    return GA_OK;
+}
+
+/* Parsing and validation finish before any live slot can change. */
+static int cheat_set(ga_core* c, uint32_t i, int e, const char* code, uint32_t fmt) {
+    if (!c || !c->core) return GA_ERR_STATE;
+    if (i >= GA_MGBA_CHEATS) return GA_ERR_INVALID;
+    struct mCheatDevice* dev = c->core->cheatDevice(c->core);
+    if (!dev) return GA_ERR_UNSUPPORTED;
+    const bool check = (fmt & GA_CHEAT_CHECK) != 0;
+    fmt &= ~GA_CHEAT_CHECK;
+    if (!code) {
+        if (check) return GA_ERR_INVALID;
+        if (c->cheats[i]) { mCheatRemoveSet(dev, c->cheats[i]); mCheatSetDeinit(c->cheats[i]); c->cheats[i] = NULL; }
+        return GA_OK;
+    }
+    struct mCheatSet* set = NULL;
+    if (fmt >= GA_GBA_CB && fmt <= GA_GBA_V3 && c->platform == mPLATFORM_GBA) {
+        set = ga_gba_actions(dev, code, fmt);
+        if (!set) return GA_ERR_INVALID;
+    } else if ((fmt == GA_MGBA_CHEAT_GBA_RAW && c->platform == mPLATFORM_GBA) ||
+               (fmt == GA_MGBA_CHEAT_GB_GAMESHARK && c->platform == mPLATFORM_GB)) {
+        int rc = simple_cheat(dev, code, fmt, &set);
+        if (rc != GA_OK) return rc;
+    } else return GA_ERR_UNSUPPORTED;
+    if (check) {
+        mCheatSetDeinit(set);
+        return GA_OK;
+    }
     set->enabled = e != 0;
     if (c->cheats[i]) { mCheatRemoveSet(dev, c->cheats[i]); mCheatSetDeinit(c->cheats[i]); }
     mCheatAddSet(dev, set);
@@ -547,20 +593,29 @@ static int set_option(ga_core* c, const char* key, const char* value) {
 }
 
 static int load_game(ga_core* c, const uint8_t* data, size_t size) {
-    if (!c || !data || !size) return GA_ERR_INVALID;
-    uint8_t* owned = malloc(size);
+    if (!c || !data || size < 0x150 || size > 3 * SIZE_CART0) return GA_ERR_INVALID;
+    uint8_t* owned = malloc(rom_capacity(size));
     if (!owned) return GA_ERR_NOMEM;
     memcpy(owned, data, size);
     return install_rom(c, owned, size);
 }
 
-static int load_game_fd(ga_core* c, int fd, uint64_t bytes) {
-    if (!c || ga_check_rom_fd(fd, bytes) != GA_OK) return GA_ERR_INVALID;
-    uint8_t* owned = malloc((size_t)bytes);
+static int load_checked_fd(ga_core* c, int fd, uint64_t bytes, ga_check_image_fn check, void* user) {
+    if (!c || bytes < 0x150 || bytes > 3 * SIZE_CART0 || ga_check_rom_fd(fd, bytes) != GA_OK) return GA_ERR_INVALID;
+    uint8_t* owned = malloc(rom_capacity((size_t)bytes));
     if (!owned) return GA_ERR_NOMEM;
     int result = ga_read_rom_fd(fd, owned, (size_t)bytes);
+    if (result == GA_OK && check) result = check(user, owned, (size_t)bytes);
     if (result != GA_OK) { free(owned); return result; }
     return install_rom(c, owned, (size_t)bytes);
+}
+
+static int load_game_fd(ga_core* c, int fd, uint64_t bytes) {
+    return load_checked_fd(c, fd, bytes, NULL, NULL);
+}
+
+GA_EXPORT int ga_core_load_checked_fd(ga_core* c, int fd, uint64_t bytes, ga_check_image_fn check, void* user) {
+    return check ? load_checked_fd(c, fd, bytes, check, user) : GA_ERR_INVALID;
 }
 
 static const ga_core_api k_api = {

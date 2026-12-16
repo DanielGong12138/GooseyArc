@@ -1,0 +1,15 @@
+GooseyArc optional English to Chinese language pack
+
+Helsinki-NLP/opus-mt-en-zh
+Helsinki-NLP, University of Helsinki
+https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/tree/408d9bc410a388e1d9aef112a2daba955b945255
+
+The model card declares the Apache License, Version 2.0. See LICENSE.txt.
+This archive contains derived data, not the upstream training corpus or test sets.
+The original work is provided without warranties as described in LICENSE.txt.
+
+Changes by Little Goosey on 2026-12-15 apply to both data files.
+Model matrices quantized to signed int8 with float32 scales per row. Tied embeddings and identical position tables deduplicated. Tokenizer tables exported separately.
+weights-opus.gam holds the modified weights. tokens.gam holds the modified tokenizer.
+The conversion scripts are in tools/translation in the GooseyArc source tree.
+These changes are provided under the Apache License, Version 2.0.

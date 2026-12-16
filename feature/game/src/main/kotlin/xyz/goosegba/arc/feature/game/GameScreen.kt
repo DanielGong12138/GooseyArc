@@ -107,7 +107,11 @@ data class GameLaunch(
     val startSlot: Int? = null,
     /** "从游戏内存档启动": skip the continue point once. */
     val skipResume: Boolean = false,
+    val romBytes: Long = 0L,
 )
+
+// FC and NDS edit controls without leaving the running core.
+internal fun editLayoutInGame(platform: Platform) = platform == Platform.FC || platform.filterGroup == Platform.NDS
 
 private sealed interface Panel {
     data object Menu : Panel
@@ -123,6 +127,7 @@ private sealed interface Panel {
     data object LayoutPresets : Panel
     /** E3-A quick-menu functions with their own page, and the quick menu's settings page. */
     data object Notes : Panel
+    data object Feedback : Panel
     data object Translate : Panel
     data object Dex : Panel
     data object QuickSettings : Panel
@@ -151,13 +156,14 @@ class GameTools(
     val notes: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     val dex: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     /** E3-I (X-PLAY-06): the game picker; [current] is this game (never offered). [onPick] is called after the player confirmed. */
-    val switcher: (@Composable (current: String, onPick: (GameSwitchTarget) -> Unit, onBack: () -> Unit) -> Unit)? = null,
+    val switcher: (@Composable (current: String, leaveNotice: String?, onPick: (GameSwitchTarget) -> Unit, onBack: () -> Unit) -> Unit)? = null,
     /** E3-I: random play (the drawn cartridge is shown first; nothing starts before the player confirms). */
-    val random: (@Composable (current: String, onPick: (GameSwitchTarget) -> Unit, onBack: () -> Unit) -> Unit)? = null,
+    val random: (@Composable (current: String, leaveNotice: String?, onPick: (GameSwitchTarget) -> Unit, onBack: () -> Unit) -> Unit)? = null,
     /** E3-I: the library's insert animation for game [id]; [onDone] starts it, [onCancel] returns to the library. */
     val insert: (@Composable (id: String, onDone: () -> Unit, onCancel: () -> Unit) -> Unit)? = null,
     /** E3-I: replaces this screen by game [id]; called only after this session has fully ended. */
     val onSwitch: ((id: String) -> Unit)? = null,
+    val feedback: (@Composable (onBack: () -> Unit) -> Unit)? = null,
 )
 
 private sealed interface Ask {
@@ -203,10 +209,10 @@ fun GameScreen(
     // D-133: NDS files go to melonDS where the registry offers it (internal registry only; release: MockCore).
     val realCore = remember {
         if (launch.romSource == null) null
-        else (cores.select(platform, 0L) as? xyz.goosegba.arc.engine.api.CoreSelection.Selected)?.core
+        else (cores.select(platform, launch.romBytes) as? xyz.goosegba.arc.engine.api.CoreSelection.Selected)?.core
             ?.takeIf { it.approval != xyz.goosegba.arc.engine.api.CoreApproval.TEST_ONLY }
     }
-    if (realCore == null && cores.testCore() == null) {
+    if (realCore == null && (platform == Platform.FC || cores.testCore() == null)) {
         androidx.compose.runtime.LaunchedEffect(Unit) { onExit() }
         return
     }
@@ -241,6 +247,7 @@ fun GameScreen(
     var panel by remember { mutableStateOf<Panel?>(null) }
     val menuOpen = panel != null
     val liveTranslation = remember(runtime) { LiveTranslationState() }
+    LiveModelLifetime(liveTranslation)
     // Keep the document result registered while Android pauses the game for its picker.
     val startLive = offerModel(liveTranslation::toggle)
     var ask by remember { mutableStateOf<Ask?>(null) }
@@ -310,14 +317,16 @@ fun GameScreen(
     var gpMenuTimer by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val gpQuickSel = remember { mutableStateOf(SlideSelector(8)) }
     val qVib = remember { vibrator(ctx) }
-    var speedIndex by remember { mutableIntStateOf(0) }
+    val speedError = stringResource(R.string.speed_failed)
+    val speeds = rememberSpeedControls(runtime, data.prefs) { hint = speedError }
+    val selectedSpeed = speeds.config.percent
+    // The existing physical-style fast switch retains its detents and animation.
+    val speedIndex = FF_STOPS.indexOfLast { it * 100 <= selectedSpeed }.coerceAtLeast(0)
     var buttons by remember { mutableIntStateOf(0) }
     // Batch 6 controllers (F-PAD-01 / F-PAD-02): touch keys and controller keys are merged before they reach the core.
     var padBits by remember { mutableIntStateOf(0) }
     var gpBits by remember { mutableIntStateOf(0) }
-    var gpBoost by remember { mutableStateOf<Int?>(null) }
-    var gpToggle by remember { mutableStateOf(false) }
-    val gpState = remember { GamepadState() }
+    val gpState = remember(platform) { GamepadState(fcPorts = platform == Platform.FC) }
     // E3-H input display (read-only, X-INPUT-03): controller keys / stick directions as each device reports them,
     // the slots under a finger and the buttons the core really receives. Nothing here feeds the input.
     val live = remember { LiveInput() }
@@ -345,9 +354,25 @@ fun GameScreen(
     var dispLastRev by remember(family, landscape) { mutableStateOf(Long.MAX_VALUE) }
     val storeRev by settings.revision.collectAsState()
     LaunchedEffect(dispSaved, storeRev, dispLastRev) { if (dispPreview == dispSaved || dispSaved != dispLastSave || storeRev > dispLastRev) dispPreview = null }
-    val dispConfig = dispPreview ?: dispSaved
+    val choice = dispPreview ?: dispSaved
+    // Only the private id is persisted. Recheck the content and shader permission
+    // on a worker, and never flash the previous game's effect during a switch.
+    val importId = choice.importedId
+    val importRev by FilterImports.revision.collectAsState()
+    val loaded by androidx.compose.runtime.produceState<Pair<String, ImportedEffect?>?>(null, importId, importRev) {
+        value = null
+        if (importId != null) value = importId to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            FilterImports.load(ctx.applicationContext, importId)
+        }
+    }
+    // Imported files do not travel with portable layout settings. Do not
+    // mark a missing filter active on rotation, or discard the user's settings.
+    val currentEffect = loaded?.second?.takeIf { it.id == importId }
+    val dispConfig = if (importId != null && loaded?.first == importId && currentEffect == null)
+        choice.withBuiltInFilter(DisplayFilter.RAW) else choice
+    val savedEffect = currentEffect?.takeIf { it.id == dispSaved.importedId }
     // E5-E: recording (raw or with the saved filter and colour, as the screenshot)
-    val rec = rememberRecording(settings, runtime, gameAudio, data.contentId, title, platform, { Triple(dispSaved.filter, dispSaved.strength, dispSaved.adj) }) { hint = it }
+    val rec = rememberRecording(settings, runtime, gameAudio, data.contentId, title, platform, { Triple(dispSaved.filter, dispSaved.strength, dispSaved.adj) }, savedEffect) { hint = it }
     val shotFiltered by settings.bool(SettingKeys.shotFiltered).collectAsState(initial = false)
     // E4-B: dynamic ambient background (the picture backgrounds' scopes and priority; default off).
     val ambKeys = remember(family, landscape) { AmbientConfig.keys(family, landscape) }
@@ -359,9 +384,16 @@ fun GameScreen(
     val idOn = rememberUpdatedState(idConfig.enabled)
     val stickLabel = stringResource(R.string.id_stick)
     /** Every submission of game buttons to the runtime goes through here; the display mirrors what was submitted. */
-    fun submitButtons(b: Int) {
-        buttons = b
-        runtime.setButtons(b)
+    fun submitButtons() {
+        buttons = padBits or gpBits
+        // A cancelled virtual tap must not fire on the next slow frame or release either FC controller.
+        if (nds || platform == Platform.FC) runtime.setPadButtons(padBits, gpBits) else runtime.setButtons(buttons)
+        if (idOn.value) live.core = runtime.requestedButtons
+    }
+    fun cancelNdsPad() {
+        padBits = 0
+        buttons = gpBits
+        runtime.cancelPadButtons()
         if (idOn.value) live.core = runtime.requestedButtons
     }
     val padMap by settings.padMappingFor(family.name).collectAsState(initial = emptyMap()) // E6-C: per platform
@@ -374,22 +406,24 @@ fun GameScreen(
     fun endBlank() { blank.clear(); blankPointer = null; blankActive = false }
     var slots by remember { mutableStateOf<List<SlotInfo>>(emptyList()) }
     var order by remember { mutableStateOf((0 until SlotStore.COUNT).toList()) }
-    var cheatCount by remember { mutableIntStateOf(0) }
+    val cheatCount = session.cheatEdits.rows.collectAsState().value.size
     val searchState = remember { MemorySearchState() }
     // ---- NDS dual screen (F-NDS-01…06) ------------------------------------------------------------------
     var ndsConfig by remember(landscape) { mutableStateOf(NdsConfig(NdsScreens.defaultKind(landscape))) }
-    var adjusting by remember { mutableStateOf(false) }
-    /** E4-E: the adjusted places when "调整双屏" was opened, for its "取消" (session only, never stored). */
-    var adjustEntry by remember { mutableStateOf<Map<NdsScreen, NormScreen>?>(null) }
+    // Snapshot on entry, not after a frame. Neither a rotation nor a change of
+    // layout may copy a previous screen's custom positions into the new slot.
+    var adjustEntry by remember(landscape, ndsConfig.kind) { mutableStateOf<Map<NdsScreen, NormScreen>?>(null) }
+    val adjusting = adjustEntry != null
     var lidClosed by remember { mutableStateOf(false) }
-    var ndsRects by remember { mutableStateOf<Map<NdsScreen, ScreenRect?>>(emptyMap()) }
+    // BoxWithConstraints resolves the LCDs during layout. Pointer callbacks read
+    // this single committed pair directly, even before the outer UI recomposes.
+    var ndsSurface by remember(runtime, landscape) { mutableStateOf(ndsConfig to emptyMap<NdsScreen, ScreenRect?>()) }
+    val ndsRects = ndsSurface.second
     // Batch 5 portrait presets (A–D): body, key places and chips, computed from the stage size. Null otherwise.
-    var preset by remember { mutableStateOf<NdsPortraitPresets.Geometry?>(null) }
-    var stylus by remember { mutableStateOf<Long?>(null) }
+    var preset by remember(landscape) { mutableStateOf<NdsPortraitPresets.Geometry?>(null) }
     // Batch 5 presets: the in-game key editor of the current preset, and B's temporary "放大上屏" (never saved).
     var keyEditing by remember { mutableStateOf(false) }
     var enlarged by remember(landscape) { mutableStateOf(false) }
-    var touchPoint by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     val touchFirst by layouts.ndsTouchFirst.collectAsState(initial = false)
     val stylusDot by layouts.ndsStylusDot.collectAsState(initial = false)
     val stylusEdge by layouts.ndsStylusEdge.collectAsState(initial = true)
@@ -422,7 +456,6 @@ fun GameScreen(
     }
     val layout = rememberVariantLayout(layouts, family, landscape, familyVariant, safePair?.keys ?: standardLayout, padCanvas,
         screens = if (family == LayoutFamily.NDS) ndsRects.values.filterNotNull() else emptyList())
-    val pairScreens = safePair?.screens // Saved keys never constrain the screen rectangles.
     val opacitySaved by settings.int(SettingKeys.opacity).collectAsState(initial = SettingKeys.opacity.default)
     // Key opacity: while the in-game slider moves, the keys follow it before anything is saved; the value is saved
     // once, when the finger is lifted, and the preview gives way as soon as the stored value arrives (as the E4-C filters).
@@ -464,7 +497,7 @@ fun GameScreen(
             if (realCore == null) runtime.start() else {
                 val context = ctx.applicationContext
                 val source = launch.romSource!!
-                runtime.startWithLoader { core -> loadRom(context, source, core) }
+                runtime.startWithLoader { core -> loadRom(context, source, core, launch) }
             }
         }
         onDispose {
@@ -489,7 +522,7 @@ fun GameScreen(
         DisposableEffect(Unit) { onDispose { play?.end() } }
         LaunchedEffect(slotsVersion, panel) {
             withContext(Dispatchers.IO) {
-                slots = data.slots.list(); order = data.slots.displayOrder(slots); cheatCount = data.cheats.list().size
+                slots = data.slots.list(); order = data.slots.displayOrder(slots)
             }
         }
     }
@@ -521,14 +554,15 @@ fun GameScreen(
         android.util.Log.i("GA-lock", "release all ($why)")
         return true
     }
+    fun releaseStylus() = runtime.releaseTouch()
     fun holdNow() {
         inputGate.set(true)
         // every hold (pause, background, exit, core error, lost controller, menus) releases every key lock at once
         releaseLocks("hold")
         gpState.releaseAll(); live.clear(); gpBits = 0; padBits = 0; buttons = 0
-        if (gpBoost != null && !gpToggle) gpBoost = null
+        speeds.release()
         endBlank()
-        submitButtons(0); runtime.setTurbo(0); runtime.releaseTouch(); stylus = null; touchPoint = null
+        submitButtons(); runtime.setTurbo(0); releaseStylus()
         runtime.pause()
     }
     // ---- E3-E timed pause + continuous-play reminder (X-PLAY-05): play time only, this session only (TimedPause.kt) --
@@ -563,6 +597,11 @@ fun GameScreen(
     /** Held by something other than a page (player, background, lock, audio, controller, exit, error, waiting for "继续"). */
     val pcHeld = pcVer.let { pc.heldBeyondPages }
     val holdGame = uiHold || !pcRunning
+    val mayBoost = holdEnabled && !holdGame && !gdLocked(QuickAction.SPEED) && !lidClosed && !speeds.manual
+    val effectiveRate = speeds.config.effective(
+        !holdGame && (speeds.padSlow || speeds.touchSlow),
+        !holdGame && (speeds.padFast || mayBoost && blankActive), holdRateNow,
+    )
     fun stopUi() {
         menuTimer?.cancel(); menuPress.cancel(); gpMenuTimer?.cancel(); gpMenuPress.cancel()
         quickOpen = false; quickSliding = false; quickSel = -1
@@ -571,6 +610,19 @@ fun GameScreen(
     // a repeated stop writes nothing again). E3-D: the app's own lifecycle decides "background"; this page's lifecycle
     // only tells that another page of the app is on top (the layout editor) — a page, not an interruption.
     val entryLifecycle = LocalLifecycleOwner.current.lifecycle
+    val inputView = androidx.compose.ui.platform.LocalView.current
+    var padFocused by remember(inputView, nds) { mutableStateOf(!nds || inputView.hasWindowFocus()) }
+    var padEpoch by remember(runtime) { mutableIntStateOf(0) }
+    fun losePadFocus() {
+        // Window focus can change without ON_PAUSE. Cancel synchronously even if
+        // the frame clock stops, then discard the old pointer owners on re-entry.
+        padFocused = false
+        padEpoch++
+        releaseStylus()
+        cancelNdsPad()
+        endBlank()
+        speeds.touchSlow = false
+    }
     val appLifecycle = remember(ctx) { ctx.lifecycleOwner()?.lifecycle } ?: entryLifecycle
     val microphone = if (nds && runtime.info?.isTestCore == false && CoreCapability.MICROPHONE in runtime.capabilities) {
         rememberNdsMic(runtime, entryLifecycle, !lidClosed && !holdGame && !leaving && state == RuntimeState.Running) {
@@ -606,9 +658,18 @@ fun GameScreen(
             appLifecycle.addObserver(obs)
             onDispose { appLifecycle.removeObserver(obs) }
         }
-        DisposableEffect(entryLifecycle) {
+        DisposableEffect(entryLifecycle, inputView, runtime) {
+            val window = inputView.viewTreeObserver
+            val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+                if (!focused) losePadFocus()
+                else padFocused = entryLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            }
+            if (nds) window.addOnWindowFocusChangeListener(focus)
             val obs = LifecycleEventObserver { _, e ->
                 when (e) {
+                    // A translucent system panel can interrupt a stroke without stopping the Activity.
+                    Lifecycle.Event.ON_PAUSE -> if (nds) losePadFocus() else releaseStylus()
+                    Lifecycle.Event.ON_RESUME -> if (nds) padFocused = inputView.hasWindowFocus()
                     Lifecycle.Event.ON_STOP -> if (appLifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                         stopUi(); holdNow(); pcApply(pc.openPage("away"))
                     }
@@ -617,7 +678,10 @@ fun GameScreen(
                 }
             }
             entryLifecycle.addObserver(obs)
-            onDispose { entryLifecycle.removeObserver(obs) }
+            onDispose {
+                entryLifecycle.removeObserver(obs)
+                if (nds && window.isAlive) window.removeOnWindowFocusChangeListener(focus)
+            }
         }
         // E3-D screen lock: screen off holds the game until the device is unlocked (no permission: dynamic system broadcasts).
         DisposableEffect(Unit) {
@@ -663,20 +727,18 @@ fun GameScreen(
         LaunchedEffect(leaving, savingExit) { if (leaving && !savingExit) pcApply(pc.add(PauseReason.EXIT), PauseReason.EXIT) }
         // INPUT_SPEC §3.8 + SAVE_SPEC §2.1 ②: holding the game releases keys and touch and writes the SAV.
         LaunchedEffect(holdGame) { if (holdGame) { holdNow(); if (!leaving) session.flushSav() } }
-        LaunchedEffect(adjusting) { adjustEntry = if (adjusting) ndsConfig.custom else null }
         // Resume also follows every real change of the controller: a pause made inside an event (background, screen off)
         // and cleared before the next frame leaves holdGame false on both sides, and the core must still run again.
         LaunchedEffect(holdGame, pcVer) { if (!holdGame && !pc.ended) { inputGate.set(false); runtime.resume() } }
-        val mayBoost = holdEnabled && !holdGame && !gdLocked(QuickAction.SPEED) && !lidClosed
         LaunchedEffect(blankPointer, mayBoost, landscape) {
             val pointer = blankPointer ?: return@LaunchedEffect
             if (!mayBoost) { endBlank(); return@LaunchedEffect }
             kotlinx.coroutines.delay(300L)
             if (blankPointer == pointer && !inputGate.get()) blankActive = true
         }
-        LaunchedEffect(speedIndex, gpBoost, blankActive, mayBoost, holdRateNow) {
-            val baseSpeed = gpBoost ?: FF_STOPS[speedIndex]
-            runtime.speed = if (mayBoost && blankActive) maxOf(baseSpeed, holdRateNow.coerceIn(2, 16)) else baseSpeed
+        LaunchedEffect(effectiveRate, speeds.config.muteSlow) {
+            runtime.muteSlow = speeds.config.muteSlow
+            runtime.speedPercent = effectiveRate
         }
         LaunchedEffect(rewindOn, state) {
             if (state == RuntimeState.Running || state == RuntimeState.Paused) session.setRewind(rewindOn, availableMemory(ctx))
@@ -753,7 +815,6 @@ fun GameScreen(
     val tMic = stringResource(R.string.nds_h_mic); val tLidClosed = stringResource(R.string.nds_h_lid_closed); val tLidOpen = stringResource(R.string.nds_h_lid_open)
     val tNoFlush = stringResource(R.string.nds_h_no_flush)
     val tEnlarged = stringResource(R.string.nds_h_enlarged)
-    fun releaseStylus() { if (stylus != null) runtime.releaseTouch(); stylus = null; touchPoint = null }
     fun ndsEnlarge(on: Boolean) {
         // The lower screen disappears for the time being: any touch on it is released first.
         releaseStylus(); enlarged = on
@@ -975,7 +1036,7 @@ fun GameScreen(
             PauseAction.QuickSave -> quickSave()
             PauseAction.QuickLoad -> quickLoad()
             PauseAction.Screenshot -> scope.launch {
-                sheetHint = when (val r = saveScreenshot(runtime.frame(), data.contentId, title, platform, if (shotFiltered) dispSaved.filter else DisplayFilter.RAW, dispSaved.strength, runtime.screens, if (shotFiltered) dispSaved.adj else ColorAdjust())) {
+                sheetHint = when (val r = saveScreenshot(runtime.frame(), data.contentId, title, platform, if (shotFiltered) dispSaved.filter else DisplayFilter.RAW, dispSaved.strength, runtime.screens, if (shotFiltered) dispSaved.adj else ColorAdjust(), if (shotFiltered) savedEffect else null)) {
                     is MediaResult.Saved -> tShot.format(r.shown)
                     is MediaResult.Failed -> if (r.needsGrant) tShotGrant else tShotFail
                 }
@@ -987,9 +1048,13 @@ fun GameScreen(
             PauseAction.Motion -> panel = Panel.Motion
             PauseAction.Guard -> panel = Panel.Guard(Panel.Menu)
             PauseAction.Notes -> panel = Panel.Notes
+            PauseAction.Feedback -> panel = Panel.Feedback
             PauseAction.Cheats -> panel = Panel.Cheats
             PauseAction.Filters -> panel = Panel.Filters
-            PauseAction.Layout -> scope.launch {
+            PauseAction.Layout -> if (editLayoutInGame(platform)) {
+                panel = null
+                keyEditing = true
+            } else scope.launch {
                 if (!session.flushSav()) { sheetHint = tExitRetry; return@launch }
                 session.writeResume(); panel = null
                 // Navigate on the main thread whatever dispatcher resumed us (lifecycle-safe, as in InsertAnimation).
@@ -1006,7 +1071,7 @@ fun GameScreen(
             PauseAction.GbaSaveType -> panel = Panel.GbaType
             PauseAction.NdsLayout -> panel = Panel.NdsLayout
             PauseAction.NdsSwap -> ndsSwap(inSheet = true)
-            PauseAction.NdsAdjust -> { panel = null; enlarged = false; adjusting = true }
+            PauseAction.NdsAdjust -> { panel = null; enlarged = false; adjustEntry = ndsConfig.custom }
             PauseAction.NdsMic -> { panel = null; ndsMic() }
             PauseAction.DeviceMic -> microphone?.toggle?.invoke()
             PauseAction.NdsLid -> ndsLid()
@@ -1079,22 +1144,22 @@ fun GameScreen(
         val a = quickItems.getOrNull(i) ?: return
         // E3-C: a locked item never runs, whatever the entry (tap, slide release, controller); the menu stays open on it
         // with "已锁定 · 长按解除". Turning the speed back to normal is always allowed.
-        if (!guardAllows(a, src, toFast = a != QuickAction.SPEED || speedIndex == 0)) { quickSliding = false; quickSel = i; return }
+        if (!guardAllows(a, src, toFast = a != QuickAction.SPEED || selectedSpeed == 100 && !speeds.manual)) { quickSliding = false; quickSel = i; return }
         android.util.Log.i("GA-quick", "run ${a.id}")
         closeQuick()
         when (a) {
             QuickAction.QUICK_SAVE -> quickSave()
             QuickAction.QUICK_LOAD -> quickLoad() // checked, then confirmed by default (no accidental load)
             QuickAction.SCREENSHOT -> scope.launch {
-                hint = when (val r = saveScreenshot(runtime.frame(), data.contentId, title, platform, if (shotFiltered) dispSaved.filter else DisplayFilter.RAW, dispSaved.strength, runtime.screens, if (shotFiltered) dispSaved.adj else ColorAdjust())) {
+                hint = when (val r = saveScreenshot(runtime.frame(), data.contentId, title, platform, if (shotFiltered) dispSaved.filter else DisplayFilter.RAW, dispSaved.strength, runtime.screens, if (shotFiltered) dispSaved.adj else ColorAdjust(), if (shotFiltered) savedEffect else null)) {
                     is MediaResult.Saved -> tShot.format(r.shown)
                     is MediaResult.Failed -> if (r.needsGrant) tShotGrant else tShotFail
                 }
             }
             QuickAction.REWIND -> if (!rewindOn) ask = Ask.EnableRewind else scope.launch { session.rewind(rewindSeconds) }
-            QuickAction.SPEED -> speedIndex = if (speedIndex != 0) 0 else FF_STOPS.indexOfFirst { it >= maxOf(2, holdRateNow) }.takeIf { it > 0 } ?: 1
+            QuickAction.SPEED -> speeds.select(if (selectedSpeed != 100 || speeds.manual) 100 else holdRateNow.coerceIn(2, 16) * 100)
             QuickAction.FILTERS -> panel = Panel.Filters
-            QuickAction.LAYOUT -> if (nds) keyEditing = true else act(PauseAction.Layout)
+            QuickAction.LAYOUT -> act(PauseAction.Layout)
             QuickAction.NOTES -> panel = Panel.Notes
             QuickAction.DEX -> panel = Panel.Dex
             QuickAction.PAUSE -> pcApply(pc.playerPause(), PauseReason.PLAYER)
@@ -1198,21 +1263,29 @@ fun GameScreen(
                 val cutTop = cutout.getTop(density).toFloat(); val cutBottom = cutout.getBottom(density).toFloat()
                 val layoutDir = LocalLayoutDirection.current
                 val cutLeft = cutout.getLeft(density, layoutDir).toFloat(); val cutRight = cutout.getRight(density, layoutDir).toFloat()
-                val geo = remember(ndsConfig, wpx, hpx, landscape, cutTop, cutBottom) {
+                val geo = remember(ndsConfig, wpx, hpx, d, landscape, cutTop, cutBottom) {
                     if (!landscape && NdsPortraitPresets.isPreset(ndsConfig.kind)) NdsPortraitPresets.geometry(ndsConfig.kind, ndsConfig.swapped, wpx, hpx, d, cutTop, cutBottom) else null
                 }
                 val showEnlarged = enlarged && geo != null && !adjusting && !keyEditing
                 // E4-A: integer scaling refits each screen inside its layout rectangle; drawing and the lower-screen touch
                 // mapping both use these rectangles. While the screens are being adjusted the layout rectangles are shown.
-                val layoutRects = remember(pairScreens, ndsConfig, wpx, hpx, landscape, showEnlarged, cutTop, cutBottom, cutLeft, cutRight) {
-                    pairScreens ?: NdsScreens.rects(ndsConfig, wpx, hpx, d, landscape, cutTop, cutBottom, cutLeft, cutRight).let { if (showEnlarged) NdsPortraitPresets.enlargedTop(it, wpx) else it }
+                // onSizeChanged supplies the pad's previous size during a split-window resize.
+                // Both LCDs and the digitizer must use this layout pass's constraints immediately.
+                val layoutRects = remember(ndsConfig, wpx, hpx, d, landscape, showEnlarged, cutTop, cutBottom, cutLeft, cutRight) {
+                    NdsScreens.rects(ndsConfig, wpx, hpx, d, landscape, cutTop, cutBottom, cutLeft, cutRight).let { if (showEnlarged) NdsPortraitPresets.enlargedTop(it, wpx) else it }
                 }
-                val rects = remember(layoutRects, dispConfig, adjusting, pipHidden) {
-                    val shown = if (ndsConfig.kind == NdsLayoutKind.PIP && pipHidden && !adjusting) layoutRects + (NdsScreens.pipSub(ndsConfig) to null) else layoutRects
+                val shown = remember(layoutRects, ndsConfig, adjusting, pipHidden) {
+                    if (ndsConfig.kind == NdsLayoutKind.PIP && pipHidden && !adjusting) layoutRects + (NdsScreens.pipSub(ndsConfig) to null) else layoutRects
+                }
+                val rects = remember(shown, dispConfig, adjusting) {
                     if (adjusting) shown else DisplayFit.ndsRects(shown, dispConfig.scale, dispConfig.maxMultiple)
                 }
-                SideEffect { scaleAreas = ScaleAreas(layoutRects.entries.mapNotNull { (k, r) -> r?.let { k to (it.width to it.height) } }, NdsScreens.NATIVE_W, NdsScreens.NATIVE_H) }
-                SideEffect { ndsRects = rects; preset = geo }
+                SideEffect { scaleAreas = ScaleAreas.nds(shown) }
+                // Cancel the old stroke at the same layout change as the LCDs.
+                // A later cancellation could otherwise discard the first new tap.
+                val surface = remember(ndsConfig, rects) { ndsConfig to rects }
+                DisposableEffect(runtime, rects, landscape) { onDispose { releaseStylus() } }
+                SideEffect { ndsSurface = surface; preset = geo }
                 if (ambient.on) {
                     val rim = 3f * d
                     // E4-E: in PIP only the main picture shapes the ambient background; the floating screen lies over the
@@ -1236,7 +1309,7 @@ fun GameScreen(
                         val sub = if (ndsConfig.kind == NdsLayoutKind.PIP) NdsScreens.pipSub(ndsConfig) else null
                         v.setScreens(rects[NdsScreen.TOP], rects[NdsScreen.BOTTOM], NdsScreens.drawOrder(ndsConfig),
                             if (sub == NdsScreen.TOP) subA else 1f, if (sub == NdsScreen.BOTTOM) subA else 1f, floating = sub)
-                        v.setFilter(dispConfig.filter, dispConfig.strength, dispConfig.adj)
+                        v.setFilter(dispConfig.filter, dispConfig.strength, dispConfig.adj, currentEffect)
                     },
                     modifier = Modifier.fillMaxSize().graphicsLayer().testTag("ndsScreens"), // own layer: per-frame invalidation stays here
                     onRelease = { it.detach() },
@@ -1247,7 +1320,9 @@ fun GameScreen(
                     rects[NdsScreen.TOP]?.let { r -> BootScreen(platform, Modifier.offset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }.size(with(LocalDensity.current) { r.width.toDp() }, with(LocalDensity.current) { r.height.toDp() }).testTag("ndsBoot")) }
                 }
                 // "显示触点" (stylus settings): a small ring where the finger is on the lower screen.
-                touchPoint?.let { p -> if (stylusDot) StylusDot(p) }
+                if (stylusDot) runtime.touch.tip.collectAsState().value?.let {
+                    StylusDot(androidx.compose.ui.geometry.Offset(it.x, it.y))
+                }
                 if (ndsConfig.kind == NdsLayoutKind.SINGLE && !adjusting) {
                     (rects[NdsScreen.TOP] ?: rects[NdsScreen.BOTTOM])?.let { r -> NdsSingleTag(r, bottomShown = rects[NdsScreen.TOP] == null) }
                 }
@@ -1284,9 +1359,9 @@ fun GameScreen(
                     // Core frames are drawn by a plain View invalidated straight from the core thread.
                     AndroidView(
                         factory = { c -> FrameView(c, runtime) },
-                        update = { v -> v.scaleMode = dispConfig.scale; v.maxMultiple = dispConfig.maxMultiple; v.setFilter(dispConfig.filter, dispConfig.strength, dispConfig.adj) },
+                        update = { v -> v.scaleMode = dispConfig.scale; v.maxMultiple = dispConfig.maxMultiple; v.setFilter(dispConfig.filter, dispConfig.strength, dispConfig.adj, currentEffect) },
                         modifier = Modifier.fillMaxSize().onSizeChanged { sz ->
-                            runtime.frame()?.let { b -> scaleAreas = ScaleAreas(listOf(null to (sz.width.toFloat() to sz.height.toFloat())), b.width, b.height) }
+                            runtime.frame()?.let { b -> scaleAreas = ScaleAreas(listOf(null to ScreenRect(0f, 0f, sz.width.toFloat(), sz.height.toFloat())), b.width, b.height) }
                         }.onGloballyPositioned { pfAt("screen", it.boundsInRoot()) }.graphicsLayer().testTag("gameFrame"), // own layer: per-frame invalidation stays here
                         onRelease = { it.detach() },
                     )
@@ -1305,8 +1380,6 @@ fun GameScreen(
             }
           }
       }
-        val rectsNow by rememberUpdatedState(ndsRects)
-        val ndsNow by rememberUpdatedState(ndsConfig)
         val swapText = ndsSwapName(NdsScreens.swapLabel(ndsConfig, pipHidden))
         val presetNow = if (nds) preset else null
         // Each preset has its own saved keys (X-NDS-P7) on top of its default places for this view.
@@ -1323,18 +1396,28 @@ fun GameScreen(
         val showEnlargedNow = enlarged && presetNow != null
         // E3-G: the keys of this layout as lock targets; any change of the layout (rotation, variant, preset) releases them.
         val lockRefs = remember(padLayout, family) {
-            padLayout.keys.keys.filter { !(family == LayoutFamily.GB && (it == PadKey.L || it == PadKey.R)) && !(family != LayoutFamily.NDS && (it == PadKey.X || it == PadKey.Y || it == PadKey.SWAP)) }
+            padLayout.keys.keys.filter { !(family.twoButton && (it == PadKey.L || it == PadKey.R)) && !(family != LayoutFamily.NDS && (it == PadKey.X || it == PadKey.Y || it == PadKey.SWAP)) }
                 .map { KeySlotRef(it.name, it, null) } + padLayout.custom.map { KeySlotRef(it.id, null, it) }
         }
         LaunchedEffect(padLayout, landscape) { releaseLocks("layout"); if (lockPicking) { lockPick.releaseAll(); lockPickVer++ } }
-        val padHidden = (if (nds && !rewindOn) setOf(PadKey.REWIND) else emptySet()) + (if (presetNow != null) setOf(PadKey.MENU) else emptySet()) +
+        val padHidden = (if (platform == Platform.FC && !session.canSaveStates || nds && !rewindOn) setOf(PadKey.REWIND) else emptySet()) + (if (presetNow != null) setOf(PadKey.MENU) else emptySet()) +
             (if (showEnlargedNow) setOf(PadKey.SWAP) else emptySet())
+        val targetSize = androidx.compose.ui.platform.LocalViewConfiguration.current.minimumTouchTargetSize
+        val chipDensity = LocalDensity.current.density
+        val chips = remember(presetNow, showEnlargedNow, viewPx, chipDensity, targetSize, ndsRects, padLayout, padHidden) {
+            if (presetNow == null || viewPx.width == 0 || viewPx.height == 0) emptyList() else {
+                val keys = resolveSlots(padLayout, family, landscape, viewPx.width.toFloat(), viewPx.height.toFloat(),
+                    chipDensity, 1f, padHidden, ndsRects.values.filterNotNull())
+                fitNdsChips(presetNow, showEnlargedNow, ndsRects[NdsScreen.BOTTOM], keys, viewPx.width, viewPx.height,
+                    chipDensity, maxOf(48f, targetSize.width.value, targetSize.height.value) * chipDensity)
+            }
+        }
         GameScreenPart { // REVIEW-GPQ-03: own method (ART compiles methods under 10,000 code units only)
             VirtualPad(
                 layout = padLayout, family = family, platform = platform, landscape = landscape,
                 buttonAnimations = buttonAnimations && !reduceButtons,
                 opacity = opacity / 100f, diagonal = diagonal, vibrate = vibes.game, vibrateFunc = vibes.func,
-                speedIndex = speedIndex, showHitZones = showZones, enabled = !menuOpen && !adjusting && !keyEditing && !pcHeld,
+                speedIndex = speedIndex, showHitZones = showZones, enabled = padFocused && !menuOpen && !adjusting && !keyEditing && !pcHeld,
                 hiddenKeys = padHidden,
                 menuCapture = quickOpen || playerPaused,
                 crossDpad = presetNow != null && (padLayout.cross ?: presetNow.crossDpad),
@@ -1350,12 +1433,12 @@ fun GameScreen(
                 live = !holdGame,
                 lockPick = if (lockPicking) lockPickVer.let { lockPick.locked.toSet() } else null,
                 events = PadEvents(
-                    onButtons = { b -> if (inputGate.get()) { padBits = 0; submitButtons(0) } else { padBits = b; submitButtons(b or gpBits) } },
-                    onTurbo = { t -> runtime.setTurbo(if (inputGate.get()) 0 else t); if (idOn.value) live.core = runtime.requestedButtons },
+                    onButtons = { b -> padBits = if (inputGate.get() || !padFocused) 0 else b; submitButtons() },
+                    onTurbo = { t -> runtime.setTurbo(if (inputGate.get() || !padFocused) 0 else t); if (idOn.value) live.core = runtime.requestedButtons },
                     onMenu = { panel = Panel.Menu },
                     onMenuGesture = { p, x, y, t -> menuGesture(p, x, y, t) },
                     onRewind = { if (guardAllows(QuickAction.REWIND, GuardSource.PAD_KEY)) { if (!rewindOn) ask = Ask.EnableRewind else scope.launch { session.rewind(rewindSeconds) } } },
-                    onSpeed = { i -> if (i <= speedIndex || guardAllows(QuickAction.SPEED, GuardSource.FF_SWITCH)) speedIndex = i },
+                    onSpeed = { i -> if (i <= speedIndex || guardAllows(QuickAction.SPEED, GuardSource.FF_SWITCH)) speeds.select(FF_STOPS[i] * 100) },
                     onLocked = { k -> if (k == PadKey.FF) guardAllows(QuickAction.SPEED, GuardSource.FF_SWITCH) },
                     onSwap = { ndsSwap(inSheet = false) },
                     // E3-G: a new touch on a locked key releases it (the finger then holds it until it lifts)
@@ -1369,36 +1452,32 @@ fun GameScreen(
                     // it keeps control when it slides off the screen (coordinates clamp to the edge).
                     // "触控笔设置": with "沿边缘继续" off, sliding off the lower screen lets go instead.
                     preferStylus = { pos, keys ->
+                        val (ndsNow, rectsNow) = ndsSurface
                         nds && NdsScreens.screenAt(ndsNow, rectsNow, pos.x, pos.y) == NdsScreen.BOTTOM &&
-                            preferLowerTouch(keys, pos, touchFirst)
+                            preferLowerTouch(keys, pos, touchFirst,
+                                motionCtl.configState.value.mode != xyz.goosegba.arc.core.model.MotionMode.GLASS, landscape)
                     },
-                    onFreePointer = { id, x, y, phase ->
-                        val b = rectsNow[NdsScreen.BOTTOM]
-                        val lowerScreen = nds && NdsScreens.screenAt(ndsNow, rectsNow, x, y) == NdsScreen.BOTTOM
-                        if (phase == 0 && !lowerScreen && holdEnabled && !holdGame && !inputGate.get() &&
+                    onFreePointer = { id, x, y, phase, tool ->
+                        val (ndsNow, rectsNow) = ndsSurface
+                        val lowerScreen = phase == 0 && nds && NdsScreens.screenAt(ndsNow, rectsNow, x, y) == NdsScreen.BOTTOM
+                        if (phase == 0 && padFocused && !lowerScreen && holdEnabled && !holdGame && !inputGate.get() &&
                             !gdLocked(QuickAction.SPEED) && blank.begin(id, x, y)) blankPointer = id
-                        if (blank.release(id, x, y, phase, holdSlop)) endBlank()
-                        fun at(x: Float, y: Float, b: ScreenRect) {
-                            val (cx, cy) = NdsScreens.toCore(x, y, b); runtime.setTouch(cx, cy, true)
-                            touchPoint = androidx.compose.ui.geometry.Offset(x.coerceIn(b.left, b.right), y.coerceIn(b.top, b.bottom))
-                        }
-                        when (phase) {
-                            // E4-E: the top-most screen under the finger decides (a floating screen covers what is under it)
-                            // D-133 §七.3: only a core that takes touch input gets a stylus (null info = not started yet)
-                            0 -> if (nds && stylus == null && b != null && (runtime.info == null || CoreCapability.TOUCH in runtime.capabilities) &&
-                                NdsScreens.screenAt(ndsNow, rectsNow, x, y) == NdsScreen.BOTTOM) { stylus = id; at(x, y, b) }
-                            1 -> if (id == stylus && b != null) { if (stylusEdge || b.contains(x, y)) at(x, y, b) else releaseStylus() }
-                            else -> if (id == stylus) releaseStylus()
+                        if (blank.release(id, x, y, phase.coerceAtMost(2), holdSlop)) endBlank()
+                        if (nds && padFocused && !inputGate.get() && (runtime.info == null || CoreCapability.TOUCH in runtime.capabilities)) {
+                            runtime.touch.dispatch(id, phase, x, y, ndsNow, rectsNow, stylusEdge, ndsDragSlop(tool, holdSlop))
                         }
                     },
-                ),
+                ).apply {
+                    if (nds) inputEpoch = padEpoch
+                    if (nds || platform == Platform.FC) onCancelInput = ::cancelNdsPad
+                },
             )
         }
         GameScreenPart { // REVIEW-GPQ-03: own method (ART compiles methods under 10,000 code units only)
             // Preset pills (☰ 菜单, ▱ 屏幕布局, …) above the pad so their touches never reach it.
             if (presetNow != null && !adjusting && !keyEditing) {
                 NdsPresetChips(
-                    presetNow, enlarged = showEnlargedNow,
+                    chips,
                     onMenu = { panel = Panel.Menu }, onLayout = { panel = Panel.NdsLayout },
                     onEnlarge = { ndsEnlarge(!enlarged) }, onStylus = { panel = Panel.NdsStylus },
                     onMenuGesture = { p, x, y, t -> menuGesture(p, x, y, t) },
@@ -1422,21 +1501,21 @@ fun GameScreen(
                             ndsConfig = ndsConfig.copy(custom = emptyMap())
                             saveNds { m -> for (scr in NdsScreen.entries) m[NdsScreens.posKey(landscape, k, scr)] = null }
                         },
-                        onDone = { adjusting = false },
+                        onDone = { adjustEntry = null },
                         onCancel = {
                             val k = ndsConfig.kind; val back = adjustEntry
                             if (back != null) {
                                 ndsConfig = ndsConfig.copy(custom = back)
                                 saveNds { m -> for (scr in NdsScreen.entries) m[NdsScreens.posKey(landscape, k, scr)] = back[scr]?.encode() }
                             }
-                            adjusting = false
+                            adjustEntry = null
                         },
                         // Linked editors: from the screens straight to this layout's keys (presets: in the game; the
                         // original layouts keep their key editor page).
-                        onKeys = { adjusting = false; keyEditing = true },
+                        onKeys = { adjustEntry = null; keyEditing = true },
                     )
                 }
-                BackHandler { adjusting = false }
+                BackHandler { adjustEntry = null }
             }
             val presetEdit = preset
             // Editor upgrade phase 2: every NDS layout (original and portrait presets) is edited inside the game (held),
@@ -1447,17 +1526,25 @@ fun GameScreen(
                 val ew = constraints.maxWidth.toFloat(); val eh = constraints.maxHeight.toFloat()
                 val co = WindowInsets.displayCutout
                 val dens = LocalDensity.current; val dir = LocalLayoutDirection.current
-                val defaults = pairScreens ?: NdsScreens.defaults(ndsConfig.kind, ndsConfig.swapped, ew, eh, dd, landscape,
+                val defaults = NdsScreens.defaults(ndsConfig.kind, ndsConfig.swapped, ew, eh, dd, landscape,
                     co.getTop(dens).toFloat(), co.getBottom(dens).toFloat(), co.getLeft(dens, dir).toFloat(), co.getRight(dens, dir).toFloat())
                 LayoutEditorScreen(
                     family, settings, layouts, onClose = { keyEditing = false },
-                    preset = presetEdit?.let { PresetEditTarget(ndsConfig.kind, it, ndsRects, onScreens = { keyEditing = false; adjusting = true }) },
-                    ndsScreens = NdsScreenEditTarget(ndsRects, defaults, onSave = { m ->
-                        val k = ndsConfig.kind
-                        val custom = m.mapNotNull { (scr, r) -> if (r == null || r == defaults[scr]) null else NdsScreens.slotOf(ndsConfig, scr) to NdsScreens.clampFor(ndsConfig, scr, NdsScreens.toNorm(r, ew, eh), ew, eh, landscape) }.toMap()
-                        ndsConfig = ndsConfig.copy(custom = custom)
-                        saveNds { p -> for (scr in NdsScreen.entries) p[NdsScreens.posKey(landscape, k, scr)] = custom[scr]?.encode() }
-                    }, swapped = ndsConfig.swapped,
+                    preset = presetEdit?.let { PresetEditTarget(ndsConfig.kind, it, ndsRects, onScreens = { keyEditing = false; adjustEntry = ndsConfig.custom }) },
+                    ndsScreens = NdsScreenEditTarget(ndsRects, defaults,
+                        viewport = androidx.compose.ui.unit.IntSize(constraints.maxWidth, constraints.maxHeight),
+                        onSave = { changed ->
+                            val original = ndsConfig
+                            val next = NdsScreens.applyEdits(original, changed, defaults, ew, eh, landscape)
+                            if (next != original) {
+                                ndsConfig = next
+                                saveNds { p ->
+                                    for (slot in NdsScreen.entries) if (original.custom[slot] != next.custom[slot]) {
+                                        p[NdsScreens.posKey(landscape, original.kind, slot)] = next.custom[slot]?.encode()
+                                    }
+                                }
+                            }
+                        }, swapped = ndsConfig.swapped,
                         order = NdsScreens.drawOrder(ndsConfig),
                         widthRange = { scr -> NdsScreens.pipWidthRange(ndsConfig, scr, landscape)?.let { (it.start * ew)..(it.endInclusive * ew) } },
                         subOf = if (ndsConfig.kind == NdsLayoutKind.PIP) NdsScreens.pipSub(ndsConfig) else null,
@@ -1465,6 +1552,8 @@ fun GameScreen(
                         onPipAlpha = { a -> pipAlpha = a; saveNds { it[NdsScreens.pipAlphaKey(landscape)] = if (a == NdsScreens.PIP_ALPHA_DEFAULT) null else a.toString() } }),
                     ndsKind = ndsConfig.kind,
                 )
+            } else if (keyEditing && platform == Platform.FC) {
+                LayoutEditorScreen(family, settings, layouts, onClose = { keyEditing = false })
             }
         }
         GameScreenPart { // REVIEW-GPQ-03: own method (ART compiles methods under 10,000 code units only)
@@ -1532,7 +1621,7 @@ fun GameScreen(
                 if (sw > 0f && sh > 0f) for (k in resolveSlots(padLayout, family, landscape, sw, sh, pfDensity, opacity / 100f, padHidden, screens)) {
                     val r = k.rect; add(ob(r.left, r.top, r.right, r.bottom, PerfAutoPlace.KEY))
                 }
-                presetNow?.chips?.forEach { c -> add(ob(c.center.x - c.width / 2, c.center.y - c.height / 2, c.center.x + c.width / 2, c.center.y + c.height / 2, PerfAutoPlace.KEY)) }
+                chips.forEach { c -> add(ob(c.center.x - c.width / 2, c.center.y - c.height / 2, c.center.x + c.width / 2, c.center.y + c.height / 2, PerfAutoPlace.KEY)) }
                 if (nds) {
                     val sub = if (ndsConfig.kind == NdsLayoutKind.PIP) NdsScreens.pipSub(ndsConfig) else null
                     for ((k, r) in ndsRects) if (r != null) { if (k == NdsScreen.BOTTOM || k == sub) add(ob(r.left, r.top, r.right, r.bottom, PerfAutoPlace.KEY)) else addAll(PerfAutoPlace.picture(ob(r.left, r.top, r.right, r.bottom, 0f).area)) }
@@ -1543,6 +1632,21 @@ fun GameScreen(
         // E5-A: the performance display, same layer rules as the input display. It samples only while it is shown and the
         // game runs (paused, menus open, in the background: no sampling at all); a sample recomposes the panel alone.
         val pfShown = pfConfig.enabled && !menuOpen && !quickOpen && !lockPicking && !keyEditing && !adjusting
+        GameScreenPart {
+            if (showLiveControls) SpeedPad(
+                controls = speeds, rate = effectiveRate, opacity = opacity / 100f,
+                canSlow = { guardAllows(QuickAction.SPEED, GuardSource.PAD_KEY) },
+                onNormal = { endBlank(); speeds.select(100) },
+                onBounds = { pfAt("speed", it) },
+            ) {
+                val panels = listOfNotNull(
+                    pfAreas["perfDisplay"]?.takeIf { pfShown },
+                    pfAreas["inputDisplay"]?.takeIf { idConfig.enabled },
+                    pfAreas["livePower"], pfAreas["liveCompare"]?.takeIf { liveTranslation.enabled },
+                ).map { AvoidArea(it.left, it.top, it.right, it.bottom) }
+                layoutObstacles() + (barAvoid() + panels).map { PerfObstacle(it, PerfAutoPlace.KEY) }
+            }
+        }
         GameScreenPart {
             if (showLiveControls) {
                 LiveTranslationOverlay(liveTranslation, settings, landscape, startLive,
@@ -1594,18 +1698,40 @@ fun GameScreen(
                 )
                 BackHandler { lockPicking = false }
             } else if (lockVer.let { !keyLocks.isEmpty } && !uiHold) {
-                KeyLockBar(
-                    keyLocks.locked.map { lockLabel(it, lockRefs) },
-                    onReleaseAll = { releaseLocks("bar") },
-                    modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 6.dp)
-                        .onGloballyPositioned { avoidAt("bar", it.boundsInRoot()) },
+                NdsTouchOverlay(if (nds) layoutObstacles else null, top = 6.dp) {
+                    KeyLockBar(
+                        keyLocks.locked.map { lockLabel(it, lockRefs) },
+                        onReleaseAll = { releaseLocks("bar") },
+                        modifier = Modifier.onGloballyPositioned { avoidAt("bar", it.boundsInRoot()) },
+                    )
+                }
+            }
+            // One-way placement priority. Never measure an overlay against itself.
+            fun saveObstacles(includeUndo: Boolean): (() -> List<PerfObstacle>)? = if (!nds) null else ({
+                layoutObstacles() + listOfNotNull(
+                    idAvoid["bar"].takeIf { !keyLocks.isEmpty && !uiHold && !lockPicking },
+                    idAvoid["undo"].takeIf { includeUndo && undoShown > 0 && panel == null },
+                ).map { PerfObstacle(AvoidArea(it.left, it.top, it.right, it.bottom), PerfAutoPlace.KEY) }
+            })
+            if (undoShown > 0 && panel == null) UndoLoadChip(
+                undoShown, et.tUndo,
+                onUndo = { undoShown = 0; scope.launch { session.undoLoad() } },
+                onGone = { undoShown = 0 },
+                onBounds = { avoidAt("undo", it) },
+                ndsObstacles = saveObstacles(false),
+            )
+            toast?.let { (thumb, slot) ->
+                SavedToast(
+                    thumb, slotLabels[slot],
+                    onTap = { toast = null; panel = Panel.Menu },
+                    onGone = { toast = null },
+                    onBounds = { avoidAt("toast", it) },
+                    ndsObstacles = saveObstacles(true),
                 )
             }
-            if (undoShown > 0 && panel == null) UndoLoadChip(undoShown, et.tUndo, onUndo = { undoShown = 0; scope.launch { session.undoLoad() } }, onGone = { undoShown = 0 }, onBounds = { avoidAt("undo", it) })
-            toast?.let { (thumb, slot) -> SavedToast(thumb, slotLabels[slot], onTap = { toast = null; panel = Panel.Menu }, onGone = { toast = null }, onBounds = { avoidAt("toast", it) }) }
             if (leaving && switchPhase == null) {
                 Text(
-                    stringResource(R.string.pm_leaving), fontSize = 14.sp, color = GaColors.Ink,
+                    stringResource(if (platform == Platform.FC && !session.canSaveStates) R.string.fc_leaving else R.string.pm_leaving), fontSize = 14.sp, color = GaColors.Ink,
                     modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp)).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp).testTag("leaving"),
                 )
             }
@@ -1614,6 +1740,7 @@ fun GameScreen(
                 panels = { listOfNotNull(
                     pfAreas["inputDisplay"]?.takeIf { idConfig.enabled }, pfAreas["perfDisplay"]?.takeIf { pfShown },
                     pfAreas["livePower"]?.takeIf { showLiveControls },
+                    pfAreas["speed"]?.takeIf { showLiveControls && (speeds.config.showButton || speeds.manual) },
                     pfAreas["liveCompare"]?.takeIf { showLiveControls && liveTranslation.enabled },
                 ) })
             GaHintBar(hint, onGone = { hint = null }, onBounds = { avoidAt("hint", it) })
@@ -1624,7 +1751,7 @@ fun GameScreen(
                     val ins = tools.insert
                     if (ins != null) ins(t.id, { tools.onSwitch?.invoke(t.id) }, onExit) else LaunchedEffect(t.id) { tools.onSwitch?.invoke(t.id) }
                 } else {
-                    SwitchProgress(ph, title, t?.title.orEmpty(), switcher.saveResult, onRetry = ::retrySwitch, onContinue = ::cancelSwitch, onLibrary = onExit)
+                    SwitchProgress(ph, title, t?.title.orEmpty(), switcher.saveResult, onRetry = ::retrySwitch, onContinue = ::cancelSwitch, onLibrary = onExit, fc = platform == Platform.FC && !session.canSaveStates)
                 }
             }
         }
@@ -1737,9 +1864,9 @@ fun GameScreen(
         })
         DisposableEffect(Unit) {
             fun push() {
-                gpBits = gpState.held().fold(0) { acc, f -> acc or padFunctionBits(f) }
-                if (inputGate.get()) { gpBits = 0; submitButtons(0); return }
-                submitButtons(padBits or gpBits)
+                gpBits = gpState.buttons(::padFunctionBits)
+                if (inputGate.get()) gpBits = 0
+                submitButtons()
             }
             val onKey: (android.view.KeyEvent) -> Boolean = handler@{ e ->
                 // E3-A: the open quick menu takes the controller: directions turn the selection, A runs, B / menu close.
@@ -1772,16 +1899,21 @@ fun GameScreen(
                     PadFunction.QUICK_LOAD -> if (gpGuard(QuickAction.QUICK_LOAD, true)) gpAct(PauseAction.QuickLoad)
                     PadFunction.RESET -> if (gpGuard(QuickAction.RESET, true)) gpAct(PauseAction.Reset)
                     PadFunction.MENU -> gpMenuDown(e.eventTime) // X-PLAY-01: tap = full menu on release, hold 200 ms = quick menu
-                    PadFunction.HOLD_FAST -> if (gpGuard(QuickAction.SPEED, true)) {
+                    PadFunction.HOLD_FAST, PadFunction.HOLD_SLOW -> if (!speeds.manual && gpGuard(QuickAction.SPEED, true)) {
                         gpState.key(e.deviceId, f, true, e.keyCode)
-                        gpToggle = false
-                        gpBoost = maxOf(2, gpRate)
+                        if (f == PadFunction.HOLD_FAST) speeds.padFast = true else speeds.padSlow = true
                     }
-                    PadFunction.TOGGLE_FAST -> if (gpBoost != null || gpGuard(QuickAction.SPEED, true)) { gpToggle = gpBoost == null; gpBoost = if (gpBoost == null) maxOf(2, gpRate) else null }
+                    PadFunction.TOGGLE_FAST -> if (speeds.config.percent > 100) speeds.select(100)
+                        else if (gpGuard(QuickAction.SPEED, true)) speeds.select(gpRate.coerceIn(2, 16) * 100)
+                    PadFunction.TOGGLE_SLOW -> if (speeds.config.percent < 100 || gpGuard(QuickAction.SPEED, true)) speeds.slowToggle()
+                    PadFunction.NORMAL_SPEED -> { endBlank(); speeds.select(100) }
+                    PadFunction.STEP_FRAME -> if (speeds.manual || gpGuard(QuickAction.SPEED, true)) speeds.step()
                     else -> Unit
-                } else if (!down && f == PadFunction.HOLD_FAST) {
+                } else if (!down && (f == PadFunction.HOLD_FAST || f == PadFunction.HOLD_SLOW)) {
                     gpState.key(e.deviceId, f, false, e.keyCode)
-                    if (!gpToggle && f !in gpState.held()) gpBoost = null
+                    if (f !in gpState.held()) {
+                        if (f == PadFunction.HOLD_FAST) speeds.padFast = false else speeds.padSlow = false
+                    }
                 } else if (!down && f == PadFunction.MENU) gpMenuUp(e.eventTime)
                 true
             }
@@ -1807,9 +1939,10 @@ fun GameScreen(
                 }
                 push(); true
             }
-            val onGone: (Int) -> Unit = { id ->
-                gpState.release(id)
-                if (!gpToggle && PadFunction.HOLD_FAST !in gpState.held()) gpBoost = null
+            val onGone: (Int, Boolean) -> Unit = { id, keepPort ->
+                gpState.release(id, keepPort)
+                if (PadFunction.HOLD_FAST !in gpState.held()) speeds.padFast = false
+                if (PadFunction.HOLD_SLOW !in gpState.held()) speeds.padSlow = false
                 live.pad.keys.filter { it.startsWith("$id:") }.forEach { live.pad.remove(it) }
                 push()
             }
@@ -1832,15 +1965,26 @@ fun GameScreen(
                     if (runtime.info?.isTestCore == true) stringResource(R.string.pm_mock_note) else null,
                     platform, slots, order, cheatCount, sheetHint, { sheetHint = null },
                     ndsSwapLabel = ndsSwapName(NdsScreens.swapLabel(ndsConfig, pipHidden)), ndsLidClosed = lidClosed,
+                    onUndoLoad = if (nds && undoShown > 0 && session.canUndoLoad) ({
+                        undoShown = 0
+                        scope.launch { session.undoLoad() }
+                    }) else null,
                     muted = if (gameAudio.stats().state == AudioState.UNAVAILABLE) null else audioMuted,
                     onReorder = { o -> order = o; scope.launch(Dispatchers.IO) { data.slots.setOrder(o) } },
                     onAction = { action -> qVib?.buzz(vibes.func); act(action) }, onDismiss = { if (backGuard.allowClose("pause menu")) panel = null },
-                    caps = runtime.info?.let { runtime.capabilities },
+                    caps = if (platform == Platform.FC && !session.hasBatteryRam) runtime.capabilities - CoreCapability.SAVE_RAM
+                        else runtime.info?.let { runtime.capabilities },
                     deviceMic = microphone?.enabled,
-                    speedIndex = speedIndex,
-                    onSpeed = { index ->
-                        if (index <= speedIndex || guardAllows(QuickAction.SPEED, GuardSource.FF_SWITCH)) speedIndex = index
-                        else sheetHint = tGdBlocked.format(qaLabels[QuickAction.SPEED])
+                    speedContent = {
+                        SpeedPanel(speeds, onSpeed = { rate ->
+                            if (rate == 100 || rate in 101..selectedSpeed || guardAllows(QuickAction.SPEED, GuardSource.FF_SWITCH)) speeds.select(rate)
+                            else sheetHint = tGdBlocked.format(qaLabels[QuickAction.SPEED])
+                        }, onFrameMode = {
+                            if (speeds.manual || guardAllows(QuickAction.SPEED, GuardSource.FF_SWITCH)) {
+                                speeds.stepMode(!speeds.manual)
+                                act(PauseAction.Resume)
+                            } else sheetHint = tGdBlocked.format(qaLabels[QuickAction.SPEED])
+                        })
                     },
                     onRewind = {
                         if (!guardAllows(QuickAction.REWIND, GuardSource.PAD_KEY)) sheetHint = tGdBlocked.format(qaLabels[QuickAction.REWIND])
@@ -1861,16 +2005,22 @@ fun GameScreen(
                 }
                 Panel.Saves -> SaveManagerSheet(target, running = true, flushSav = { session.flushSav() }, onChanged = { session.bumpSlots() }, onDismiss = { panel = Panel.Menu })
                 Panel.Cheats -> CheatsScreen(
-                    title, data, CoreCapability.CHEATS in runtime.capabilities, onMemorySearch = { panel = Panel.MemSearch }, onClose = { panel = null },
-                    kind = session.cheatKind, status = session.cheatStatus.collectAsState().value, onChanged = { scope.launch { session.applyCheats() } },
+                    title, session.cheatEdits, CoreCapability.CHEATS in runtime.capabilities, onMemorySearch = { panel = Panel.MemSearch }, onClose = { panel = null },
+                    kind = session.cheatKind, checkProgram = session::checkCheat,
+                    status = session.cheatStatus.collectAsState().value,
                 )
                 Panel.MemSearch -> MemorySearchSheet(
-                    searchState, isTest, platform, read = { session.readSearchMemory() },
-                    onSaveCheat = { c -> scope.launch { withContext(Dispatchers.IO) { data.cheats.add(c) }; session.applyCheats(); sheetHint = if (CoreCapability.CHEATS in runtime.capabilities) tCheatSavedOff else tCheatSaved; cheatCount++ } },
+                    searchState, isTest, platform, read = { session.readSearchMemory() }, checkProgram = session::checkCheat,
+                    onSaveCheat = { c ->
+                        session.cheatEdits.add(c).also {
+                            if (it == CheatSave.SAVED) sheetHint = if (CoreCapability.CHEATS in runtime.capabilities) tCheatSavedOff else tCheatSaved
+                        }
+                    },
                     onBackToGame = { panel = null }, onDismiss = { panel = Panel.Menu },
                 )
                 Panel.Filters -> FilterSheet(
                     onDismiss = { dispPreview = null; panel = Panel.Menu }, config = dispConfig, scaleAreas = scaleAreas,
+                    previewFrame = runtime.frame(), previewScreens = runtime.screens,
                     onSave = { patch ->
                         // shown at once; written as a change of only its own fields to the value stored at that moment
                         val c = patch(dispConfig)
@@ -1912,7 +2062,7 @@ fun GameScreen(
                         // NDS keeps the key layout editor and the dual-screen items under "设置" (the NDS grid has no "布局", S08-12).
                         ndsRows = if (!nds) null else NdsSettingsRows(
                             onLayout = { panel = Panel.NdsLayout },
-                            onAdjust = { panel = null; enlarged = false; adjusting = true },
+                            onAdjust = { panel = null; enlarged = false; adjustEntry = ndsConfig.custom },
                             onKeys = { panel = null; keyEditing = true },
                             onStylus = { panel = Panel.NdsStylus },
                         ),
@@ -1949,11 +2099,21 @@ fun GameScreen(
                     )
                 }
                 Panel.GbaType -> GbaSaveTypeSheet(target, onDismiss = { panel = Panel.Menu }, flushSav = { session.flushSav() })
+                Panel.Feedback -> {
+                    val screen = tools.feedback
+                    if (screen != null) screen { panel = Panel.Menu } else LaunchedEffect(Unit) { panel = Panel.Menu }
+                }
                 Panel.Notes -> { val n = tools.notes; if (n != null) n { panel = null } else LaunchedEffect(Unit) { panel = null } }
                 Panel.Translate -> AssistPage(runtime, nds, settings, { panel = Panel.Menu }, { panel = null }, live = liveTranslation)
                 Panel.Dex -> { val d = tools.dex; if (d != null) ProvideGameAssist(runtime, nds, settings, liveTranslation) { d { panel = null } } else LaunchedEffect(Unit) { panel = null } }
-                Panel.Switch -> { val w = tools.switcher; val id = launch.contentId; if (w != null && id != null) w(id, ::beginSwitch) { panel = null } else LaunchedEffect(Unit) { panel = null } }
-                Panel.Random -> { val w = tools.random; val id = launch.contentId; if (w != null && id != null) w(id, ::beginSwitch) { panel = null } else LaunchedEffect(Unit) { panel = null } }
+                Panel.Switch, Panel.Random -> {
+                    val picker = if (p == Panel.Switch) tools.switcher else tools.random
+                    val id = launch.contentId
+                    if (picker != null && id != null) {
+                        val notice = fcLeaveNotice(platform, session.canSaveStates, session.hasBatteryRam)?.let { stringResource(it) }
+                        picker(id, notice, ::beginSwitch) { panel = null }
+                    } else LaunchedEffect(Unit) { panel = null }
+                }
                 // the settings sub-pages live in their own function: GameScreen had reached the JVM's 64 KB method limit
                 // (MethodTooLargeException, run p6mo-a16-12100101)
                 Panel.QuickSlots, Panel.QuickSettings, is Panel.Guard, Panel.Timer, Panel.InputDisplay, Panel.PerfDisplay, Panel.RecBadge,
@@ -1972,7 +2132,7 @@ fun GameScreen(
                     ),
                     onPick = { k -> panel = null; ndsPick(k) },
                     onSwap = { panel = null; ndsSwap(inSheet = false) },
-                    onAdjust = { panel = null; enlarged = false; adjusting = true },
+                    onAdjust = { panel = null; enlarged = false; adjustEntry = ndsConfig.custom },
                     onDismiss = { panel = Panel.Menu },
                     landscape = landscape,
                 )

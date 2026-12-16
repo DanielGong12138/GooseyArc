@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package xyz.goosegba.arc.feature.about
 
+import xyz.goosegba.arc.core.designsystem.ReleaseDot
+import xyz.goosegba.arc.core.designsystem.LocalReleaseNotice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +58,7 @@ enum class AboutDoc { CHANGELOG, SOURCE, PRIVACY, CONTACT }
 
 /** About page (F-ABT-01). All content is bundled and readable offline. */
 @Composable
-fun AboutScreen(versionName: String, channel: String, onBack: () -> Unit, onLicenses: () -> Unit, onDoc: (AboutDoc) -> Unit, onUpdate: (() -> Unit)? = null) {
+fun AboutScreen(versionName: String, channel: String, onBack: () -> Unit, onLicenses: () -> Unit, onDoc: (AboutDoc) -> Unit, onUpdate: (() -> Unit)? = null, onHistory: (() -> Unit)? = null, onFeedback: (() -> Unit)? = null) {
     PageScaffold(stringResource(R.string.page_about), onBack) {
         item {
             Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -72,10 +74,10 @@ fun AboutScreen(versionName: String, channel: String, onBack: () -> Unit, onLice
         item {
             TrayCard {
                 if (onUpdate != null) {
-                    SettingRow(stringResource(R.string.about_check_updates), onClick = onUpdate)
+                    ReleaseDot { SettingRow(stringResource(R.string.s_update), value = LocalReleaseNotice.current.status, onClick = onUpdate) }
                     Divider()
                 }
-                SettingRow(stringResource(R.string.about_changelog), onClick = { onDoc(AboutDoc.CHANGELOG) })
+                SettingRow(stringResource(R.string.about_changelog), onClick = onHistory ?: { onDoc(AboutDoc.CHANGELOG) })
                 Divider()
                 SettingRow(stringResource(R.string.about_source), onClick = { onDoc(AboutDoc.SOURCE) })
                 Divider()
@@ -83,6 +85,10 @@ fun AboutScreen(versionName: String, channel: String, onBack: () -> Unit, onLice
                 Divider()
                 SettingRow(stringResource(R.string.about_privacy), onClick = { onDoc(AboutDoc.PRIVACY) })
                 Divider()
+                if (onFeedback != null) {
+                    SettingRow(stringResource(R.string.s_feedback), onClick = onFeedback)
+                    Divider()
+                }
                 SettingRow(stringResource(R.string.about_email), onClick = { onDoc(AboutDoc.CONTACT) })
             }
         }

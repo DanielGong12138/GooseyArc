@@ -35,6 +35,7 @@ struct Session {
     void* lib = nullptr;
     const ga_core_api* api = nullptr;
     const ga_core_api_v2* v2 = nullptr;
+    ga_load_checked_fd_fn load_checked = nullptr;
     ga_core* core = nullptr;
     std::mutex frame_mutex;
     std::vector<uint32_t> frame_argb;
@@ -101,7 +102,28 @@ void on_audio(void* user, const int16_t* pcm, size_t frames) {
 
 Session* from(jlong handle) { return reinterpret_cast<Session*>(handle); }
 
+struct ImageCheck {
+    JNIEnv* env;
+    jobject predicate;
+    jmethodID test;
+};
+
+// The Java predicate computes a digest synchronously and exposes only that digest
+// to its caller. No view of the borrowed native storage survives this callback.
+int check_image(void* context, const uint8_t* data, size_t bytes) {
+    auto* check = static_cast<ImageCheck*>(context);
+    auto* env = check->env;
+    jobject buffer = env->NewDirectByteBuffer(const_cast<uint8_t*>(data), static_cast<jlong>(bytes));
+    if (!buffer) return GA_ERR_NOMEM;
+    const jboolean match = env->CallBooleanMethod(check->predicate, check->test, buffer);
+    env->DeleteLocalRef(buffer);
+    if (env->ExceptionCheck()) return GA_ERR_IO;
+    return match ? GA_OK : GA_ERR_INVALID;
+}
+
 int finish_load(Session* s, int r) {
+    // A rejected DS replacement leaves the previous cart running, including both screens.
+    if (r != GA_OK && s->api->info()->platforms == GA_PLATFORM_NDS) return r;
     ga_av_info av{};
     if (r == GA_OK) s->api->get_av_info(s->core, &av);
     {
@@ -147,6 +169,7 @@ Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeOpen(JNIEnv* env, jobjec
     s->lib = lib;
     s->api = api;
     s->v2 = oc.v2;
+    s->load_checked = oc.load_checked;
     ga_callbacks cb{s, on_video, on_audio};
     s->core = api->create(&cb);
     // D-126: this host passes the appended motion fields of ga_input_state (a core that does not know the option ignores it)
@@ -197,7 +220,7 @@ Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeLoadGame(JNIEnv* env, jo
     Session* s = from(h);
     jsize n = env->GetArrayLength(rom);
     // D-133 round 2 (gap H-2): the core reads the Java array in place (GetByteArrayElements may hand over a third copy of
-    // a file of up to 512 MB). Inside the critical region only the core's load_game runs: it copies the data into its
+    // the entire file). Inside the critical region only the core's load_game runs: it copies the data into its
     // own memory and parses the header (no JNI call, no lock shared with another Java thread, no wait).
     void* data = env->GetPrimitiveArrayCritical(rom, nullptr);
     if (!data) { env->ExceptionClear(); return GA_ERR_NOMEM; }
@@ -217,7 +240,9 @@ Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeLoadGameFd(JNIEnv*, jobj
     if (bytes <= 0 || ga_check_rom_fd(fd, static_cast<uint64_t>(bytes)) != GA_OK) return GA_ERR_INVALID;
     if (s->v2) {
         int result = s->v2->load_game_fd(s->core, fd, static_cast<uint64_t>(bytes));
-        if (result != GA_ERR_UNSUPPORTED) return finish_load(s, result);
+        // A DS-only adapter rejects DSi-only carts at the header. Do not reread up to 1 GiB.
+        if (result != GA_ERR_UNSUPPORTED || s->api->info()->platforms == GA_PLATFORM_NDS)
+            return finish_load(s, result);
     }
     // A legacy core copies input before returning. Never hold a Java array across this fallback.
     const size_t size = static_cast<size_t>(bytes);
@@ -226,6 +251,23 @@ Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeLoadGameFd(JNIEnv*, jobj
     int result = ga_read_rom_fd(fd, owned.get(), size);
     if (result != GA_OK) return result;
     return finish_load(s, s->api->load_game(s->core, owned.get(), size));
+}
+
+JNIEXPORT jint JNICALL
+Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeLoadCheckedGameFd(
+        JNIEnv* env, jobject, jlong h, jint fd, jlong bytes, jobject predicate) {
+    Session* s = from(h);
+    if (!predicate || bytes <= 0 || ga_check_rom_fd(fd, static_cast<uint64_t>(bytes)) != GA_OK) return GA_ERR_INVALID;
+    // Do not retry an identity rejection as an ordinary unchecked load.
+    if (!s->load_checked) return GA_ERR_UNSUPPORTED;
+    jclass type = env->GetObjectClass(predicate);
+    if (!type) return GA_ERR_NOMEM;
+    jmethodID test = env->GetMethodID(type, "test", "(Ljava/lang/Object;)Z");
+    env->DeleteLocalRef(type);
+    if (!test) return GA_ERR_STATE;
+    ImageCheck check{env, predicate, test};
+    int r = s->load_checked(s->core, fd, static_cast<uint64_t>(bytes), check_image, &check);
+    return r == GA_OK ? finish_load(s, r) : r;
 }
 
 JNIEXPORT jint JNICALL
@@ -445,6 +487,7 @@ Java_xyz_goosegba_arc_engine_runtime_NativeBridge_nativeCheatSet(JNIEnv* env, jo
     if (!s || !s->core || !s->api->cheat_set) return GA_ERR_UNSUPPORTED;
     if (!code) return s->api->cheat_set(s->core, (uint32_t) index, enabled ? 1 : 0, nullptr, (uint32_t) format);
     const char* c = env->GetStringUTFChars(code, nullptr);
+    if (!c) return GA_ERR_NOMEM;
     const int r = s->api->cheat_set(s->core, (uint32_t) index, enabled ? 1 : 0, c, (uint32_t) format);
     env->ReleaseStringUTFChars(code, c);
     return r;

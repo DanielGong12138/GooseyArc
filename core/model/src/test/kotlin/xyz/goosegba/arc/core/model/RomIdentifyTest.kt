@@ -82,6 +82,17 @@ class RomIdentifyTest {
         assertEquals("noext", ImportRules.titleOf("noext"))
     }
 
+    @Test fun extendedLengthsStayDistinctAndBounded() {
+        for (size in listOf((32L shl 20) + 1, (47L shl 20) + 91, 64L shl 20, (64L shl 20) + 1, 96L shl 20)) {
+            assertEquals(Platform.GBA_EXTENDED, RomIdentify.identify(gba(), size, "gba", false)?.platform)
+        }
+        assertEquals(96L shl 20, ImportRules.maxBytes(Platform.GBA))
+        assertEquals(96L shl 20, ImportRules.maxBytes(Platform.GBA_EXTENDED))
+        assertEquals(64L shl 20, ImportRules.maxBytes(Platform.GBA_EXTENDED, gba().apply { this[0xAC] = 'M'.code.toByte() }))
+        assertEquals(1024L shl 20, ImportRules.maxBytes(Platform.NDS))
+        assertEquals(Platform.NDS, RomIdentify.identify(nds(), (512L shl 20) + 73, "nds", false)?.platform)
+    }
+
     @Test fun paddingDetection() {
         assertTrue(ImportRules.isPadding(byteArrayOf(0, -1, 0, -1), 4))
         assertFalse(ImportRules.isPadding(byteArrayOf(0, 1, 0), 3))

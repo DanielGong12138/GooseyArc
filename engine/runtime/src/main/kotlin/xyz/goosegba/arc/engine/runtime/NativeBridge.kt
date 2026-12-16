@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package xyz.goosegba.arc.engine.runtime
 
+import java.nio.ByteBuffer
+import java.util.function.Predicate
+
 /** Raw JNI entry points into libga_runtime.so. Use [NativeCoreSession] instead of calling these directly. */
 internal object NativeBridge {
     init {
@@ -18,6 +21,7 @@ internal object NativeBridge {
     external fun nativeLoadGame(handle: Long, rom: ByteArray): Int
     external fun nativeAbi(handle: Long): Int
     external fun nativeLoadGameFd(handle: Long, fd: Int, bytes: Long): Int
+    external fun nativeLoadCheckedGameFd(handle: Long, fd: Int, bytes: Long, accept: Predicate<ByteBuffer>): Int
     external fun nativeMicInput(handle: Long, samples: ShortArray, count: Int): Int
     external fun nativeTakeRumble(handle: Long): Boolean
     external fun nativeAvInfo(handle: Long, out: IntArray)

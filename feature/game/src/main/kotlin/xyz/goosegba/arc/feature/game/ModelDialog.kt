@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import xyz.goosegba.arc.feature.game.TranslationPack.Phase
 
 @Composable
@@ -69,6 +71,10 @@ internal fun ModelDialog(close: () -> Unit, start: (() -> Unit)? = null) {
                         }
                     }
                 }
+                if (!confirm) {
+                    BilingualPackControls(ready, fromChinese = false)
+                    BilingualPackControls(ready, fromChinese = true)
+                }
             }
         },
         confirmButton = {
@@ -84,4 +90,76 @@ internal fun ModelDialog(close: () -> Unit, start: (() -> Unit)? = null) {
             }
         }
     )
+}
+
+@Composable
+private fun BilingualPackControls(baseReady: Boolean, fromChinese: Boolean) {
+    val ctx = LocalContext.current
+    val state by (if (fromChinese) TranslationPack.chineseStatus else TranslationPack.englishStatus).collectAsState()
+    val size = if (fromChinese) ChinesePack.BYTES else EnglishPack.BYTES
+    if (!baseReady && state.phase == Phase.EMPTY) return
+    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        if (uri != null) TranslationPack.obtainPack(ctx, uri, fromChinese)
+    }
+    var confirm by remember(state.phase) { mutableStateOf(false) }
+    Text(stringResource(when {
+        fromChinese && confirm -> R.string.zh_pack_confirm
+        fromChinese -> R.string.zh_pack_info
+        confirm -> R.string.en_pack_confirm
+        else -> R.string.en_pack_info
+    }))
+    when (state.phase) {
+        Phase.READY -> {
+            if (!confirm) Text(stringResource(if (baseReady) R.string.model_ready else R.string.en_pack_base))
+            if (!confirm) PackCredits(fromChinese)
+            TextButton(onClick = { if (confirm) TranslationPack.removePack(fromChinese) else confirm = true }) {
+                Text(stringResource(if (fromChinese) R.string.zh_pack_remove else R.string.en_pack_remove))
+            }
+            if (confirm) TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.model_keep)) }
+        }
+        Phase.CHECKING -> Text(stringResource(R.string.model_checking))
+        Phase.TRANSFER -> {
+            Text(stringResource(R.string.model_transfer, (state.bytes * 100 / size).toInt()))
+            TextButton(onClick = { TranslationPack.cancelPack(fromChinese) }) { Text(stringResource(R.string.model_cancel)) }
+        }
+        else -> {
+            when (state.phase) {
+                Phase.FAILED -> Text(stringResource(R.string.model_failed))
+                Phase.INVALID -> Text(stringResource(if (fromChinese) R.string.zh_pack_invalid else R.string.en_pack_invalid))
+                Phase.NO_SPACE -> Text(stringResource(R.string.en_pack_space))
+                else -> Unit
+            }
+            if (baseReady) TextButton(
+                modifier = Modifier.testTag(if (fromChinese) "importChinesePack" else "importEnglishPack"),
+                onClick = { picker.launch(arrayOf("*/*")) },
+            ) { Text(stringResource(if (fromChinese) R.string.zh_pack_import else R.string.en_pack_import)) }
+        }
+    }
+}
+
+@Composable
+private fun PackCredits(fromChinese: Boolean) {
+    var open by remember(fromChinese) { mutableStateOf(false) }
+    val tag = if (fromChinese) "chinesePackCredits" else "englishPackCredits"
+    TextButton(onClick = { open = !open }, modifier = Modifier.testTag(tag)) {
+        Text(stringResource(if (open) R.string.zh_pack_hide_credits else R.string.zh_pack_credits))
+    }
+    if (!open) return
+    val resources = LocalContext.current.resources
+    val credits by produceState<String?>(initialValue = null, key1 = fromChinese) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                if (fromChinese) TranslationPack.chineseFile()?.let(ChinesePack::credits).orEmpty()
+                else TranslationPack.englishFile()?.let { file ->
+                    val attribution = resources.openRawResource(R.raw.opus_en_zh_attribution)
+                        .bufferedReader().use { it.readText() }
+                    EnglishPack.credits(file, attribution)
+                }.orEmpty()
+            } catch (_: java.io.IOException) {
+                ""
+            }
+        }
+    }
+    Text(credits?.ifBlank { stringResource(R.string.zh_pack_credits_error) }
+        ?: stringResource(R.string.model_checking))
 }

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_preview_history">This filter blends previous frames. Resume the game to see the effect in motion.</string>
+</resources>

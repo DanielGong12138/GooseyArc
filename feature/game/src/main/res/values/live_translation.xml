@@ -10,7 +10,8 @@
     <string name="live_tr_showing_translation">Showing translations. Touch and hold to move.</string>
     <string name="live_tr_showing_original">Showing originals. Touch and hold to move.</string>
     <string name="model_title">Offline language pack</string>
-    <string name="model_info">English, Japanese, Spanish and Chinese · M2M100 v1 · 486.76 MB. Menu terms and braille recognition are built in.</string>
+    <string name="tr_auto_detect">Auto-detect</string>
+    <string name="model_info">English, Japanese, Spanish, Chinese, Korean, French and German · M2M100 v1 · 486.76 MB. Menu terms and braille recognition are built in.</string>
     <string name="model_get">Download or resume from GooseyArc</string>
     <string name="model_github">Alternative · GitHub (restart)</string>
     <string name="model_scan_translate">Read and translate this screen</string>
@@ -29,4 +30,19 @@
     <string name="model_keep">Keep</string>
     <string name="model_transfer">Transferring %1$d%%</string>
     <string name="model_privacy">The selected host (GooseyArc or GitHub) receives the file request and IP address. No game data is sent.</string>
+    <string name="en_pack_info">Optional English → Chinese · 77 MiB. Uses OPUS-MT for supported text and the multilingual pack for other input. Translations may differ.</string>
+    <string name="en_pack_import">Import GooseyArc-en-zh.zip</string>
+    <string name="en_pack_remove">Remove English add-on</string>
+    <string name="en_pack_confirm">Remove only the local English add-on? The multilingual pack and original file will be kept.</string>
+    <string name="en_pack_base">Add-on installed. Install the multilingual pack to use it.</string>
+    <string name="en_pack_invalid">File damaged or wrong version. Select the original GooseyArc-en-zh.zip.</string>
+    <string name="en_pack_space">Free at least 90 MB and try again.</string>
+    <string name="zh_pack_credits">Model attribution and license</string>
+    <string name="zh_pack_hide_credits">Hide attribution and license</string>
+    <string name="zh_pack_credits_error">Unable to read the notices. See the original ZIP file.</string>
+    <string name="zh_pack_info">Optional Chinese → English · 77 MiB. Supports simplified and traditional Chinese. The ZIP includes credits and the CC BY 4.0 licence for the University of Helsinki OPUS-MT model.</string>
+    <string name="zh_pack_import">Import GooseyArc-zh-en.zip</string>
+    <string name="zh_pack_remove">Remove Chinese to English pack</string>
+    <string name="zh_pack_confirm">Remove only the local Chinese to English pack? Other packs and the original file will be kept.</string>
+    <string name="zh_pack_invalid">Damaged or incompatible pack. Choose the original GooseyArc-zh-en.zip.</string>
 </resources>

@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.first
@@ -109,7 +110,7 @@ class PresetEditTarget(
 /**
  * Editor upgrade (X-EDIT-06): the two NDS screens as independent edit objects, when the editor is opened inside a game
  * (positions are stored per game, orientation and layout, like the dual-screen adjust). [defaults] are the layout's own
- * places (for size percentages and reset); [onSave] receives the edited rectangles in px (null = back to default).
+ * places (for size percentages and reset); [onSave] receives only edited LCDs in [viewport] px (null = reset).
  */
 class NdsScreenEditTarget(
     val current: Map<NdsScreen, ScreenRect?>,
@@ -126,7 +127,51 @@ class NdsScreenEditTarget(
     /** E4-E: the stored floating-screen opacity of PIP (exported, replaced by an import on save); null for other layouts. */
     val pipAlpha: Int? = null,
     val onPipAlpha: (Int) -> Unit = {},
+    val viewport: IntSize = IntSize.Zero,
 )
+
+// Preserve the exact edit and its viewport. A fold or split-screen resize can
+// deliver the new constraints before the game publishes its new LCD rectangles.
+// Reproject from the original, never from a previous, possibly clamped preview.
+internal class NdsEditorDraft private constructor(private val changes: Map<NdsScreen, Edit>) {
+    constructor() : this(emptyMap())
+    private data class Edit(val rect: ScreenRect?, val size: IntSize)
+    val dirty get() = changes.isNotEmpty()
+
+    fun edit(target: NdsScreenEditTarget, screen: NdsScreen, rect: ScreenRect): NdsEditorDraft {
+        if (target.viewport.width <= 0 || target.viewport.height <= 0) return this
+        if (rect == target.current[screen]) return NdsEditorDraft(changes - screen)
+        val change = Edit(rect.takeUnless { it == target.defaults[screen] }, target.viewport)
+        return NdsEditorDraft(changes + (screen to change))
+    }
+
+    fun pending(target: NdsScreenEditTarget): Map<NdsScreen, ScreenRect?> {
+        val size = target.viewport
+        if (!dirty || size.width <= 0 || size.height <= 0) return emptyMap()
+        return changes.mapValues { (_, edit) ->
+            val rect = edit.rect ?: return@mapValues null
+            if (size == edit.size) return@mapValues rect
+            // Round only after projecting. An intermediate .3f gives 450.00003
+            // instead of 450 px and can shift the central digitizer cell by one.
+            val x = size.width.toDouble() / edit.size.width
+            val y = size.height.toDouble() / edit.size.height
+            fitted(size, (rect.cx * x).toFloat(), (rect.cy * y).toFloat(), (rect.width * x).toFloat())
+        }
+    }
+
+    fun preview(target: NdsScreenEditTarget): Map<NdsScreen, ScreenRect?> = if (!dirty) target.current
+        else target.current + pending(target).mapValues { (screen, rect) -> rect ?: target.defaults[screen] }
+
+    companion object {
+        // Integer slider percentages can round above the largest 4:3 rectangle.
+        fun fitted(size: IntSize, cx: Float, cy: Float, width: Float): ScreenRect {
+            val w = minOf(width, size.width.toFloat(), size.height * 4f / 3f)
+            val h = minOf(w * .75f, size.height.toFloat())
+            return ScreenRect((cx - w / 2).coerceIn(0f, size.width - w),
+                (cy - h / 2).coerceIn(0f, size.height - h), w, h)
+        }
+    }
+}
 
 /** What waits for the "unsaved changes" answer (editor phase 3): a direction switch or an import. */
 private sealed interface Guarded {
@@ -164,7 +209,7 @@ fun LayoutEditorScreen(
 ) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var family by remember { mutableStateOf(initialFamily) }
-    val platform = when (family) { LayoutFamily.GB -> Platform.GB; LayoutFamily.NDS -> Platform.NDS; LayoutFamily.GBA -> Platform.GBA }
+    val platform = family.platform
     val scope = rememberCoroutineScope()
     val opacity by settings.int(SettingKeys.opacity).collectAsState(initial = SettingKeys.opacity.default)
     val padSkin = rememberPadSkin(settings)
@@ -172,12 +217,15 @@ fun LayoutEditorScreen(
     val reduceMotion by settings.bool(SettingKeys.reduceMotion).collectAsState(initial = false)
     var work by remember { mutableStateOf<PadLayout?>(null) }
     /** Per object: centre before it was enlarged against an edge, and the centre the last resize left it at. */
-    var homes by remember { mutableStateOf(mapOf<String, Pair<Offset, Offset>>()) }
+    var homes by remember(ndsScreens?.viewport) { mutableStateOf(mapOf<String, Pair<Offset, Offset>>()) }
     var saved by remember { mutableStateOf<PadLayout?>(null) }
-    var ndsWork by remember { mutableStateOf(ndsScreens?.current ?: emptyMap()) }
-    var ndsSaved by remember { mutableStateOf(ndsScreens?.current ?: emptyMap()) }
-    var alphaWork by remember { mutableStateOf(ndsScreens?.pipAlpha) }
-    var alphaSaved by remember { mutableStateOf(ndsScreens?.pipAlpha) }
+    val ndsSession = remember(landscape, ndsKind, ndsScreens?.swapped) { Any() }
+    val activeSession by rememberUpdatedState(ndsSession)
+    var ndsDraft by remember(ndsSession) { mutableStateOf(NdsEditorDraft()) }
+    val ndsLatest by rememberUpdatedState(ndsScreens)
+    fun ndsWork() = ndsLatest?.let { ndsDraft.preview(it) }.orEmpty()
+    var alphaWork by remember(ndsSession, ndsScreens?.pipAlpha) { mutableStateOf(ndsScreens?.pipAlpha) }
+    var alphaSaved by remember(ndsSession, ndsScreens?.pipAlpha) { mutableStateOf(ndsScreens?.pipAlpha) }
     var selected by remember { mutableStateOf<String?>(null) }
     /** id of the added key being renamed (owner 2026-12-02) */
     var renaming by remember { mutableStateOf<String?>(null) }
@@ -239,7 +287,7 @@ fun LayoutEditorScreen(
         val vw = canvas.width.toFloat(); val vh = canvas.height.toFloat()
         val nds = if (ndsScreens != null && vw > 0f && vh > 0f) LayoutFile.NdsPart(
             ndsKind, ndsScreens.swapped,
-            ndsSaved.mapNotNull { (k, r) -> r?.let { k to NdsScreens.toNorm(it, vw, vh) } }.toMap(),
+            ndsScreens.current.mapNotNull { (k, r) -> r?.let { k to NdsScreens.toNorm(it, vw, vh) } }.toMap(),
             alphaSaved,
         ) else null
         val ok = withContext(Dispatchers.IO) {
@@ -270,7 +318,7 @@ fun LayoutEditorScreen(
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) importFrom(uri) }
 
     GameScreenPart { // REVIEW-GPQ-03: own method (ART compiles methods under 10,000 code units only)
-        fun keyScreensNow(): List<ScreenRect> = if (ndsScreens != null) ndsWork.values.filterNotNull() else preset?.screens?.values?.filterNotNull() ?: emptyList()
+        fun keyScreensNow(): List<ScreenRect> = if (ndsScreens != null) ndsWork().values.filterNotNull() else preset?.screens?.values?.filterNotNull() ?: emptyList()
         LaunchedEffect(family, landscape, preset?.kind, variant) {
             val defaults = preset?.defaults ?: PadLayout.default(family, landscape)
             // E3-F: the layout in use for this family / direction (read again when they change; kept while it is the same)
@@ -283,7 +331,7 @@ fun LayoutEditorScreen(
             val std = if (preset != null) layouts.presetLayout(preset.kind, preset.defaults).first()
                 else if (layouts.isCustom(family, landscape).first()) layouts.layout(family, landscape).first()
                 else FittedLayouts.fitted(family, landscape, kotlinx.coroutines.withTimeoutOrNull(3_000) { androidx.compose.runtime.snapshotFlow { edCanvasNow }.first { it.w > 0f && (it.w > it.h) == landscape } } ?: edCanvasNow,
-                    keyScreensNow().takeIf { it.isNotEmpty() }, if (ndsScreens != null) ndsWork[NdsScreen.BOTTOM] else null)
+                    keyScreensNow().takeIf { it.isNotEmpty() }, if (ndsScreens != null) ndsWork()[NdsScreen.BOTTOM] else null)
             standardNow = std
             PadTestHook.editorStd = Triple(family, landscape, std)
             val l = if (v == LayoutVariant.STANDARD) std else
@@ -298,15 +346,10 @@ fun LayoutEditorScreen(
             homes = emptyMap()
             loadedFor = "${family.name}/$landscape/${preset?.kind?.name}"
         }
-        // NDS in a game: the screens come from the game for the current direction; adopt them whenever nothing is pending.
-        LaunchedEffect(ndsScreens?.current) {
-            val cur = ndsScreens?.current ?: return@LaunchedEffect
-            if (ndsWork == ndsSaved) { ndsWork = cur; ndsSaved = cur }
-        }
     }
     val hidden = if (preset != null) setOf(PadKey.MENU) else emptySet()
     val layout = work ?: return
-    val unsaved = layout != saved || ndsWork != ndsSaved || alphaWork != alphaSaved
+    val unsaved = layout != saved || ndsDraft.dirty || alphaWork != alphaSaved
     SideEffect { draft = if (layout != saved) "${family.name}/$landscape/${preset?.kind?.name}/${variant?.name}\n" + layout.toJson() else null }
     fun requestExit() { if (unsaved) confirmExit = true else onClose() }
     BackHandler { if (more) more = false else if (schemeMenu) schemeMenu = false else if (mirror != null) { work = mirror!!.original; mirror = null } else requestExit() }
@@ -322,7 +365,8 @@ fun LayoutEditorScreen(
     val dens = androidx.compose.ui.platform.LocalDensity.current
     val d = dens.density
     val cutTop = WindowInsets.displayCutout.getTop(dens).toFloat()
-    val w = canvas.width.toFloat(); val h = canvas.height.toFloat()
+    val viewport = ndsScreens?.viewport ?: canvas
+    val w = viewport.width.toFloat(); val h = viewport.height.toFloat()
 
     fun update(f: (PadLayout) -> PadLayout) { work = f(work ?: return) }
 
@@ -337,7 +381,7 @@ fun LayoutEditorScreen(
     fun setMirror(m: MirrorDraft) { mirror = m; work = if (m.showOriginal) m.original else mirrored(m) }
 
     // ---- edit objects: keys (PadKey name or custom id) and pictures -------------------------------------------------
-    val keyScreens: List<ScreenRect> = if (ndsScreens != null) ndsWork.values.filterNotNull() else preset?.screens?.values?.filterNotNull() ?: emptyList()
+    val keyScreens: List<ScreenRect> = if (ndsScreens != null) ndsWork().values.filterNotNull() else preset?.screens?.values?.filterNotNull() ?: emptyList()
     fun slots(l: PadLayout = work ?: layout) = if (w <= 0f) emptyList() else resolveSlots(l, family, landscape, w, h, d, opacity / 100f, hidden, keyScreens)
     fun mainDefault() = machineGeometry(w, h, d, platform, landscape, cutTop = cutTop).screen
     fun mainRect(l: PadLayout = work ?: layout) = machineGeometry(w, h, d, platform, landscape, cutTop = cutTop, screen = l.screen).screen
@@ -346,7 +390,7 @@ fun LayoutEditorScreen(
         w <= 0f -> emptyMap()
         family != LayoutFamily.NDS -> mapOf(SCREEN_MAIN to mainRect())
         // in drawing order (bottom-most first), so a hit test from the end finds the top-most picture (E4-E PIP)
-        ndsScreens != null -> ndsScreens.order.mapNotNull { s -> ndsWork[s]?.let { ndsId(s) to androidx.compose.ui.geometry.Rect(it.left, it.top, it.right, it.bottom) } }.toMap()
+        ndsScreens != null -> ndsWork().let { screens -> ndsScreens.order.mapNotNull { s -> screens[s]?.let { ndsId(s) to androidx.compose.ui.geometry.Rect(it.left, it.top, it.right, it.bottom) } }.toMap() }
         else -> emptyMap()
     }
     fun defaultWidth(id: String): Float = when (id) {
@@ -382,10 +426,11 @@ fun LayoutEditorScreen(
                 val nx = snapped(c.x, r.width / 2f, w - r.width / 2f); val ny = snapped(c.y, r.height / 2f, h - r.height / 2f)
                 update { it.copy(screen = NormScreen(nx / w, ny / h, r.width / w)) }
             }
-            ndsOf(id) != null -> {
-                val s = ndsOf(id)!!; val r = ndsWork[s] ?: return
+            ndsOf(id) != null && ndsScreens != null -> {
+                val s = ndsOf(id)!!; val old = ndsWork()[s] ?: return
+                val r = NdsEditorDraft.fitted(viewport, old.cx, old.cy, old.width)
                 val nx = snapped(c.x, r.width / 2f, w - r.width / 2f); val ny = snapped(c.y, r.height / 2f, h - r.height / 2f)
-                ndsWork = ndsWork + (s to ScreenRect(nx - r.width / 2f, ny - r.height / 2f, r.width, r.height))
+                ndsDraft = ndsDraft.edit(ndsScreens, s, ScreenRect(nx - r.width / 2f, ny - r.height / 2f, r.width, r.height))
             }
             else -> {
                 val p = placementOf(work ?: layout, id) ?: return
@@ -415,11 +460,10 @@ fun LayoutEditorScreen(
         val v = pct.coerceIn(range.first.toFloat(), range.last.toFloat())
         when {
             id == SCREEN_MAIN -> { val c = mainRect().center; update { it.copy(screen = NormScreen(c.x / w, c.y / h, mainDefault().width * v / 100f / w)) } }
-            ndsOf(id) != null -> {
-                val s = ndsOf(id)!!; val r = ndsWork[s] ?: return
-                val nw = defaultWidth(id) * v / 100f; val nh = nw * r.height / r.width
-                val cx = (r.cx).coerceIn(nw / 2f, w - nw / 2f); val cy = r.cy.coerceIn(nh / 2f, h - nh / 2f)
-                ndsWork = ndsWork + (s to ScreenRect(cx - nw / 2f, cy - nh / 2f, nw, nh))
+            ndsOf(id) != null && ndsScreens != null -> {
+                val s = ndsOf(id)!!; val r = ndsWork()[s] ?: return
+                val next = NdsEditorDraft.fitted(viewport, r.cx, r.cy, defaultWidth(id) * v / 100f)
+                ndsDraft = ndsDraft.edit(ndsScreens, s, next)
             }
             else -> {
                 val p = placementOf(work ?: layout, id) ?: return
@@ -495,7 +539,16 @@ fun LayoutEditorScreen(
             }
             saved = l
         }
-        if (ndsScreens != null && ndsWork != ndsSaved) { ndsScreens.onSave(ndsWork); ndsSaved = ndsWork }
+        // Saving key positions can suspend while a rotation changes the active
+        // screen slots. Only a resize within the same session can reuse the draft.
+        if (ndsScreens != null && ndsSession !== activeSession) return
+        if (ndsDraft.dirty) ndsLatest?.let { target ->
+            val pending = ndsDraft.pending(target)
+            if (pending.isNotEmpty()) {
+                target.onSave(pending)
+                ndsDraft = NdsEditorDraft()
+            }
+        }
         if (ndsScreens != null && alphaWork != alphaSaved) { alphaWork?.let { ndsScreens.onPipAlpha(it) }; alphaSaved = alphaWork }
     }
     GameScreenPart { // REVIEW-GPQ-03: own method (ART compiles methods under 10,000 code units only)
@@ -507,7 +560,7 @@ fun LayoutEditorScreen(
             }
             persist(); importPreview = null; hint = msgSaved
         }
-        fun discard() { work = saved; ndsWork = ndsSaved; alphaWork = alphaSaved; importPreview = null; selected = null; mirror = null }
+        fun discard() { work = saved; ndsDraft = NdsEditorDraft(); alphaWork = alphaSaved; importPreview = null; selected = null; mirror = null }
         fun openImport() {
             LayoutFileTestHook.importUri?.let { importFrom(it) } ?: importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
         }
@@ -525,11 +578,11 @@ fun LayoutEditorScreen(
             if (unsaved) guard = g else perform(g)
         }
         // A parsed import becomes the draft once the editor shows its direction (after an automatic switch if needed).
-        LaunchedEffect(pendingImport, importTarget, landscape, loadedFor, canvas) {
+        LaunchedEffect(pendingImport, importTarget, landscape, loadedFor, viewport) {
             val r = pendingImport ?: return@LaunchedEffect
             val target = importTarget ?: return@LaunchedEffect
             if (target != landscape) { switchTo(target); return@LaunchedEffect }
-            if (loadedFor != "${family.name}/$landscape/${preset?.kind?.name}" || canvas.width == 0) return@LaunchedEffect
+            if (loadedFor != "${family.name}/$landscape/${preset?.kind?.name}" || w <= 0 || h <= 0) return@LaunchedEffect
             mirror = null
             work = PadLayout.fromJson(r.json, preset?.defaults ?: PadLayout.default(family, landscape))
             val n = r.nds
@@ -538,7 +591,7 @@ fun LayoutEditorScreen(
             val pipMismatch = n != null && n.kind != null && ((n.kind == NdsLayoutKind.PIP) != (ndsKind == NdsLayoutKind.PIP))
             if (ndsScreens != null && n != null && n.screens.isNotEmpty() && !pipMismatch) {
                 val roles = if (ndsKind != NdsLayoutKind.SINGLE && n.swapped != ndsScreens.swapped) n.screens.mapKeys { (k, _) -> NdsScreens.other(k) } else n.screens
-                ndsWork = ndsWork + roles.map { (k, v) -> k to NdsScreens.fromNorm(v, canvas.width.toFloat(), canvas.height.toFloat()) }
+                for ((k, v) in roles) ndsDraft = ndsDraft.edit(ndsScreens, k, NdsScreens.fromNorm(v, w, h))
             }
             if (ndsScreens?.pipAlpha != null && n?.pipAlpha != null && n.kind == NdsLayoutKind.PIP) alphaWork = n.pipAlpha
             selected = null; homes = emptyMap()
@@ -555,7 +608,7 @@ fun LayoutEditorScreen(
             val customBg = rememberBackground(family, landscape)
             if (preset == null) Machine(platform, landscape, Modifier.fillMaxSize(), screen = if (family == LayoutFamily.NDS) null else layout.screen, background = customBg) { BootScreen(platform) }
             else Box(Modifier.fillMaxSize().background(NdsBackground)) { BackgroundLayer(customBg); NdsPresetBody(preset.geometry, preset.kind) }
-            if (ndsScreens != null) PresetEditorScreens(ndsWork, ndsScreens.order, ndsScreens.subOf)
+            if (ndsScreens != null) PresetEditorScreens(ndsWork(), ndsScreens.order, ndsScreens.subOf)
             else if (preset != null) PresetEditorScreens(preset.screens)
             val measurer = rememberTextMeasurer(16)
             Canvas(
@@ -566,7 +619,7 @@ fun LayoutEditorScreen(
                     // A finger landing does not select yet: a pinch always resizes the object already selected, wherever the
                     // two fingers are (also both on the picture or on another key).
                     // One finger selects on tap or once it moves the object.
-                    .pointerInput(family, landscape) {
+                    .pointerInput(family, landscape, ndsScreens?.viewport) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val hitId = gHit(down.position)
@@ -863,14 +916,17 @@ fun LayoutEditorScreen(
                     DialogButton(stringResource(R.string.ed_cancel), tag = "dialogCancel") { confirmReset = false },
                     DialogButton(stringResource(R.string.ed_reset), tag = "dialogConfirm") {
                         // Only this editing scope: this layout (with its picture place) and, in a game, this layout's NDS screens.
-                        val std = preset?.defaults ?: FittedLayouts.fitted(family, landscape, edCanvas, keyScreens.takeIf { it.isNotEmpty() }, if (ndsScreens != null) ndsWork[NdsScreen.BOTTOM] else null)
+                        val std = preset?.defaults ?: FittedLayouts.fitted(family, landscape, edCanvas, keyScreens.takeIf { it.isNotEmpty() }, if (ndsScreens != null) ndsWork()[NdsScreen.BOTTOM] else null)
                         // a single-hand layout goes back to the one built for this screen; a mirrored one to the mirror of the original
                         work = when (val v = variant ?: LayoutVariant.STANDARD) {
                             LayoutVariant.STANDARD -> std
                             LayoutVariant.MIRROR -> LayoutMirror.mirror(standardNow ?: std, landscape, edCanvas)
                             else -> builtVariant(family, landscape, v, standardNow ?: std, edCanvas, preset?.kind, preset?.geometry, keyScreens) ?: std
                         }
-                        if (ndsScreens != null) ndsWork = ndsScreens.defaults
+                        if (ndsScreens != null) {
+                            ndsDraft = NdsEditorDraft()
+                            for ((s, r) in ndsScreens.defaults) if (r != null) ndsDraft = ndsDraft.edit(ndsScreens, s, r)
+                        }
                         selected = null; confirmReset = false
                     },
                 ),

@@ -97,7 +97,8 @@ object SettingKeys {
     // Phase 7 / E7 (X-TOOL-03 / 04): screen text assist. Only these four values are saved (never the captured picture or
     // the text). Language tags are BCP-47; the list must be declared before the keys that use it (object init order).
     val assistLangs = listOf("ja", "en", "zh-CN", "zh-TW", "ko", "fr", "de", "es")
-    val assistSrcLang = SettingDef.Choice("assistSrcLang", "ja", assistLangs, wired = true)
+    val assistSources = listOf("auto") + assistLangs
+    val assistSrcLang = SettingDef.Choice("assistSrcLang", "auto", assistSources, wired = true)
     val assistDstLang = SettingDef.Choice("assistDstLang", "zh-CN", assistLangs, wired = true)
     /** System TextToSpeech rate and pitch in percent (100 = the engine's normal). */
     val ttsRate = SettingDef.Range("ttsRate", 100, 50, 200, step = 10, unit = "%", wired = true)

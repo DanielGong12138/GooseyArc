@@ -177,10 +177,23 @@ object BackupHub {
 
     // ---- cores seen (core type and version for the manifest and the compatibility check) ----
 
+    // A stamp from before an APK replacement must not authorize an import into a newer core.
+    private val installation by lazy {
+        runCatching { app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime }.getOrNull()
+    }
+
+    fun currentInstallCore(platform: Platform): CoreStamp? {
+        if (!initialized) return null
+        val updated = installation ?: return null
+        if (app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("seen." + platform.name, -1L) != updated) return null
+        return currentCore(platform)
+    }
+
     /** Called when a core was loaded: the last core of each platform is remembered for backups made later. */
     fun noteCore(platform: Platform, stamp: CoreStamp) {
         if (!initialized) return
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong("seen." + platform.name, installation ?: -1L)
             .putString("core." + platform.name, listOf(stamp.id, stamp.name, stamp.version, stamp.abi.toString(), stamp.isTestCore.toString()).joinToString("\u0001"))
             .apply()
     }

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.goosegba.arc.core.data.ImportReport
 import xyz.goosegba.arc.core.designsystem.DialogButton
+import xyz.goosegba.arc.core.designsystem.CheatIcon
 import xyz.goosegba.arc.core.designsystem.GaBottomSheet
 import xyz.goosegba.arc.core.designsystem.GaColors
 import xyz.goosegba.arc.core.designsystem.GaDialogFrame
@@ -84,7 +85,8 @@ class GameMenuActions(
 )
 
 /** What the game menu needs to know about a game's saves (F-LIB-11). */
-data class GameSaveSummary(val hasResume: Boolean, val states: Int, val hasSaves: Boolean)
+data class GameSaveSummary(val hasResume: Boolean, val states: Int, val hasSaves: Boolean, val hasBatteryRam: Boolean = false,
+                           val fcBoard: RomIdentify.FcHeader? = null)
 
 fun sizeLabel(bytes: Long): String = when {
     bytes >= 1L shl 20 -> "${bytes shr 20} MB"
@@ -95,11 +97,13 @@ fun sizeLabel(bytes: Long): String = when {
 @Composable
 fun GameMenuSheet(g: Game, now: Long, a: GameMenuActions, onDismiss: () -> Unit, saves: GameSaveSummary? = null, romMissing: Boolean = false) {
     val isGba = g.platform.filterGroup == Platform.GBA
+    val fc = g.platform == Platform.FC
     val actions = buildList {
         // With a continue point the first row continues it, and "从游戏内存档启动" skips it once (F-RUN-04).
         if (saves?.hasResume == true) {
             add(SheetAction("▶", stringResource(R.string.act_continue), null, accent = true, tag = "menuStart") { a.start(g) })
-            add(SheetAction("↺", stringResource(R.string.act_from_sav), stringResource(R.string.act_from_sav_desc), tag = "menuFromSav") { a.startFromSav(g) })
+            val skip = if (fc && !saves.hasBatteryRam) R.string.fc_skip_resume else R.string.act_from_sav
+            add(SheetAction("↺", stringResource(skip), stringResource(R.string.act_from_sav_desc), tag = "menuFromSav") { a.startFromSav(g) })
         } else {
             add(SheetAction("▶", stringResource(R.string.act_start), null, accent = true, tag = "menuStart") { a.start(g) })
         }
@@ -108,9 +112,16 @@ fun GameMenuSheet(g: Game, now: Long, a: GameMenuActions, onDismiss: () -> Unit,
         if (isGba) add(SheetAction("▣", stringResource(R.string.act_gba_save_type), null, divider = true, tag = "menuGbaType") { a.gbaType(g) })
         val n = saves?.states ?: 0
         add(SheetAction("◫", stringResource(R.string.act_states), if (n > 0) stringResource(R.string.act_states_n, n) else stringResource(R.string.act_states_none), divider = !isGba, tag = "menuStates") { a.states(g) })
-        add(SheetAction("▤", stringResource(R.string.act_save_manage), null, tag = "menuSaves") { a.saves(g) })
-        add(SheetAction("⇣", stringResource(R.string.act_sav_import), stringResource(R.string.act_sav_import_desc), tag = "menuImportSav") { a.importSav(g) })
-        add(SheetAction("✦", stringResource(R.string.act_cheats), null) { a.pending(R.string.act_wait_cheats) })
+        if (!fc || saves?.hasBatteryRam == true || saves?.hasSaves == true) {
+            add(SheetAction("▤", stringResource(R.string.act_save_manage), null, tag = "menuSaves") { a.saves(g) })
+        }
+        if (g.isDemo) {
+            add(SheetAction("⇣", stringResource(R.string.act_sav_import), stringResource(R.string.act_sav_import_desc), tag = "menuImportSav") { a.importSav(g) })
+        } else {
+            add(SheetAction("⇣", stringResource(xyz.goosegba.arc.feature.saves.R.string.mg_import),
+                stringResource(xyz.goosegba.arc.feature.saves.R.string.mg_scope), tag = "menuImportSav") { a.importSav(g) })
+        }
+        add(SheetAction("", stringResource(R.string.act_cheats), if (fc) "Game Genie / RAW" else null, iconContent = { CheatIcon() }) { a.pending(R.string.act_wait_cheats) })
         add(SheetAction("⏱", stringResource(R.string.act_play_history), null, divider = true, tag = "menuPlayHistory") { a.playHistory(g) })
         add(SheetAction("✐", stringResource(R.string.act_notes), null, tag = "menuNotes") { a.notes(g) })
         add(SheetAction("▨", stringResource(R.string.act_shots), null, tag = "menuShots") { a.shots(g) })
@@ -134,27 +145,35 @@ fun GameMenuSheet(g: Game, now: Long, a: GameMenuActions, onDismiss: () -> Unit,
         if (saves?.hasSaves == true) add(SheetAction("⊘", stringResource(R.string.act_clear), null, danger = true, tag = "menuClearSaves") { a.clearSaves(g) })
         if (!g.isDemo && g.source != null) add(SheetAction("⌫", stringResource(R.string.act_rom_delete), stringResource(R.string.act_rom_delete_desc), danger = true, tag = "menuRomDelete") { a.deleteRom(g) })
     }
-    val sub = listOfNotNull(g.platform.shortName, /* D-133 UI-D17: no raw game code */ sizeLabel(g.sizeBytes), relative(g.lastPlayedAtMillis, now)).joinToString(" · ") +
+    val board = saves?.fcBoard?.let {
+        listOf(if (it.nes2) "NES 2.0" else "iNES", "Mapper " + it.mapper + if (it.submapper == 0) "" else "." + it.submapper,
+            if (it.pal) "PAL" else "NTSC").joinToString(" · ")
+    }
+    val sub = listOfNotNull(if (fc) "FC / NES" else g.platform.shortName, sizeLabel(g.sizeBytes), relative(g.lastPlayedAtMillis, now)).joinToString(" · ") +
+        (board?.let { "\n$it" } ?: "") +
         (if (romMissing) "\n" + stringResource(R.string.rom_missing_note) else "")
     GaBottomSheet(g.title, sub, actions, onDismiss, tag = "gameMenu")
 }
 
-private val importExtensions = (RomIdentify.gameExtensions + RomIdentify.archiveExtensions).joinToString(" ") { ".$it" }
-
 @Composable
-internal fun supportedFormats() = stringResource(R.string.lib_formats, importExtensions)
+internal fun supportedFormats(fcEnabled: Boolean): String {
+    val extensions = RomIdentify.gameExtensions(fcEnabled) + RomIdentify.archiveExtensions
+    return stringResource(R.string.lib_formats, extensions.joinToString(" ") { ".$it" })
+}
 
 /** Import panel (S03-01). */
 @Composable
-fun ImportSheet(onFiles: () -> Unit, onFolder: () -> Unit, onDismiss: () -> Unit) {
+fun ImportSheet(fcEnabled: Boolean, onFiles: () -> Unit, onFolder: () -> Unit, onDismiss: () -> Unit) {
     GaBottomSheet(
-        stringResource(R.string.imp_title), supportedFormats(),
+        stringResource(R.string.imp_title), supportedFormats(fcEnabled),
         listOf(
             SheetAction("＋", stringResource(R.string.imp_files), null, tag = "impFiles", onClick = onFiles),
             SheetAction("▤", stringResource(R.string.imp_folder), stringResource(R.string.imp_folder_desc), tag = "impFolder", onClick = onFolder),
         ),
         onDismiss, tag = "importSheet",
-    )
+    ) {
+        if (fcEnabled) Text(stringResource(R.string.lib_fc_scope), fontSize = 12.sp, lineHeight = 17.sp, color = GaColors.Muted)
+    }
 }
 
 /** Sort panel (S02-14): the current choice carries a ✓. */

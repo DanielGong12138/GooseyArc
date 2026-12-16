@@ -1,0 +1,75 @@
+GooseyArc · 英译中离线语言包署名与修改说明
+GooseyArc · Offline English-to-Chinese pack attribution and modifications
+
+GooseyArc-en-zh.zip
+SHA-256  7e3881f2a6f21475eb57ce3d8b678ef3d45db266666b97246c5178104e262ad8
+
+原始模型 / Original model
+
+OPUS-MT · eng-zho · opus-2020-07-17
+Helsinki-NLP · Language Technology Research Group, University of Helsinki
+赫尔辛基大学语言技术研究组
+
+https://github.com/Helsinki-NLP/Tatoeba-Challenge/tree/820e2b5a9171705c495f4373e09a76ee9ecb3ba7/models/eng-zho
+https://object.pouta.csc.fi/Tatoeba-MT-models/eng-zho/opus-2020-07-17.zip
+
+原始 Tatoeba-MT 模型包随附知识共享署名 4.0 国际许可协议（CC BY 4.0）。
+协议允许在遵守其条件下分享、改编和商业使用。请保留原作者署名、来源、
+许可和免责声明，注明已有修改和你所作的后续修改。不得对受该协议许可的
+材料施加妨碍接收者行使许可权利的附加条件或有效技术措施。
+
+The original Tatoeba-MT model archive includes the Creative Commons
+Attribution 4.0 International license (CC BY 4.0). Sharing, adaptation
+and commercial use are permitted under its terms. Retain the credits,
+source, license and disclaimer, identify earlier changes and indicate
+any further modifications. Do not impose additional terms or effective
+technological measures that restrict recipients' exercise of the
+licensed rights in the CC BY material.
+
+许可与免责声明 / License and disclaimer
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/4.0/legalcode.en
+
+本语言包的转换来源 / Source used for conversion
+
+Helsinki-NLP/opus-mt-en-zh
+https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/tree/408d9bc410a388e1d9aef112a2daba955b945255
+
+该版本的 Hugging Face 模型卡标注 Apache License 2.0，且将上述 Tatoeba-MT
+文件列为原始权重。这里分别保留两处来源的许可信息。原始模型的署名和
+许可继续适用。语言包内的 LICENSE.txt 和 NOTICE.txt 载有 Apache 2.0
+全文和转换说明。
+
+The Hugging Face model card at this revision identifies Apache License
+2.0 and links to the Tatoeba-MT archive above for the original weights.
+Both source declarations are preserved here. The attribution and license
+for the original material remain in place. LICENSE.txt and NOTICE.txt
+in this language pack contain the Apache 2.0 terms and conversion notice.
+
+https://www.apache.org/licenses/LICENSE-2.0
+
+Little Goosey 的修改 / Changes by Little Goosey · 2026-12-15
+
+translation/en-zh/weights-opus.gam
+为本地推理将模型矩阵按行量化为有符号 8 位整数，每行使用 32 位浮点缩放系数。
+共享嵌入和相同的位置表各仅保留一份。
+Quantized model matrices to signed int8 with per-row float32 scales
+for local inference. Deduplicated tied embeddings and identical
+positional tables.
+
+translation/en-zh/tokens.gam
+将分词器数据另行导出为 GooseyArc 使用的词表文件。
+Exported tokenizer tables to a separate file for GooseyArc.
+
+Little Goosey 按 Apache 2.0 提供其对上述文件所作的修改。转换脚本见
+GooseyArc 源码中的 tools/translation。译文可能与原模型不同。
+Little Goosey provides its own changes to these files under Apache 2.0.
+The conversion scripts are in tools/translation in the GooseyArc source
+tree. Translation results may differ from the original model.
+
+在适用法律允许的范围内，相关材料按各自许可所载的免责条款提供。
+署名不表示原作者、Helsinki-NLP 或赫尔辛基大学认可或赞助 GooseyArc。
+The materials are subject to the warranty disclaimers and limitations
+of liability in their respective licenses to the extent allowed by law.
+These credits imply no endorsement or sponsorship of GooseyArc by the
+original authors, Helsinki-NLP or the University of Helsinki.

@@ -9,8 +9,9 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from candidate import CORES, ROOT, notices
+from candidate import CORES, PRODUCTION_CORES, ROOT, notices
 from compliance_lib import load_artifacts
+import make_source_pack as pack
 from repro.artifacts import check_model_bom, is_model_path, model_components, sha as file_sha, stream_digest
 
 ABI = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40), "x86_64": (2, 62)}
@@ -40,13 +41,14 @@ def reference(profile, abi, lib):
 
 def inspect(z, profile, lookup=reference, *, model_records=None):
     production = profile in ("webProduction", "playProduction")
-    cores = CORES["dual" if production else profile]
+    cores = PRODUCTION_CORES if production else CORES[profile]
     names = z.namelist()
     require(len(names) == len(set(names)), "duplicate ZIP entry")
+    require(not any(n.lower().endswith(".nes") for n in names), "unexpected FC cartridge image")
     libs = ANDROIDX | {"libga_runtime.so"} | {"libga_" + c + ".so" for c in cores}
     expected = {"lib/" + a + "/" + f for a in ABI for f in libs}
     require({n for n in names if n.endswith(".so")} == expected, "unexpected native set")
-    assets = {"assets/notices/" + k: v for k, v in notices("playProduction" if production else profile).items()}
+    assets = {"assets/notices/" + k: v for k, v in notices(profile).items()}
     require({n for n in names if n.startswith("assets/notices/") and not n.endswith("/")} == set(assets),
             "notice set mismatch")
     for n, data in assets.items():
@@ -84,7 +86,7 @@ def inspect(z, profile, lookup=reference, *, model_records=None):
 
 def bom(profile, apk, graph, *, verified_manifest=None):
     production = profile in ("playProduction","webProduction")
-    cores = CORES["dual" if production else profile]
+    cores = PRODUCTION_CORES if production else CORES[profile]
     variant = profile if production else "web" + profile.capitalize()
     rows = graph.read_text(encoding="utf8").splitlines()
     require({r for r in rows if r.startswith(":cores:")} == {":cores:" + c for c in cores},
@@ -93,7 +95,7 @@ def bom(profile, apk, graph, *, verified_manifest=None):
     models = []
     with zipfile.ZipFile(apk) as z:
         native = inspect(z, profile, model_records=models)
-    inventory = json.loads(notices("playProduction" if production else profile)["inventory.json"])["components"]
+    inventory = json.loads(notices(profile)["inventory.json"])["components"]
     ids = {c["id"] for c in inventory}
     doc = json.loads((ROOT / "compliance/sbom.cdx.json").read_bytes())
     def owner(c):
@@ -102,11 +104,13 @@ def bom(profile, apk, graph, *, verified_manifest=None):
     for c in components:
         c["scope"] = "required"
     for core in cores:
-        require("core-" + core in {owner(c) for c in components}, "core missing from SBOM")
+        require(("core-binjnes" if core == "fc" else "core-" + core) in {owner(c) for c in components}, "core missing from SBOM")
     for name, digest in sorted(native.items()):
         lib = Path(name).name
         group = "androidx" if lib in ANDROIDX else "gooseyarc" if lib == "libga_runtime.so" else lib[6:-3]
         refs = [c["id"] for c in inventory if c["id"] in (group, "core-" + group) or c["id"].startswith(group + "-")]
+        if group == "fc":
+            refs.append("core-binjnes")
         components.append({"type": "file", "bom-ref": name, "name": name,
                            "hashes": [{"alg": "SHA-256", "content": digest}],
                            "properties": [{"name": "gooseyarc:owners", "value": ",".join(refs)}]})
@@ -120,9 +124,9 @@ def bom(profile, apk, graph, *, verified_manifest=None):
     meta.pop("timestamp", None)
     meta["component"]["hashes"] = [{"alg": "SHA-256", "content": digest}]
     if production:
-        expected = ("1.0.5","6") if profile == "webProduction" else ("1.0.0", None)
+        expected = pack.production_version((ROOT / "release-config/channels.properties").read_text("ascii"), profile)
         require(verified_manifest and verified_manifest["versionName"] == expected[0] and
-                (expected[1] is None or str(verified_manifest["versionCode"]) == expected[1]) and
+                str(verified_manifest["versionCode"]) == expected[1] and
                 verified_manifest["package"] == "com.gooseyarc.emulator", "production manifest required")
         meta["component"]["version"] = verified_manifest["versionName"]
     else:

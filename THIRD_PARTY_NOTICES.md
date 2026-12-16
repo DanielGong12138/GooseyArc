@@ -11,8 +11,8 @@ This package also contains the third-party components below. Full licence texts 
 and inside the app (Settings → App → Open-source licences, and About GooseyArc → Third-party open-source licences).
 Master inventory with audit status and per-component obligations: `compliance/components.json`;
 SBOM: `compliance/sbom.cdx.json` (CycloneDX 1.5); exact Maven artifacts: `compliance/runtime-artifacts.txt`.
-See [build instructions](README.md) and [file digests](SHA256SUMS.txt) for this development snapshot.
-Core notices updated 2026-12-14.
+See [build instructions](README.md) and [file digests](SHA256SUMS.txt).
+Core notices updated 2026-12-16.
 
 ## Release packages (APK / AAB delivered to users)
 
@@ -49,7 +49,7 @@ notice, Copyright (c) 2013-2016 Jeffrey Pfau.
 
 | Component | Version | Licence | Copyright | Project |
 |---|---|---|---|---|
-| mGBA (GooseyArc removed a Windows-only macro on 2026-12-14, see `third_party/mgba/UPSTREAM.md`) | 0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2) | MPL-2.0 | Copyright (c) 2013-2022 Jeffrey Pfau and contributors | https://github.com/mgba-emu/mgba |
+| mGBA (GooseyArc removed a Windows-only macro on 2026-12-14, extended linear ROM addressing on 2026-12-15, then added ROM allocation checks, narrowed the EEPROM port for large linear images and fixed short Matrix page reads on 2026-12-16. See `third_party/mgba/UPSTREAM.md`.) | 0.10.5 (26b7884bc25a5933960f3cdcd98bac1ae14d42e2) | MPL-2.0 | Copyright (c) 2013-2022 Jeffrey Pfau and contributors | https://github.com/mgba-emu/mgba |
 | blip_buf (in mGBA) | 1.1.0 | LGPL-2.1-or-later | Copyright (C) 2003-2009 Shay Green | https://code.google.com/archive/p/blip-buf |
 | inih (in mGBA) | as bundled in mGBA 0.10.5 | BSD-3-Clause | Copyright (c) 2009, Ben Hoyt (LICENSE.txt), Copyright (C) 2009-2020, Ben Hoyt (ini.c and ini.h) | https://github.com/benhoyt/inih |
 | CRC-32 table (in mGBA `src/util/crc32.c`) | as bundled | LicenseRef-Gary-Brown-CRC32 ("use ... as desired without restriction") | Copyright (C) 1986 Gary S. Brown | — |
@@ -116,3 +116,33 @@ Copyright (c) 2025 Wicus van der Linden
 
 The Flash read and write routines in melonDS GBACart.cpp refer to [DeSmuME slot2_gbagame.cpp](https://github.com/TASEmulators/desmume/blob/11cf901336d77574e0f2c3482e130e05fa5f03e4/desmume/src/addons/slot2_gbagame.cpp).
 Copyright (C) 2009 CrazyMax and Copyright (C) 2009-2016 DeSmuME team. GPL-2.0-or-later, used here under [GPL version 3](LICENSE). The upstream attribution remains intact.
+
+## binjnes · FC / NES
+
+[Source revision](https://github.com/binji/binjnes/tree/e2f5871a28ff189daa82b70be9324a42e2aaf9fd) · [modified files](third_party/binjnes/CHANGES.md) · [MIT licence text](licenses/MIT-binjnes.txt)
+
+Source headers include Copyright (C) 2017 Ben Smith, Copyright (C) 2018 Ben Smith and Copyright (C) 2021 Ben Smith.
+
+Copyright 2021 Ben Smith
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+## Optional English to Chinese language data
+
+The optional local development pack uses derived weights and tokenizer data from [Helsinki-NLP/opus-mt-en-zh](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/tree/408d9bc410a388e1d9aef112a2daba955b945255). Its [modification notice](tools/translation/OPUS-NOTICE.txt) and the [Apache License 2.0](licenses/Apache-2.0.txt) are included in the pack. The model and its training and evaluation datasets are not included in this repository.

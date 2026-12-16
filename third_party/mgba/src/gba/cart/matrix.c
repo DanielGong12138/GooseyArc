@@ -33,8 +33,20 @@ static void _remapMatrix(struct GBA* gba) {
 		gba->memory.matrix.mappings[(start + i) & MAPPING_MASK] = gba->memory.matrix.paddr + (i << 9);
 	}
 
-	gba->romVf->seek(gba->romVf, gba->memory.matrix.paddr, SEEK_SET);
-	gba->romVf->read(gba->romVf, &gba->memory.rom[gba->memory.matrix.vaddr >> 2], gba->memory.matrix.size);
+	// GooseyArc: a trimmed final block must not inherit data from the
+	// previous page. A failed seek leaves a memory VFile at its old cursor.
+	uint8_t* dest = (uint8_t*) gba->memory.rom + gba->memory.matrix.vaddr;
+	size_t length = gba->memory.matrix.size;
+	ssize_t count = 0;
+	if (gba->romVf->seek(gba->romVf, gba->memory.matrix.paddr, SEEK_SET) == (off_t) gba->memory.matrix.paddr) {
+		count = gba->romVf->read(gba->romVf, dest, length);
+		if (count < 0) {
+			count = 0;
+		}
+	}
+	if ((size_t) count < length) {
+		memset(dest + count, 0xFF, length - count);
+	}
 }
 
 void GBAMatrixReset(struct GBA* gba) {

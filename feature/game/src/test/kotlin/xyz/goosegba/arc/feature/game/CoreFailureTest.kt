@@ -38,6 +38,98 @@ class CoreFailureTest {
 
     @get:Rule val files = TemporaryFolder()
 
+    @Test fun fcLoadsBatteryOnlyAndNeverRequestsSnapshots() = runBlocking {
+        for (battery in listOf(false, true)) {
+            val runtime = GameRuntime(CoreRegistry.FC)
+            val data = GameDataStore(files.newFolder(), "a".repeat(64))
+            val game = GameSession(runtime, data, "test", Platform.FC, null, false)
+            val info = CoreInfo("fc", "binjnes", "test", "MIT", setOf(CoreCapability.SAVE_RAM), false)
+            val image = if (battery) ByteArray(8192) { it.toByte() } else null
+            var loaded: ByteArray? = null
+            try {
+                if (image != null) assertTrue(data.importSav(image, "fc"))
+                game.prepare("fc")
+                runtime.bindLoaded(core { method, args ->
+                    when (method) {
+                        "getInfo" -> info
+                        "loadSaveRam" -> { loaded = args!![0] as ByteArray; CoreResult.OK }
+                        "saveRam" -> image
+                        else -> error(method)
+                    }
+                })
+                assertEquals(battery, game.hasBatteryRam)
+                assertEquals(image?.size, data.sav.reportedSize())
+                assertArrayEquals(image, loaded)
+                assertFalse(game.canSaveStates)
+                assertEquals(SaveEvent.Unsupported, game.checkLoad(0))
+                assertNull(game.cheatKind)
+            } finally {
+                game.close()
+                runtime.close()
+            }
+        }
+    }
+
+    @Test fun fcCanResumeWithoutBatteryAndProtectsBatteryOnStateLoads() = runBlocking {
+        for (battery in listOf(false, true)) {
+            val runtime = GameRuntime(CoreRegistry.FC)
+            val data = GameDataStore(files.newFolder(), "b".repeat(64))
+            val game = GameSession(runtime, data, "test", Platform.FC, null, false)
+            val info = CoreInfo("fc", "binjnes", "test", "MIT", setOf(CoreCapability.SAVE_RAM,
+                CoreCapability.SAVESTATE, CoreCapability.CHEATS, CoreCapability.MEMORY_READ), false)
+            val image = if (battery) ByteArray(8192) else null
+            try {
+                game.prepare("fc")
+                runtime.bindLoaded(core { method, _ ->
+                    when (method) {
+                        "getInfo" -> info
+                        "saveRam" -> image
+                        "saveState" -> null
+                        "clearCheats" -> CoreResult.OK
+                        else -> error(method)
+                    }
+                })
+                assertEquals(battery, game.statesCarrySav)
+                assertTrue(game.canSaveStates)
+                assertEquals(xyz.goosegba.arc.core.gamedata.CheatLines.Kind.FC_GAME_GENIE, game.cheatKind)
+            } finally {
+                game.close()
+                runtime.close()
+            }
+        }
+    }
+
+    @Test fun refusedFcBatteryStopsBeforeAnyFrameOrWriteAndPreservesTheFile() = runBlocking {
+        for (size in listOf(0, 8191, 8192, 8193)) {
+            val runtime = GameRuntime(CoreRegistry.FC)
+            val data = GameDataStore(files.newFolder(), "c".repeat(64))
+            val game = GameSession(runtime, data, "test", Platform.FC, null, false)
+            val info = CoreInfo("fc", "binjnes", "test", "MIT", setOf(CoreCapability.SAVE_RAM), false)
+            // A previously stored file is either damaged or belongs to a cart without a battery.
+            val original = ByteArray(size) { (it * 17).toByte() }
+            val result = if (size == 8192) CoreResult.UNSUPPORTED else CoreResult.INVALID
+            try {
+                data.prepareSavForCore("fc")
+                data.sav.write(original)
+                game.prepare("fc")
+                val session = runtime.bindLoaded(core { method, args ->
+                    when (method) {
+                        "getInfo" -> info
+                        "loadSaveRam" -> { assertArrayEquals(original, args!![0] as ByteArray); result }
+                        else -> error(method)
+                    }
+                })
+                assertEquals(RuntimeState.Failed(result), runtime.state.value)
+                assertFalse(runtime.runFrames(session, 1))
+                assertFalse(game.flushSav())
+                assertArrayEquals(original, data.sav.read())
+            } finally {
+                game.close()
+                runtime.close()
+            }
+        }
+    }
+
     @Test fun explicitLeaveRequiresSuccessfulFlushAndCanRetryWithoutLosingTheSav() = runBlocking {
         val rt = runtime()
         val data = GameDataStore(files.newFolder(), "f".repeat(64))

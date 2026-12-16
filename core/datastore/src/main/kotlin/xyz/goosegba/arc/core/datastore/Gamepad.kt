@@ -20,10 +20,11 @@ enum class PadFunction(val game: Boolean) {
     QUICK_SAVE(false), QUICK_LOAD(false), HOLD_FAST(false), TOGGLE_FAST(false), MENU(false),
     X(true), Y(true),
     /** Reset Game (D-103): bindable, never bound by default; same anti-mis-touch check and confirmation as every entry. */
-    RESET(false);
+    RESET(false),
+    HOLD_SLOW(false), TOGGLE_SLOW(false), NORMAL_SPEED(false), STEP_FRAME(false);
 
     companion object {
-        val bindable = entries.take(15) + RESET + X + Y
+        val bindable = entries.take(15) + RESET + X + Y + HOLD_SLOW + TOGGLE_SLOW + NORMAL_SPEED + STEP_FRAME
     }
 }
 
@@ -107,19 +108,48 @@ object GamepadMapping {
  * Pressed state per device, merged (INPUT_SPEC §6.3): several controllers at once; a removed or changed
  * device releases all of its keys at once.
  */
-class GamepadState {
+class GamepadState(private val fcPorts: Boolean = false) {
     private val keys = HashMap<Int, MutableMap<Int, PadFunction>>()
     private val axes = HashMap<Int, Set<PadFunction>>()
+    private val ports = arrayOfNulls<Int>(2)
+
+    /** Claim a port only on real game input. A pause releases keys but must not swap players. */
+    private fun claim(device: Int) {
+        if (!fcPorts || device in ports) return
+        val free = ports.indexOf(null)
+        if (free >= 0) ports[free] = device
+    }
 
     fun key(device: Int, f: PadFunction, down: Boolean, code: Int = f.ordinal) {
         // Two physical keys on one device can both map to A. Release only the key that went up.
+        if (down && f.game && f != PadFunction.L && f != PadFunction.R && f != PadFunction.X && f != PadFunction.Y) claim(device)
         if (down) keys.getOrPut(device) { HashMap() }[code] = f
         else keys[device]?.remove(code)
     }
-    fun axes(device: Int, dirs: Set<PadFunction>) { axes[device] = dirs }
-    fun release(device: Int) { keys.remove(device); axes.remove(device) }
+    fun axes(device: Int, dirs: Set<PadFunction>) {
+        if (dirs.isNotEmpty()) claim(device)
+        axes[device] = dirs
+    }
+    fun release(device: Int, keepPort: Boolean = false) {
+        keys.remove(device); axes.remove(device)
+        // A capability refresh invalidates held input, not the FC player's assignment.
+        if (keepPort) return
+        val i = ports.indexOf(device)
+        if (i >= 0) ports[i] = null
+    }
     fun releaseAll() { keys.clear(); axes.clear() }
     fun held(): Set<PadFunction> = (keys.values.flatMap { it.values } + axes.values.flatten()).toSet()
+    fun buttons(bits: (PadFunction) -> Int): Int {
+        if (!fcPorts) return held().fold(0) { acc, f -> acc or bits(f) }
+        fun port(i: Int): Int {
+            val id = ports[i] ?: return 0
+            var mask = 0
+            keys[id]?.values?.forEach { mask = mask or bits(it) }
+            axes[id]?.forEach { mask = mask or bits(it) }
+            return mask and 0xff
+        }
+        return port(0) or (port(1) shl 16)
+    }
     fun devices(): Set<Int> = keys.keys + axes.keys
 }
 
@@ -130,8 +160,8 @@ object GamepadHub {
     @Volatile var motion: ((MotionEvent) -> Boolean)? = null
     /** Binding dialog: receives the next key from a real device; returns true to consume. */
     @Volatile var binder: ((KeyEvent) -> Boolean)? = null
-    /** Called with a device id when it is removed or changes. */
-    @Volatile var deviceGone: ((Int) -> Unit)? = null
+    /** Release this device's keys. Keep its FC port only on a still-connected controller refresh. */
+    @Volatile var deviceGone: ((device: Int, keepPort: Boolean) -> Unit)? = null
     /** E6-B: the controller test page, while open (outside a game): sees every controller event first. */
     @Volatile var testerKey: ((KeyEvent) -> Boolean)? = null
     @Volatile var testerMotion: ((MotionEvent) -> Boolean)? = null
@@ -143,7 +173,7 @@ object GamepadHub {
         return game?.invoke(e) == true
     }
     fun onMotion(e: MotionEvent): Boolean { testerMotion?.let { if (it(e)) return true }; return motion?.invoke(e) == true }
-    fun onDeviceGone(id: Int) { testerGone?.invoke(id); deviceGone?.invoke(id) }
+    fun onDeviceGone(id: Int, keepPort: Boolean = false) { testerGone?.invoke(id); deviceGone?.invoke(id, keepPort) }
 
     /**
      * E3-D: physical controllers connected now (ids), kept by MainActivity from the input-device callbacks on the main

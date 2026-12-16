@@ -428,6 +428,16 @@ class GameDataTest {
         assertEquals("多行\n测试", c.name); assertEquals("02000000:01\n02000004:02", c.code); assertFalse(c.enabled)
     }
 
+    @Test fun cheatFormatSurvivesEditDisableAndReopen() {
+        val initial = Cheat("填充", "GBA_CB", "42000010 0001\n00010003 0008", true)
+        store().cheats.add(initial)
+        val edited = store().cheats.list().single().copy(name = "修改后", enabled = false)
+        store().cheats.save(listOf(edited))
+        val restored = store().cheats.list().single()
+        assertEquals(initial.copy(name = "修改后", enabled = false), restored)
+        assertEquals(CheatLines.Kind.GBA_CB, CheatLines.storedKind(CheatLines.Kind.GBA_AUTO, restored))
+    }
+
     @Test fun prefs_resumeAndSavSize() {
         val s = store()
         assertNull(s.prefs[PrefsStore.FILTER])

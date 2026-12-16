@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -145,6 +147,59 @@ fun NdsSingleTag(r: ScreenRect, bottomShown: Boolean) {
     )
 }
 
+// Keep edits transient until the last finger lifts normally. The platform
+// delivers cancellation as consumed releases, or cancels the coroutine if
+// the window, layout or input node changed during this gesture.
+internal suspend fun AwaitPointerEventScope.trackNdsEdit(
+    down: PointerInputChange, initial: ScreenRect, resizing: Boolean, viewW: Float, viewH: Float,
+    clamp: (NormScreen) -> NormScreen, preview: (ScreenRect) -> Unit, save: (NormScreen) -> Unit,
+) {
+    down.consume()
+    var last = down.position
+    var current = initial
+    var pinch: Pair<Float, Float>? = null
+    var committed = false
+    try {
+        while (true) {
+            val changes = awaitPointerEvent().changes
+            if (changes.any { it.previousPressed && !it.pressed && it.isConsumed }) return
+            val pressed = changes.filter { it.pressed }
+            if (pressed.isEmpty()) {
+                if (current != initial && changes.any { it.previousPressed }) {
+                    save(NdsScreens.toNorm(current, viewW, viewH))
+                    committed = true
+                }
+                return
+            }
+            val r = current
+            val norm = if (pressed.size >= 2 || pinch != null) {
+                // After a pinch the remaining finger waits for a new gesture.
+                changes.forEach { it.consume() }
+                if (pressed.size < 2) continue
+                val distance = (pressed[0].position - pressed[1].position).getDistance()
+                val start = pinch ?: (distance to r.width).also { pinch = it }
+                if (start.first <= 1f || distance == start.first && current == initial) continue
+                NormScreen(r.cx / viewW, r.cy / viewH, start.second * distance / start.first / viewW)
+            } else {
+                val c = pressed.firstOrNull { it.id == down.id } ?: return
+                c.consume()
+                if (c.position == last) continue
+                val delta = c.position - last
+                last = c.position
+                if (resizing) {
+                    val w = max(c.position.x - r.left, (c.position.y - r.top) * 4f / 3f)
+                    val cw = w.coerceIn(NdsScreens.MIN_W * viewW, NdsScreens.MAX_W * viewW)
+                    NormScreen((r.left + cw / 2f) / viewW, (r.top + cw * 3f / 8f) / viewH, cw / viewW)
+                } else NormScreen((r.cx + delta.x) / viewW, (r.cy + delta.y) / viewH, r.width / viewW)
+            }
+            current = NdsScreens.fromNorm(clamp(norm), viewW, viewH)
+            preview(current)
+        }
+    } finally {
+        if (!committed && current != initial) preview(initial)
+    }
+}
+
 /**
  * "调整双屏" (F-NDS-03, S08-13 / S08-14, A-20): each visible screen becomes a light-grey block with a
  * "上屏 · 49%" tag and a purple corner handle; drag a block to move it, drag the handle to resize
@@ -171,12 +226,12 @@ fun NdsAdjustOverlay(
     subOf: NdsScreen? = null,
 ) {
     val d = LocalDensity.current.density
-    var live by remember(rects) { mutableStateOf(rects) }
+    var live by remember(rects, viewW, viewH) { mutableStateOf(rects) }
     val change by rememberUpdatedState(onChange)
     val handle = 25.6f * d // S08-14: 67 px
     Box(Modifier.fillMaxSize().testTag("ndsAdjust")) {
         Canvas(
-            Modifier.fillMaxSize().pointerInput(rects, viewW, viewH) {
+            Modifier.fillMaxSize().pointerInput(rects, viewW, viewH, order, handle) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val p = down.position
@@ -190,43 +245,12 @@ fun NdsAdjustOverlay(
                     }
                     if (target == null) for (s in hitOrder) { val r = live[s] ?: continue; if (r.contains(p.x, p.y)) { target = s; break } }
                     val s = target ?: return@awaitEachGesture
-                    down.consume()
-                    var last = p
-                    // E4-E: two fingers resize the screen the first finger is on, around its centre (4:3 kept, same
-                    // limits); once a pinch began, the remaining finger does nothing until every finger is up.
-                    var pinch: Pair<Float, Float>? = null
-                    while (true) {
-                        val ev = awaitPointerEvent()
-                        val pressed = ev.changes.filter { it.pressed }
-                        if (pressed.isEmpty()) break
-                        if (pressed.size >= 2 || pinch != null) {
-                            val r = live[s] ?: break
-                            if (pressed.size >= 2) {
-                                val dist = (pressed[0].position - pressed[1].position).getDistance()
-                                val p0 = pinch ?: (dist to r.width).also { pinch = it }
-                                if (p0.first > 1f) {
-                                    val n = clampOf(s, NormScreen(r.cx / viewW, r.cy / viewH, p0.second * dist / p0.first / viewW))
-                                    live = live + (s to NdsScreens.fromNorm(n, viewW, viewH))
-                                }
-                            }
-                            ev.changes.forEach { it.consume() }
-                            continue
-                        }
-                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!c.pressed) break
-                        val r = live[s] ?: break
-                        val dx = c.position.x - last.x
-                        val dy = c.position.y - last.y
-                        last = c.position
-                        val n = if (resizing) {
-                            val w = max(c.position.x - r.left, (c.position.y - r.top) * 4f / 3f)
-                            val cw = w.coerceIn(NdsScreens.MIN_W * viewW, NdsScreens.MAX_W * viewW)
-                            clampOf(s, NormScreen((r.left + cw / 2f) / viewW, (r.top + cw * 3f / 8f) / viewH, cw / viewW))
-                        } else clampOf(s, NormScreen((r.cx + dx) / viewW, (r.cy + dy) / viewH, r.width / viewW))
-                        live = live + (s to NdsScreens.fromNorm(n, viewW, viewH))
-                        c.consume()
-                    }
-                    live[s]?.let { change(s, NdsScreens.toNorm(it, viewW, viewH)) }
+                    val initial = live[s] ?: return@awaitEachGesture
+                    trackNdsEdit(down, initial, resizing, viewW, viewH,
+                        clamp = { clampOf(s, it) },
+                        preview = { live = live + (s to it) },
+                        save = { change(s, it) },
+                    )
                 }
             },
         ) {

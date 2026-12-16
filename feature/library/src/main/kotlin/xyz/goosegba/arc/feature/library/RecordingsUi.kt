@@ -120,7 +120,7 @@ fun RecordingsScreen(games: List<Game>, onBack: () -> Unit) {
             hint = if (ok) exportDone else failedExport
         }
     }
-    val present = listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS).filter { p -> all.any { runCatching { Platform.valueOf(it.platform).filterGroup }.getOrNull() == p } }
+    val present = Platform.libraryGroups.filter { p -> all.any { runCatching { Platform.valueOf(it.platform).filterGroup }.getOrNull() == p } }
     val shown = all.filter { platform == null || runCatching { Platform.valueOf(it.platform).filterGroup }.getOrNull() == platform }
     Box(Modifier.fillMaxSize().background(GaColors.Bg).windowInsetsPadding(WindowInsets.safeDrawing).testTag("recScreen"), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

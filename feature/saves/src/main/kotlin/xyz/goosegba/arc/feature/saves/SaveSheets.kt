@@ -403,7 +403,10 @@ fun SlotListSheet(t: SaveTarget, onPlaySlot: (Int) -> Unit, onDismiss: () -> Uni
                     is StateDecode.Invalid -> hint = "$invalidPrefix${problems[d.problem]}"
                     is StateDecode.Ok -> when {
                         d.file.header.contentId != t.contentId -> hint = otherGameFmt.format(d.file.header.gameTitle, t.title)
-                        slots.getOrNull(importSlot)?.state != null -> confirm = Confirm.ImportSlot(importSlot, bytes)
+                        t.romSource != null && !xyz.goosegba.arc.core.gamedata.SaveRecognition.compatibleSnapshot(
+                            d.file, t.contentId, t.platform, xyz.goosegba.arc.core.data.backup.BackupHub.currentInstallCore(t.platform)
+                        ) -> hint = ctx.getString(xyz.goosegba.arc.feature.saves.R.string.mg_core)
+                        slots.getOrNull(importSlot)?.let { it.state != null || it.problem != null } != false -> confirm = Confirm.ImportSlot(importSlot, bytes)
                         else -> doImport(t, importSlot, bytes, msg, otherGameFmt, invalidPrefix, problems) { h, loadAsk -> hint = h; version++; if (loadAsk) confirm = Confirm.LoadAfterImport(importSlot) }
                     }
                 }
@@ -502,8 +505,11 @@ fun SavImportFlow(t: SaveTarget, onImported: () -> Unit, onDone: (String?) -> Un
                         ?: return@io2 null
                     val nds = t.platform.filterGroup == Platform.NDS
                     val size = t.data.importSavSize(owner, nds)
-                    val result = if (nds) SavRules.importNdsBytes(bytes, size)
-                        else SavRules.importBytes(bytes, size ?: defaultSavSize(t.platform))
+                    val result = when {
+                        t.platform == Platform.FC -> SavRules.importFcBytes(bytes, size.takeIf { owner == "fc" })
+                        nds -> SavRules.importNdsBytes(bytes, size)
+                        else -> SavRules.importBytes(bytes, size ?: defaultSavSize(t.platform))
+                    }
                     result to owner
                 } catch (_: java.io.IOException) {
                     null

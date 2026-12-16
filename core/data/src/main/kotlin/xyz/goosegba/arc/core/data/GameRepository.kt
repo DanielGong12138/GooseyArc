@@ -56,6 +56,7 @@ class GameRepository(
      */
     suspend fun removeFromLibrary(ids: Collection<String>) {
         val entities: List<GameEntity> = dao.games(ids.toList())
+        importer?.rememberBeforeRemoval(entities)
         // Mark first: automatic rescans of remembered folders must not bring these games back.
         ids.forEach { id -> editPrefs(id) { it.copy(removedByUser = true) } }
         dao.removeAll(ids.toList())

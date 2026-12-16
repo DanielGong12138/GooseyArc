@@ -1,8 +1,14 @@
-# GooseyArc 1.0.5 · Android website edition
+# GooseyArc 1.0.6 · Android website edition
 
 Copyright © 2026 Little Goosey
 
-**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 6
+**官网版 · Website APK** · com.gooseyarc.emulator · versionCode 7
+
+## 1.0.6 · 2026-12-16
+
+新增 FC / NES 平台、游戏减速与逐帧操作、存档迁移和应用内更新。改进 NDS 下屏触控、金手指和大容量卡带兼容性。优化中、英、日、西语整段对白翻译。导入存档前请先核对游戏和备份，升级时保留原应用。
+
+Adds FC / NES games, slow motion and frame stepping, save migration and in-app updates. Improves DS touch input, cheat support, large cartridge handling and translation of complete dialogue in Chinese, English, Japanese and Spanish. Check the game and backup before importing a save. Update without uninstalling.
 
 ## 1.0.5 · 2026-12-15
 
@@ -59,4 +65,4 @@ On Unix use `bash gradlew "-Pkotlin.project.persistent.dir=$PWD/../ga-kotlin" :a
 
 Project code and original graphics are GPL-3.0-only within rights held, without warranty. No trademark permission or endorsement is implied. Claude and Codex assisted development. Third-party terms, credits and notices apply. Payment for an official build does not limit your rights to copy, modify, relink and redistribute under the applicable licences.
 
-[GPL](LICENSE) · [Third parties](THIRD_PARTY_NOTICES.md) · [Brand sources](docs/brand/BRAND_ASSETS.md) · [mGBA](MGBA-NOTICES.md) · [melonDS](licenses/MELONDS-NOTICES.md) · [Teakra](TEAKRA-NOTICE.md) · [Source information](https://gooseyarc.com/en/source/) · g07849090920@gmail.com
+[GPL](LICENSE) · [Third parties](THIRD_PARTY_NOTICES.md) · [Brand sources](docs/brand/BRAND_ASSETS.md) · [FC](third_party/binjnes/CHANGES.md) · [MIT](licenses/MIT-binjnes.txt) · [mGBA](MGBA-NOTICES.md) · [melonDS](licenses/MELONDS-NOTICES.md) · [Teakra](TEAKRA-NOTICE.md) · [Source information](https://gooseyarc.com/en/source/) · g07849090920@gmail.com

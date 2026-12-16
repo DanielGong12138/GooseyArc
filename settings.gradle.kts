@@ -33,6 +33,7 @@ include(
     ":engine:runtime",
     ":cores:mock",
     ":cores:mgba",
+    ":cores:fc",
     ":cores:melonds",
     ":feature:library",
     ":feature:saves",

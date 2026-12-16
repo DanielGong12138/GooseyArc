@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package xyz.goosegba.arc.engine.runtime
 
+import xyz.goosegba.arc.core.model.Platform
+import xyz.goosegba.arc.core.model.RomDigest
 import xyz.goosegba.arc.engine.api.AvInfo
 import xyz.goosegba.arc.engine.api.CoreCapability
 import xyz.goosegba.arc.engine.api.CoreDescriptor
@@ -31,6 +33,14 @@ class NativeCoreSession private constructor(private var handle: Long) : CoreSess
     val negotiatedAbi: Int get() = NativeBridge.nativeAbi(h())
     /** Caller owns the descriptor and must keep it open until this synchronous call returns. */
     fun loadGameFd(fd: Int, bytes: Long): Int = NativeBridge.nativeLoadGameFd(h(), fd, bytes)
+
+    /** Borrow the FD without seeking. Hash only the final native image, never its padding.
+     * A rejected digest leaves the previous cartridge installed. */
+    fun loadCheckedGameFd(fd: Int, bytes: Long, platform: Platform, accept: (RomDigest) -> Boolean): Int =
+        NativeBridge.nativeLoadCheckedGameFd(h(), fd, bytes) { image ->
+            image.remaining().toLong() == bytes && accept(RomDigest.read(image, platform))
+        }
+
     override fun micInput(samples: ShortArray, count: Int): Int = NativeBridge.nativeMicInput(h(), samples, count)
     override fun takeRumble(): Boolean = NativeBridge.nativeTakeRumble(h())
 

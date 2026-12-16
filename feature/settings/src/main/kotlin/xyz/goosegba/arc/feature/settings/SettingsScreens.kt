@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package xyz.goosegba.arc.feature.settings
 
+import xyz.goosegba.arc.core.designsystem.ReleaseDot
+import xyz.goosegba.arc.core.designsystem.LocalReleaseNotice
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
@@ -145,6 +147,7 @@ fun SettingsHomeScreen(
                                                     modifier = Modifier.weight(1f).padding(horizontal = 10.dp), fontWeight = FontWeight.Medium)
                                                 if (status.isNotEmpty()) Text(status, color = GaColors.Muted, fontSize = 12.sp,
                                                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 92.dp))
+                                                if (page == SettingsPage.ABOUT) ReleaseDot { }
                                                 Text("›", fontSize = 19.sp, color = GaColors.Muted, modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics { })
                                             }
                                             if (page == SettingsPage.AUDIO) SwitchRow(stringResource(R.string.ui_sound), null,
@@ -315,6 +318,10 @@ private fun RowsBlock(store: SettingsStore, rows: List<Row>, onLink: (String) ->
             is Row.Text -> SettingRow(stringResource(row.title), null, row.text)
             is Row.Link -> if (row.target == SettingsCatalogUi.TARGET_DSI_FILES) {
                 DsiFiles()
+            } else if (row.target == SettingsCatalogUi.TARGET_UPDATES) {
+                ReleaseDot { SettingRow(stringResource(row.title), value = LocalReleaseNotice.current.status, onClick = { onLink(row.target) }) }
+            } else if (row.target == SettingsCatalogUi.TARGET_ABOUT) {
+                SettingRow(stringResource(row.title), value = LocalReleaseNotice.current.version, onClick = { onLink(row.target) })
             } else SettingRow(stringResource(row.title), onClick = { if (row.target == SettingsCatalogUi.TARGET_PAD_MAPPING) mapping = true else onLink(row.target) })
             is Row.Setting -> when (val d = row.def) {
                 is SettingDef.Toggle -> {

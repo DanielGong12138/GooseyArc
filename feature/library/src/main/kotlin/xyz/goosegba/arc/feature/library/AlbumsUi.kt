@@ -197,7 +197,7 @@ fun AlbumDetailScreen(albumId: String, games: List<Game>, canRun: (Game) -> Bool
                 Spacer(Modifier.size(10.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(GaDimens.ChipGap)) {
                     LibraryChip(stringResource(R.string.lib_filter_all), platform == null, { platform = null })
-                    for (p in listOf(Platform.GB, Platform.GBC, Platform.GBA, Platform.NDS).filter { p -> inLib.any { it.platform.filterGroup == p } }) LibraryChip(p.shortName, platform == p, { platform = if (platform == p) null else p }, GaColors.platformAccent(p))
+                    for (p in Platform.libraryGroups.filter { p -> inLib.any { it.platform.filterGroup == p } }) LibraryChip(p.shortName, platform == p, { platform = if (platform == p) null else p }, GaColors.platformAccent(p))
                     LibraryChip(stringResource(R.string.album_random), false, { random = true })
                 }
                 Spacer(Modifier.size(11.dp))

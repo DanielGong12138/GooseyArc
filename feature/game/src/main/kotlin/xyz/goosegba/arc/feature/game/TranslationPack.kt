@@ -66,72 +66,154 @@ internal class ModelFiles(private val dir: File, val sha: String, val size: Long
     class InvalidPack : IOException()
 }
 
+// Fixed, uncompressed ZIP. Only ModelFiles.install/valid can make a file visible
+// to the reader. No paths from the archive are interpreted or extracted.
+internal object EnglishPack {
+    const val BYTES = 80_722_722L
+    const val DIGEST = "7e3881f2a6f21475eb57ce3d8b678ef3d45db266666b97246c5178104e262ad8"
+    const val WEIGHTS_OFFSET = 64L
+    const val WEIGHTS_SIZE = 79_585_600L
+    private const val TOKEN_OFFSET = 79_585_722L
+    const val TOKEN_BYTES = 1_124_360
+
+    fun files(base: File) = ModelFiles(File(base, "optional-en-zh"), DIGEST, BYTES)
+
+    fun tokens(file: File): OpusTokens = readTokens(file, false)
+
+    // Preserve the original Apache notices in the pinned ZIP. The upstream
+    // attribution travels separately so existing installations keep their digest.
+    fun credits(file: File, attribution: String): String {
+        if (DIGEST !in attribution) throw IOException("Mismatched model attribution")
+        return attribution.trimEnd() + "\n\n" + readPackCredits(file, "NOTICE.txt", "LICENSE.txt")
+    }
+
+    // The two stored ZIP layouts have identical weight sizes and entry offsets.
+    fun readTokens(file: File, fromChinese: Boolean): OpusTokens {
+        require(file.length() == if (fromChinese) ChinesePack.BYTES else BYTES)
+        val bytes = ByteArray(if (fromChinese) ChinesePack.TOKEN_BYTES else TOKEN_BYTES)
+        file.inputStream().use { input ->
+            input.channel.position(TOKEN_OFFSET)
+            java.io.DataInputStream(input).readFully(bytes)
+        }
+        return OpusTokens(java.io.DataInputStream(bytes.inputStream()), fromChinese)
+    }
+}
+
+// Optional local import only. Separate identity, vocabulary and licence from en-zh.
+internal object ChinesePack {
+    const val BYTES = 80_734_644L
+    const val DIGEST = "53df2f121712e24a6a0a9b20a2a129b014b16ed1b13f1ed4c9cf1fa286bd28d3"
+    const val TOKEN_BYTES = 1_124_769
+    fun files(base: File) = ModelFiles(File(base, "optional-zh-en"), DIGEST, BYTES)
+    fun tokens(file: File): OpusTokens = EnglishPack.readTokens(file, true)
+
+    fun credits(file: File): String = readPackCredits(file, "NOTICE.txt", "LICENSE.txt", "MODEL-CARD.md")
+}
+
+// Only called with verified packs. Never extract paths or load model weights.
+private fun readPackCredits(file: File, vararg names: String): String =
+    java.util.zip.ZipFile(file).use { zip ->
+        names.joinToString("\n\n") { name ->
+            val entry = zip.getEntry(name) ?: throw IOException("Missing model notice")
+            if (entry.size !in 1L..32768L || entry.method != java.util.zip.ZipEntry.STORED) {
+                throw IOException("Invalid model notice")
+            }
+            val bytes = ByteArray(entry.size.toInt())
+            java.io.DataInputStream(zip.getInputStream(entry)).use { it.readFully(bytes) }
+            bytes.toString(Charsets.UTF_8)
+        }
+    }
+
 object TranslationPack {
     internal const val BYTES = 486756480L
     internal const val DIGEST = "df94ff80014c801dbd53914c662d8735cdeb72f5088702944e8035856480aa9e"
     internal enum class Phase { EMPTY, CHECKING, TRANSFER, READY, INVALID, NO_SPACE, FAILED }
     internal data class Status(val phase: Phase, val bytes: Long = 0)
-    private val state = MutableStateFlow(Status(Phase.EMPTY))
-    internal val status = state.asStateFlow()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var job: Job? = null
-    private var root: ModelFiles? = null
-    internal val available get() = root != null
+    private class Installation {
+        private val state = MutableStateFlow(Status(Phase.EMPTY))
+        internal val status = state.asStateFlow()
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private var job: Job? = null
+        var root: ModelFiles? = null
+            private set
+
+        @Synchronized fun check(files: ModelFiles) {
+            if (root != null) return
+            root = files
+            if (files.current.parentFile?.isDirectory == true) run(Phase.CHECKING) { f, tick ->
+                f.clean(false)
+                if (!f.current.exists()) Phase.EMPTY
+                else if (f.valid(tick)) Phase.READY
+                else { f.clean(true); Phase.INVALID }
+            }
+        }
+
+        @Synchronized fun run(initial: Phase, action: suspend (ModelFiles, (Long) -> Unit) -> Phase) {
+            val files = root ?: return
+            if (job?.isCompleted == false) return
+            state.value = Status(initial)
+            job = scope.launch {
+                try {
+                    ensureActive()
+                    val dir = files.current.parentFile ?: throw IOException()
+                    if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
+                    val phase = action(files) { n ->
+                        ensureActive()
+                        if (n - state.value.bytes >= 1024 * 1024) state.value = Status(initial, n)
+                    }
+                    state.value = Status(phase)
+                } catch (_: CancellationException) {
+                    state.value = Status(Phase.EMPTY)
+                } catch (_: ModelFiles.InvalidPack) {
+                    state.value = Status(Phase.INVALID)
+                } catch (_: Exception) {
+                    state.value = Status(if (isActive) Phase.FAILED else Phase.EMPTY)
+                }
+            }.also { task ->
+                task.invokeOnCompletion { cause ->
+                    // Cancellation may win before the worker enters its try block.
+                    synchronized(this@Installation) {
+                        if (job === task && cause is CancellationException && state.value.phase == Phase.TRANSFER)
+                            state.value = Status(Phase.EMPTY)
+                    }
+                }
+            }
+        }
+
+        @Synchronized internal fun cancel() {
+            if (state.value.phase == Phase.TRANSFER) job?.cancel()
+        }
+
+        @Synchronized fun verified(): File? =
+            root?.current?.takeIf { state.value.phase == Phase.READY }
+    }
+
+    private val main = Installation()
+    private val english = Installation()
+    private val chinese = Installation()
+    internal val chineseStatus = chinese.status
+    private fun bilingual(fromChinese: Boolean) = if (fromChinese) chinese else english
+    internal val status = main.status
+    internal val englishStatus = english.status
+    internal val available get() = main.root != null
     internal var downloadUrl = ""
         private set
 
     @Synchronized fun configure(context: Context, url: String) {
-        if (root != null) return
+        if (main.root != null) return
         val digest = try {
             context.assets.open("translation/weights.sha256").bufferedReader(Charsets.US_ASCII).use { it.readText() }
         } catch (_: IOException) { return }
         if (digest != "$DIGEST\n") return
-        val files = ModelFiles(File(context.noBackupFilesDir, "optional-m2m"), DIGEST, BYTES)
-        root = files
         downloadUrl = url
-        if (files.current.parentFile?.isDirectory == true) run(Phase.CHECKING) { f, tick ->
-            f.clean(false)
-            if (!f.current.exists()) Phase.EMPTY
-            else if (f.valid(tick)) Phase.READY
-            else { f.clean(true); Phase.INVALID }
-        }
-    }
-
-    @Synchronized private fun run(initial: Phase, action: suspend (ModelFiles, (Long) -> Unit) -> Phase) {
-        val files = root ?: return
-        if (job?.isCompleted == false) return
-        state.value = Status(initial)
-        job = scope.launch {
-            try {
-                ensureActive()
-                val dir = files.current.parentFile ?: throw IOException()
-                if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
-                val phase = action(files) { n ->
-                    ensureActive()
-                    if (n - state.value.bytes >= 1024 * 1024) state.value = Status(initial, n)
-                }
-                state.value = Status(phase)
-            } catch (_: CancellationException) {
-                state.value = Status(Phase.EMPTY)
-            } catch (_: ModelFiles.InvalidPack) {
-                state.value = Status(Phase.INVALID)
-            } catch (_: Exception) {
-                state.value = Status(if (isActive) Phase.FAILED else Phase.EMPTY)
-            }
-        }.also { task ->
-            task.invokeOnCompletion { cause ->
-                // Cancellation may win before the worker enters its try block.
-                synchronized(this@TranslationPack) {
-                    if (job === task && cause is CancellationException && state.value.phase == Phase.TRANSFER)
-                        state.value = Status(Phase.EMPTY)
-                }
-            }
-        }
+        main.check(ModelFiles(File(context.noBackupFilesDir, "optional-m2m"), DIGEST, BYTES))
+        english.check(EnglishPack.files(context.noBackupFilesDir))
+        chinese.check(ChinesePack.files(context.noBackupFilesDir))
     }
 
     internal fun obtain(context: Context, uri: Uri?, github: Boolean = false) {
         val app = context.applicationContext
-        run(Phase.TRANSFER) { files, tick ->
+        main.run(Phase.TRANSFER) { files, tick ->
             val segmented = uri == null && !github
             if (!segmented) files.resume.delete()
             val existing = if (segmented) files.resume.length().coerceAtMost(BYTES) else 0L
@@ -181,15 +263,32 @@ object TranslationPack {
         throw IOException()
     }
 
-    @Synchronized internal fun cancel() {
-        if (state.value.phase == Phase.TRANSFER) job?.cancel()
+    internal fun cancel() = main.cancel()
+    internal fun cancelPack(fromChinese: Boolean) = bilingual(fromChinese).cancel()
+    internal fun removePack(fromChinese: Boolean) = bilingual(fromChinese).run(Phase.CHECKING) { files, _ ->
+        files.clean(true)
+        Phase.EMPTY
     }
 
-    internal fun remove() = run(Phase.CHECKING) { files, _ -> files.clean(true); Phase.EMPTY }
+    internal fun obtainPack(context: Context, uri: Uri, fromChinese: Boolean) {
+        val app = context.applicationContext
+        val pack = bilingual(fromChinese)
+        if (status.value.phase != Phase.READY || pack.status.value.phase == Phase.READY) return
+        pack.run(Phase.TRANSFER) { files, tick ->
+            if (uri.scheme != "content") throw IOException()
+            if (app.noBackupFilesDir.usableSpace < files.size + 8L * 1024 * 1024) return@run Phase.NO_SPACE
+            (app.contentResolver.openInputStream(uri) ?: throw IOException()).use { files.install(it, tick) }
+            Phase.READY
+        }
+    }
 
-    @Synchronized internal fun open(): ParcelFileDescriptor? {
-        if (state.value.phase != Phase.READY) return null
-        val file = root?.current ?: return null
+    internal fun englishFile(): File? = english.verified()
+    internal fun chineseFile(): File? = chinese.verified()
+
+    internal fun remove() = main.run(Phase.CHECKING) { files, _ -> files.clean(true); Phase.EMPTY }
+
+    internal fun open(): ParcelFileDescriptor? {
+        val file = main.verified() ?: return null
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 }

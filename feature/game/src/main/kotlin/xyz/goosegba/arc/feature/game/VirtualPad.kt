@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -138,7 +139,7 @@ fun resolveSlots(
     val fc = if (face.isEmpty()) Offset.Zero else Offset(face.map { it.x }.average().toFloat(), face.map { it.y }.average().toFloat())
     val out = ArrayList<KeySlot>()
     for ((k, p) in layout.keys) {
-        if (family == LayoutFamily.GB && (k == PadKey.L || k == PadKey.R)) continue
+        if (family.twoButton && (k == PadKey.L || k == PadKey.R)) continue
         if (family != LayoutFamily.NDS && (k == PadKey.X || k == PadKey.Y || k == PadKey.SWAP)) continue
         if (k in hidden) continue
         val (bw, bh) = PadSizes.of(k, landscape)
@@ -237,12 +238,74 @@ fun rememberPadMotion(): PadMotion {
     return remember { PadMotion(scope) }
 }
 
+// A pen or mouse can intentionally move just one native pixel, including on UP.
+// Keep the normal jitter filter for a finger or a device with no reported tool.
+internal fun ndsDragSlop(tool: PointerType, finger: Float): Float = when (tool) {
+    PointerType.Stylus, PointerType.Eraser, PointerType.Mouse -> 0f
+    else -> finger
+}
+
+// A held control can cover the touch LCD, especially after a swap. A second
+// pointer must not steal the direction or drag the speed slider. Only the DS
+// stylus arbitration sees this list, never normal pad hit testing.
+internal fun stylusBlockers(
+    keys: List<KeySlot>, held: Set<String>, dpadHeld: Boolean = false, dialHeld: Boolean = false,
+    outline: OutlineDpadGeometry? = null, point: Offset = Offset.Zero,
+    pixelDepth: ((String) -> Float?)? = null,
+    keyStyle: KeyStyle = KeyStyle.PIXEL, density: Float = 1f,
+): List<KeySlot> {
+    val passDpad = dpadHeld || outline != null && !outline.contains(point)
+    if (held.isEmpty() && !passDpad && !dialHeld && pixelDepth == null) return keys
+    return keys.filterNot {
+        when (it.key) {
+            PadKey.DPAD -> passDpad
+            PadKey.FF -> dialHeld
+            PadKey.A, PadKey.B, PadKey.X, PadKey.Y, null -> {
+                val depth = pixelDepth?.invoke(it.id)
+                it.id in held || depth != null && !keyStyle.capContains(it, depth, point, density)
+            }
+            // Include START and SELECT. Action keys such as SWAP still own their hit area.
+            else -> it.id in held && it.key.bits != 0
+        }
+    }
+}
+
+private fun shoulderRadius(height: Float, top: Boolean, landscape: Boolean) =
+    height * if (top && landscape) .10f else .32f
+
 // Invisible hit padding must not take touches intended for the lower LCD.
 // Ownership is decided once on DOWN, so dragging across a key stays a stylus stroke.
-internal fun preferLowerTouch(keys: List<KeySlot>, p: Offset, priority: Boolean) =
+internal fun preferLowerTouch(
+    keys: List<KeySlot>, p: Offset, priority: Boolean, dpadTouch: Boolean = true, landscape: Boolean = false,
+) =
     priority || keys.none { k ->
-        k.alpha > 0f && if (k.round) (p - k.center).getDistance() <= min(k.size.width, k.size.height) / 2f
-        else k.rect.contains(p)
+        when {
+            k.alpha <= 0f || !dpadTouch && k.key == PadKey.DPAD -> false
+            k.round -> (p - k.center).getDistance() <= min(k.size.width, k.size.height) / 2f
+            k.key == PadKey.FF -> {
+                // In drawFfDialFlat the knob and its shadow end at +15.25 of
+                // 40 units. Leave the clear outer strip to the LCD, including
+                // after the dial's -90 degree rotation. Keep ticks and labels.
+                val depth = if (k.vertical) p.x - k.center.x else p.y - k.center.y
+                k.rect.contains(p) && depth <= min(k.size.width, k.size.height) * (16f / 40f)
+            }
+            k.key == PadKey.L || k.key == PadKey.R -> {
+                // The shoulder's transparent corners and shadow are not part of its cap.
+                val r = shoulderRadius(k.size.height, p.y < k.center.y, landscape)
+                val dx = max(0f, abs(p.x - k.center.x) - (k.size.width * .5f - r))
+                val dy = max(0f, abs(p.y - k.center.y) - (k.size.height * .5f - r))
+                dx * dx + dy * dy <= r * r
+            }
+            k.key == PadKey.SELECT || k.key == PadKey.START || k.key == PadKey.SWAP -> {
+                // drawPill has semicircular ends. The four corners of the slot
+                // still show the touch LCD and must not trigger a screen swap.
+                val r = k.size.height / 2f
+                val dx = max(0f, abs(p.x - k.center.x) - (k.size.width / 2f - r))
+                val dy = p.y - k.center.y
+                dx * dx + dy * dy <= r * r
+            }
+            else -> k.rect.contains(p)
+        }
     }
 
 /** Which buttons a finger at [p] presses (INPUT_SPEC §3): enlarged zones, nearest wins, A+B together in between. */
@@ -316,9 +379,9 @@ class PadEvents(
     val onLocked: (PadKey) -> Unit = {},
     /**
      * A finger that went down on no key (keys have priority, INPUT_SPEC §2.3): [phase] 0 = down, 1 = move,
-     * 2 = up / cancelled. Each pointer is reported until it lifts, also when it slides over keys.
+     * 2 = up, 3 = cancelled. Each pointer is reported until it lifts, also when it slides over keys.
      */
-    val onFreePointer: (id: Long, x: Float, y: Float, phase: Int) -> Unit = { _, _, _, _ -> },
+    val onFreePointer: (id: Long, x: Float, y: Float, phase: Int, tool: PointerType) -> Unit = { _, _, _, _, _ -> },
     /**
      * X-PLAY-01 (E3-A): the menu key as a gesture instead of [onMenu] on press. [phase] 0 = down, 1 = move, 2 = up,
      * 3 = cancelled (the pad stopped receiving touches). The finger on the menu key never presses another key, also when
@@ -336,7 +399,11 @@ class PadEvents(
     val onTouchState: ((fingers: Set<String>, dirs: Int) -> Unit)? = null,
     /** P6: the game buttons of held / locked turbo keys (pulsed by the core on the emulated frame clock). */
     val onTurbo: (Int) -> Unit = {},
-)
+) {
+    // Outside the constructor to preserve the pad's callback ABI.
+    internal var onCancelInput: (() -> Unit)? = null
+    internal var inputEpoch = 0
+}
 
 /**
  * The interactive pad over the whole screen. Every pointer is tracked on its own (≥ 5 fingers); a
@@ -392,6 +459,17 @@ fun VirtualPad(
     val motion = rememberPadMotion()
     androidx.compose.runtime.SideEffect { motion.animations(buttonAnimations) }
     val dpadTouchNow by rememberUpdatedState(dpadTouch)
+    val outlineDpad by rememberUpdatedState(
+        family == LayoutFamily.NDS && skin.displayedDpad(crossDpad, glass != null) == DpadStyle.OUTLINE
+    )
+    // Visible Studio stickers can fill the entire round cap, including the
+    // gaps. Sample the animation only on DOWN, never during a stroke.
+    val faceStyle by rememberUpdatedState(skin.keys)
+    val faceDepth by rememberUpdatedState<((String) -> Float?)?>(
+        if (family == LayoutFamily.NDS && skin.keys != KeyStyle.GOOSEY) { id ->
+            if (keyStickers[id]?.layer?.hidden == false) null else motion.depth(id)
+        } else null
+    )
     val ffLimit by rememberUpdatedState(ffMax)
     val rewindLock by animateShackle(PadKey.REWIND in lockedKeys)
     val ffLock by animateShackle(PadKey.FF in lockedKeys)
@@ -445,7 +523,7 @@ fun VirtualPad(
 
     Canvas(
         // Own layer: the pad is re-recorded only when a key, its motion or the layout changes, not on every game frame.
-        modifier.fillMaxSize().graphicsLayer().testTag("virtualPad").semantics { padPressed = motion.down.filterValues { it }.keys.toSet() }.pointerInput(enabled, family, landscape) {
+        modifier.fillMaxSize().graphicsLayer().testTag("virtualPad").semantics { padPressed = motion.down.filterValues { it }.keys.toSet() }.pointerInput(enabled, family, landscape, events.inputEpoch) {
             if (!enabled) return@pointerInput
             val owner = HashMap<PointerId, List<String>>() // pointer → ids it holds
             val dpadPointer = arrayOfNulls<PointerId>(1)
@@ -457,15 +535,24 @@ fun VirtualPad(
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent()
+                    // Compose translates ACTION_CANCEL to consumed releases. Drop the unobserved
+                    // gesture before emitting zero, which would otherwise commit it as a short tap.
+                    val cancelled = event.changes.none { it.pressed } &&
+                        event.changes.any { it.previousPressed && it.isConsumed }
                     val current = slots
                     val dpad = current.firstOrNull { it.key == PadKey.DPAD }
                     val ff = current.firstOrNull { it.key == PadKey.FF }
                     for (c in event.changes) {
                         val id = c.id
                         if (c.pressed && !c.previousPressed) {
-                            if (!capture && !picking && ev.preferStylus(c.position, current)) {
+                            val outline = if (outlineDpad && dpad != null)
+                                OutlineDpadGeometry(dpad, motion.tilt.value, density) else null
+                            if (!capture && !picking && ev.preferStylus(c.position,
+                                stylusBlockers(current, fingerIds, dpadPointer[0] != null,
+                                    ffPointer != null || (ff != null && ffGap(ff, c.position, ffKnobX(ff, motion))),
+                                    outline, c.position, faceDepth, faceStyle, density))) {
                                 free += id
-                                ev.onFreePointer(id.value, c.position.x, c.position.y, 0)
+                                ev.onFreePointer(id.value, c.position.x, c.position.y, 0, c.type)
                                 c.consume()
                                 continue
                             }
@@ -496,14 +583,17 @@ fun VirtualPad(
                                 motion.ffDragging = true
                             } else {
                                 val hit = hitTest(current, c.position, density).map { it.id }
-                                if (hit.isEmpty()) { free += id; ev.onFreePointer(id.value, c.position.x, c.position.y, 0) }
+                                if (hit.isEmpty()) { free += id; ev.onFreePointer(id.value, c.position.x, c.position.y, 0, c.type) }
                                 else { owner[id] = hit; for (h in hit) if (h in locksNow) ev.onLockTouched(h) }
                             }
                             c.consume()
                         } else if (c.pressed) {
                             if (id == menuPointer) ev.onMenuGesture?.invoke(1, c.position.x, c.position.y, c.uptimeMillis)
-                            else if (id in free) ev.onFreePointer(id.value, c.position.x, c.position.y, 1)
-                            else if (id != dpadPointer[0] && id != ffPointer && !capture && !picking) owner[id] = hitTest(current, c.position, density).map { it.id }
+                            else if (id in free) ev.onFreePointer(id.value, c.position.x, c.position.y, 1, c.type)
+                            // A new handler may receive MOVE with the previous epoch's pointer
+                            // history. Only a fresh DOWN may claim a key in this NDS layout.
+                            else if ((family != LayoutFamily.NDS || id in owner) && id != dpadPointer[0] &&
+                                id != ffPointer && !capture && !picking) owner[id] = hitTest(current, c.position, density).map { it.id }
                             c.consume()
                         } else if (!c.pressed && c.previousPressed) {
                             if (id == menuPointer) {
@@ -519,7 +609,7 @@ fun VirtualPad(
                                 ff?.let { val i = ffStopIndex(it, ffAxis(it, c.position)).coerceAtMost(maxOf(ffLimit, 0)); motion.ffSnap(i, ffStopX(it, i)); ev.onSpeed(i) }
                             }
                             owner.remove(id)
-                            if (free.remove(id)) ev.onFreePointer(id.value, c.position.x, c.position.y, 2)
+                            if (free.remove(id)) ev.onFreePointer(id.value, c.position.x, c.position.y, if (c.isConsumed) 3 else 2, c.type)
                             c.consume()
                         }
                         // D-pad follows its finger.
@@ -543,9 +633,10 @@ fun VirtualPad(
                             if (i != motion.ffIndex) { motion.ffIndex = i; ev.onSpeed(i) }
                         }
                     }
+                    if (cancelled) ev.onCancelInput?.invoke()
                     if (event.type == PointerEventType.Release && event.changes.none { it.pressed }) {
                         owner.clear()
-                        for (f in free) ev.onFreePointer(f.value, 0f, 0f, 2)
+                        for (f in free) ev.onFreePointer(f.value, 0f, 0f, 3, PointerType.Unknown)
                         free.clear()
                     }
                     // Resolve key states.
@@ -584,7 +675,8 @@ fun VirtualPad(
             }
             } finally {
                 // Input disabled (menu opened) or the pad left the screen: release every stylus finger.
-                for (f in free) ev.onFreePointer(f.value, 0f, 0f, 2)
+                ev.onCancelInput?.invoke()
+                for (f in free) ev.onFreePointer(f.value, 0f, 0f, 3, PointerType.Unknown)
                 free.clear()
                 if (menuPointer != null) { menuPointer = null; ev.onMenuGesture?.invoke(3, 0f, 0f, 0L) }
                 // Keys held at that moment (at least the menu key itself) never see their finger lift: spring them back
@@ -594,6 +686,7 @@ fun VirtualPad(
                 if (turboHeld != 0) turboHeld = 0
                 normalBits = 0; fingerDirs = 0; fingerIds.clear()
                 ev.onButtons(0)
+                ev.onTurbo(0)
                 if (lastTouch[0] != null) { lastTouch[0] = emptySet<String>(); lastTouch[1] = 0; ev.onTouchState?.invoke(emptySet(), 0) }
             }
         },
@@ -640,6 +733,25 @@ fun ffStopX(ff: KeySlot, i: Int): Float {
     return l + (r - l) * i / (FF_STOPS.size - 1)
 }
 
+private fun ffKnobX(ff: KeySlot, motion: PadMotion?): Float =
+    motion?.ffKnob?.takeIf { it != 0f } ?: ffStopX(ff, motion?.ffIndex ?: 0)
+
+// Transparent gaps below the track on the touch LCD. Use the actual
+// animated knob location, even while it is snapping between stops.
+internal fun ffGap(ff: KeySlot, p: Offset, knobX: Float): Boolean {
+    if (!ff.rect.contains(p)) return false
+    val u = min(ff.size.width, ff.size.height) / 40f
+    val depth = (if (ff.vertical) p.x - ff.center.x else p.y - ff.center.y) / u
+    if (depth <= 9f) return false // rail and lower lip
+    val x = ffAxis(ff, p)
+    val dx = max(0f, abs(x - knobX) / u - 1.5f)
+    val dy = max(0f, depth - 8.75f)
+    if (dx * dx + dy * dy <= 6.5f * 6.5f) return false // rounded knob with shadow
+    val tick = (x - ffStopX(ff, ffStopIndex(ff, x))) / u
+    val offset = depth - 13.3f
+    return tick * tick + offset * offset > 1.3f * 1.3f
+}
+
 fun ffStopIndex(ff: KeySlot, x: Float): Int {
     val (l, r) = ffTrack(ff)
     return (((x - l) / (r - l)) * (FF_STOPS.size - 1)).roundToInt().coerceIn(0, FF_STOPS.size - 1)
@@ -670,9 +782,7 @@ fun DrawScope.drawLockClamps(k: KeySlot, motion: PadMotion?, t: Float) {
     fun flat(f: KeySlot) {
         val u = f.size.height / 40f
         val cy = f.center.y + 3f * u
-        val idx = motion?.ffIndex ?: 0
-        val (l, r) = ffTrack(f)
-        val kx = motion?.ffKnob?.takeIf { it != 0f } ?: (l + (r - l) * idx / (FF_STOPS.size - 1))
+        val kx = ffKnobX(f, motion)
         drawDialClamps(kx, cy, u, t)
     }
     if (k.vertical) rotate(-90f, pivot = k.center) { flat(k.copy(size = Size(k.size.height, k.size.width), vertical = false)) }
@@ -686,11 +796,12 @@ fun DrawScope.drawKey(k: KeySlot, motion: PadMotion?, measurer: TextMeasurer, pl
     // STUDIO-1: with a sticker the key draws without its letter; the sticker (and the letter, if kept) go on top
     val st = stickers[k.id]
     fun lbl(s: String) = if (st != null) "" else s
+    val dpad = if (k.key == PadKey.DPAD) skin.displayedDpad(crossDpad, glass != null) else null
     when {
         k.key == PadKey.DPAD && glass != null -> drawGlassContainer(k.center, k.size.width / 2f, glass, platform, a)
-        k.key == PadKey.DPAD && (crossDpad || skin.dpad == DpadStyle.CROSS) -> drawDpadCross(k, motion, platform, a)
-        k.key == PadKey.DPAD && skin.dpad != DpadStyle.GOOSEY -> drawDpadStyle(skin.dpad, k, motion, platform, a)
-        k.key == PadKey.DPAD -> drawDpad(k, motion, platform, a)
+        dpad == DpadStyle.CROSS -> drawDpadCross(k, motion, platform, a)
+        dpad == DpadStyle.GOOSEY -> drawDpad(k, motion, platform, a)
+        dpad != null -> drawDpadStyle(dpad, k, motion, platform, a)
         skin.keys != KeyStyle.GOOSEY && (k.key == PadKey.A || k.key == PadKey.B || k.key == PadKey.X || k.key == PadKey.Y) ->
             drawStyledKey(skin.keys, k, p, a, measurer, lbl(k.key.label), platform)
         skin.keys != KeyStyle.GOOSEY && k.key == null && k.custom != null -> drawStyledKey(skin.keys, k, p, a, measurer, lbl(k.custom.shown), platform)
@@ -811,8 +922,8 @@ private fun DrawScope.drawShoulder(k: KeySlot, p: Float, a: Float, m: TextMeasur
     val rr = k.rect
     val h = rr.height
     val dp = density
-    val rBottom = h * 0.32f
-    val rTop = if (landscape) h * 0.10f else rBottom
+    val rBottom = shoulderRadius(h, top = false, landscape = landscape)
+    val rTop = shoulderRadius(h, top = true, landscape = landscape)
     fun outline(r: Rect, grow: Float) = Path().apply {
         addRoundRect(RoundRect(r.inflate(grow), CornerRadius(rTop + grow), CornerRadius(rTop + grow), CornerRadius(rBottom + grow), CornerRadius(rBottom + grow)))
     }
@@ -1041,7 +1152,7 @@ private fun DrawScope.drawFfDialFlat(k: KeySlot, motion: PadMotion?, m: TextMeas
     }
     // Knob: dark pill (lighter cap band), five light ridges, grey rim, platform bar + translucent stem
     // to the current number, a faint platform-colour notch at the bottom.
-    val kx = motion?.ffKnob?.takeIf { it != 0f } ?: (l + (r - l) * idx / (FF_STOPS.size - 1))
+    val kx = ffKnobX(k, motion)
     val kw = 16f * u
     val kh = 22.9f * u
     val top = cy - kh / 2f

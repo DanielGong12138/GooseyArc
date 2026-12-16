@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_preview_history">此滤镜会叠加之前的画面。预览只显示当前帧，恢复游戏后可查看动态效果。</string>
+</resources>

@@ -26,6 +26,7 @@ import xyz.goosegba.arc.core.designsystem.GaColors
 import xyz.goosegba.arc.core.model.SettingKeys
 import xyz.goosegba.arc.core.model.Platform
 import xyz.goosegba.arc.engine.api.Buttons
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -35,7 +36,8 @@ import kotlin.math.sin
  * All drawings are new and original; names are neutral (D-031 item 6, E-19): no style copies or names a
  * commercial controller. The default GooseyArc disc and mechanical keys are drawn by VirtualPad.kt and are
  * unchanged. Every style uses the same motion as the default (PadMotion press depth, D-pad tilt), so the
- * accepted press / rebound animation (D-057) applies to all of them; hit areas are identical.
+ * accepted press / rebound animation (D-057) applies to all of them. The DS touch LCD can receive
+ * a new stroke through transparent space between the four outlined direction keys.
  * Only the face keys (A, B, X, Y and keys added in the editor, D-058) change with the key style;
  * L / R, SELECT / START, ☰, ⇅, the rewind key and the fast-forward dial keep their accepted look.
  */
@@ -56,6 +58,12 @@ enum class KeyStyle(val key: String) {
 
 data class PadSkin(val dpad: DpadStyle = DpadStyle.GOOSEY, val keys: KeyStyle = KeyStyle.GOOSEY)
 
+internal fun PadSkin.displayedDpad(crossDpad: Boolean, glass: Boolean): DpadStyle? = when {
+    glass -> null
+    crossDpad -> DpadStyle.CROSS
+    else -> dpad
+}
+
 /** The current D-pad and key style from the settings. */
 @Composable
 fun rememberPadSkin(settings: SettingsStore): PadSkin {
@@ -71,6 +79,30 @@ private fun lt(c: Color, k: Float) = Color(c.red + (1 - c.red) * k, c.green + (1
 
 // ---- D-pad styles -------------------------------------------------------------------------------------------
 
+private val cardinals = listOf(0f to -1f, 0f to 1f, -1f to 0f, 1f to 0f)
+
+/** Shared by the painter and the lower LCD. The outline straddles each rounded rectangle. */
+internal class OutlineDpadGeometry(key: KeySlot, tilt: Offset, density: Float) {
+    private val r = key.size.width / 2f
+    private val center = key.center + tilt * r * DPAD_SHIFT * 0.5f
+    val half = r * 0.34f
+    val corner = half * 0.25f
+    val stroke = 1.6f * density
+
+    fun block(dx: Float, dy: Float) = center + Offset(dx, dy) * r * 0.58f
+
+    fun contains(point: Offset): Boolean {
+        val straight = half - corner
+        val outer = corner + stroke * 0.5f
+        return cardinals.any { (dx, dy) ->
+            val delta = point - block(dx, dy)
+            val x = (abs(delta.x) - straight).coerceAtLeast(0f)
+            val y = (abs(delta.y) - straight).coerceAtLeast(0f)
+            x * x + y * y <= outer * outer
+        }
+    }
+}
+
 /** Draws [style] (never GOOSEY / CROSS, which VirtualPad draws itself). */
 internal fun DrawScope.drawDpadStyle(style: DpadStyle, k: KeySlot, motion: PadMotion?, platform: Platform, a: Float) {
     val c = k.center
@@ -85,7 +117,6 @@ internal fun DrawScope.drawDpadStyle(style: DpadStyle, k: KeySlot, motion: PadMo
         dx < 0 -> dirs and Buttons.LEFT != 0
         else -> dirs and Buttons.RIGHT != 0
     }
-    val cardinals = listOf(0f to -1f, 0f to 1f, -1f to 0f, 1f to 0f)
     fun triangle(center: Offset, dx: Float, dy: Float, len: Float, half: Float, color: Color) {
         val tip = center + Offset(dx, dy) * len
         val back = center + Offset(dx, dy) * (len * 0.45f)
@@ -165,13 +196,14 @@ internal fun DrawScope.drawDpadStyle(style: DpadStyle, k: KeySlot, motion: PadMo
         }
         DpadStyle.OUTLINE -> {
             // Four outlined squares around a centre gap, translucent fill and white outline.
-            val s = r * 0.34f
-            val cc = c + off * 0.5f
+            val shape = OutlineDpadGeometry(k, tilt, density)
+            val s = shape.half
+            val corner = CornerRadius(shape.corner)
             for ((dx, dy) in cardinals) {
-                val ctr = cc + Offset(dx, dy) * r * 0.58f
+                val ctr = shape.block(dx, dy)
                 val lit = on(dx, dy)
-                drawRoundRect((if (lit) hot.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.28f)).copy(alpha = (if (lit) 0.55f else 0.28f) * a), ctr - Offset(s, s), Size(s * 2, s * 2), CornerRadius(s * 0.25f))
-                drawRoundRect(Color.White.copy(alpha = 0.85f * a), ctr - Offset(s, s), Size(s * 2, s * 2), CornerRadius(s * 0.25f), style = Stroke(1.6f * density))
+                drawRoundRect((if (lit) hot.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.28f)).copy(alpha = (if (lit) 0.55f else 0.28f) * a), ctr - Offset(s, s), Size(s * 2, s * 2), corner)
+                drawRoundRect(Color.White.copy(alpha = 0.85f * a), ctr - Offset(s, s), Size(s * 2, s * 2), corner, style = Stroke(shape.stroke))
                 triangle(ctr - Offset(dx, dy) * s * 0.3f, dx, dy, s * 0.9f, s * 0.35f, Color.White.copy(alpha = 0.9f * a))
             }
         }
@@ -185,6 +217,54 @@ internal fun DrawScope.drawDpadStyle(style: DpadStyle, k: KeySlot, motion: PadMo
 private val letterColours = mapOf("A" to Color(0xFFE0922E), "B" to Color(0xFF3D9E8C), "X" to Color(0xFF7A6CC8), "Y" to Color(0xFF4F8FD6))
 /** Shape marks of the shape style (no letters): A ◆, B ●, X ★, Y ✚ — an original set. */
 private val shapeMarks = mapOf("A" to "◆", "B" to "●", "X" to "★", "Y" to "✚")
+
+// Both the painter and the NDS lower LCD use these steps. The top highlight
+// extends a pixel to the left of the first row. The shadow is not a button.
+private val pixelRows = intArrayOf(2, 4, 5, 5, 5, 4, 2)
+
+private inline fun pixelCap(center: Offset, unit: Float, row: (Offset, Size, Boolean) -> Unit) {
+    for (i in pixelRows.indices) {
+        val half = pixelRows[i] * unit
+        row(Offset(center.x - half, center.y + (i - 3) * unit - unit / 2), Size(half * 2, unit), false)
+    }
+    row(Offset(center.x - 3 * unit, center.y - 3.5f * unit), Size(3 * unit, unit), true)
+}
+
+private fun pixelCenter(center: Offset, radius: Float, depth: Float) =
+    center + Offset(0f, radius * 0.05f * depth.coerceIn(-0.25f, 1f))
+
+internal fun pixelCapContains(key: KeySlot, depth: Float, point: Offset): Boolean {
+    val radius = key.size.minDimension / 2f
+    pixelCap(pixelCenter(key.center, radius, depth), radius * 0.18f) { start, size, _ ->
+        if (point.x >= start.x && point.x < start.x + size.width &&
+            point.y >= start.y && point.y < start.y + size.height) return true
+    }
+    return false
+}
+
+// NDS pen arbitration follows the animated cap, including its outline but not its drop shadow.
+private const val FACE_STROKE_DP = 1.8f
+
+private fun KeyStyle.capRadius(r: Float, pc: Float) = when (this) {
+    KeyStyle.RUBBER, KeyStyle.RUBBER_CONCAVE -> r * (0.90f + 0.04f * pc.coerceAtLeast(0f))
+    KeyStyle.OUTLINE -> r * (0.88f - 0.03f * pc.coerceAtLeast(0f))
+    else -> r * (0.90f - 0.04f * pc)
+}
+
+private fun KeyStyle.capCenter(c: Offset, r: Float, pc: Float) = when (this) {
+    KeyStyle.RUBBER, KeyStyle.RUBBER_CONCAVE -> c + Offset(0f, r * 0.06f * pc.coerceAtLeast(0f))
+    KeyStyle.OUTLINE -> c
+    else -> pixelCenter(c, r, pc)
+}
+
+internal fun KeyStyle.capContains(key: KeySlot, depth: Float, point: Offset, density: Float): Boolean {
+    if (this == KeyStyle.PIXEL) return pixelCapContains(key, depth, point)
+    if (this == KeyStyle.GOOSEY) return true // keep the full well in the default skin
+    val r = key.size.minDimension / 2f
+    val pc = depth.coerceIn(-0.25f, 1f)
+    val rim = if (this == KeyStyle.OUTLINE) FACE_STROKE_DP * density / 2f else 0f
+    return (point - capCenter(key.center, r, pc)).getDistance() <= capRadius(r, pc) + rim
+}
 
 /** Draws a face key (A / B / X / Y / added key) in [style] (never GOOSEY). [p] = press depth from PadMotion. */
 internal fun DrawScope.drawStyledKey(style: KeyStyle, k: KeySlot, p: Float, a: Float, m: TextMeasurer, label: String, platform: Platform) {
@@ -203,8 +283,8 @@ internal fun DrawScope.drawStyledKey(style: KeyStyle, k: KeySlot, p: Float, a: F
             // Soft rubber key: matte, no well; when pressed it sinks and flattens (wider, lower highlight).
             val concave = style == KeyStyle.RUBBER_CONCAVE
             drawCircle(Color.Black.copy(alpha = 0.5f * a * (1f - down * 0.7f)), radius = r * 0.92f, center = c + Offset(0f, r * 0.10f * (1f - down)))
-            val cr = r * (0.90f + 0.04f * down)
-            val cc = c + Offset(0f, r * 0.06f * down)
+            val cr = style.capRadius(r, pc)
+            val cc = style.capCenter(c, r, pc)
             val base = Color(0xFF3A4048)
             val face = pressedFace(base, pc)
             if (concave) {
@@ -219,16 +299,16 @@ internal fun DrawScope.drawStyledKey(style: KeyStyle, k: KeySlot, p: Float, a: F
             // Glossy plastic round key in one of four original colours; added keys use the platform colour.
             val base = letterColours[label] ?: dk(accent, 0.8f)
             drawCircle(Color.Black.copy(alpha = 0.45f * a * (1f - down)), radius = r * 0.92f, center = c + Offset(0f, r * 0.09f * (1f - pc)))
-            val cr = r * (0.90f - 0.04f * pc)
-            val cc = c + Offset(0f, r * 0.05f * pc)
+            val cr = style.capRadius(r, pc)
+            val cc = style.capCenter(c, r, pc)
             val face = pressedFace(base, pc)
             drawCircle(Brush.radialGradient(listOf(lt(face, 0.3f * (1f - down)), face, dk(face, 0.65f)), center = cc - Offset(cr * 0.3f, cr * 0.35f), radius = cr * 1.5f), radius = cr, center = cc, alpha = a)
             drawCircle(Color.White.copy(alpha = 0.35f * a * (1f - down)), radius = cr * 0.85f, center = cc, style = Stroke(cr * 0.06f))
             text(label, Color.White.copy(alpha = a), 1.0f, at = cc)
         }
         KeyStyle.SHAPES -> {
-            val cr = r * (0.90f - 0.04f * pc)
-            val cc = c + Offset(0f, r * 0.05f * pc)
+            val cr = style.capRadius(r, pc)
+            val cc = style.capCenter(c, r, pc)
             drawCircle(Color.Black.copy(alpha = 0.45f * a * (1f - down)), radius = r * 0.92f, center = c + Offset(0f, r * 0.09f * (1f - pc)))
             drawCircle(Brush.radialGradient(listOf(Color(0xFF3A4048), pressedFace(Color(0xFF262B31), pc)), center = cc - Offset(cr * 0.3f, cr * 0.3f), radius = cr * 1.4f), radius = cr, center = cc, alpha = a)
             val mark = shapeMarks[label]
@@ -238,8 +318,8 @@ internal fun DrawScope.drawStyledKey(style: KeyStyle, k: KeySlot, p: Float, a: F
         KeyStyle.WARM_PAIR -> {
             // Two warm original colours: A coral, B amber; other keys warm grey. Flat face with a rim.
             val base = when (label) { "A" -> Color(0xFFD9573F); "B" -> Color(0xFFE5A93B); else -> Color(0xFF6E6259) }
-            val cr = r * (0.90f - 0.04f * pc)
-            val cc = c + Offset(0f, r * 0.05f * pc)
+            val cr = style.capRadius(r, pc)
+            val cc = style.capCenter(c, r, pc)
             drawCircle(Color.Black.copy(alpha = 0.45f * a * (1f - down)), radius = r * 0.92f, center = c + Offset(0f, r * 0.09f * (1f - pc)))
             drawCircle(dk(pressedFace(base, pc), 0.72f).copy(alpha = a), radius = cr, center = cc)
             drawCircle(pressedFace(base, pc).copy(alpha = a), radius = cr * 0.86f, center = cc - Offset(0f, cr * 0.04f * (1f - down)))
@@ -248,23 +328,20 @@ internal fun DrawScope.drawStyledKey(style: KeyStyle, k: KeySlot, p: Float, a: F
         KeyStyle.PIXEL -> {
             // Pixel style: a stepped octagon of square "pixels" with a monospace label.
             val u = r * 0.18f
-            val cc = c + Offset(0f, r * 0.05f * pc)
+            val cc = pixelCenter(c, r, pc)
             val face = pressedFace(Color(0xFF3E4650), pc)
-            val rows = listOf(2, 4, 5, 5, 5, 4, 2).let { it } // half-widths in pixels for 7 rows (approx. circle)
             val shadow = Color.Black.copy(alpha = 0.5f * a * (1f - down))
-            for ((i, hw) in rows.withIndex()) {
-                val y = cc.y + (i - 3) * u - u / 2
-                drawRect(shadow, Offset(cc.x - hw * u + u * 0.3f, y + u * 0.5f * (1f - down)), Size(hw * 2 * u, u))
-                drawRect(face.copy(alpha = a), Offset(cc.x - hw * u, y), Size(hw * 2 * u, u))
+            pixelCap(cc, u) { start, size, highlight ->
+                if (!highlight) drawRect(shadow, start + Offset(u * 0.3f, u * 0.5f * (1f - down)), size)
+                drawRect((if (highlight) lt(face, 0.25f * (1f - down)) else face).copy(alpha = a), start, size)
             }
-            drawRect(lt(face, 0.25f * (1f - down)).copy(alpha = a), Offset(cc.x - 3 * u, cc.y - 3.5f * u), Size(3 * u, u))
             text(label, (if (label == "A") accent else ink).copy(alpha = a), 0.95f, FontFamily.Monospace, at = cc)
         }
         KeyStyle.OUTLINE -> {
             // Translucent fill with a white outline, label inside; pressed: fills with the platform colour.
-            val cr = r * (0.88f - 0.03f * down)
+            val cr = style.capRadius(r, pc)
             drawCircle((if (down > 0.1f) accent.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.28f)).let { it.copy(alpha = it.alpha * a) }, radius = cr, center = c)
-            drawCircle(Color.White.copy(alpha = 0.88f * a), radius = cr, center = c, style = Stroke(1.8f * density))
+            drawCircle(Color.White.copy(alpha = 0.88f * a), radius = cr, center = c, style = Stroke(FACE_STROKE_DP * density))
             text(label, Color.White.copy(alpha = a), 0.95f, weight = FontWeight.Medium)
         }
         KeyStyle.GOOSEY -> Unit

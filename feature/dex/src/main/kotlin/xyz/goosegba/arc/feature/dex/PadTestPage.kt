@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import xyz.goosegba.arc.core.datastore.SettingsStore
 import xyz.goosegba.arc.core.datastore.GamepadHub
 import xyz.goosegba.arc.core.datastore.GamepadMapping
+import xyz.goosegba.arc.core.datastore.PadFunction
 import xyz.goosegba.arc.core.designsystem.GaColors
 import xyz.goosegba.arc.core.i18n.R
 import xyz.goosegba.arc.core.model.PadTester
@@ -89,7 +90,7 @@ internal fun LazyListScope.padTestItems(tester: PadTester, @Suppress("UNUSED_PAR
 
 @Composable
 private fun PadCard(d: PadTester.Device, settings: SettingsStore?) {
-    val bindings = listOf("GB", "GBA", "NDS").associateWith { family ->
+    val bindings = listOf("GB", "GBA", "NDS", "FC").associateWith { family ->
         settings?.padMappingFor(family)?.collectAsState(initial = emptyMap())?.value.orEmpty()
     }
     Column(
@@ -98,7 +99,11 @@ private fun PadCard(d: PadTester.Device, settings: SettingsStore?) {
     ) {
         Text(d.name, fontSize = 15.sp, color = GaColors.Ink)
         val keys = d.keys.sorted().joinToString("  ") { c ->
-            val byPlatform = bindings.mapValues { (family, map) -> GamepadMapping.resolve(c, map, family == "NDS") }
+            val byPlatform = bindings.mapValues { (family, map) ->
+                GamepadMapping.resolve(c, map, family == "NDS")?.takeUnless {
+                    family == "FC" && (it == PadFunction.L || it == PadFunction.R)
+                }
+            }
             val functions = byPlatform.values.distinct()
             val mapping = if (functions.size == 1) functions.single()?.name.orEmpty()
                 else byPlatform.entries.filter { it.value != null }.joinToString(" / ") { "${it.key}: ${it.value?.name}" }
