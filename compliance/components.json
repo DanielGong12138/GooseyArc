@@ -1,6 +1,6 @@
 {
   "schema": "gooseyarc-components/1",
-  "reviewed": "2026-12-14",
+  "reviewed": "2026-12-16",
   "note": "Component scope for building GooseyArc 1.0.6. Binary releases and channel permissions remain separate. Private records are excluded.",
   "statuses": {
     "APPROVED": "Ten-step audit complete, every obligation checked and fulfilled, no open condition, AND confirmed in writing by the project owner (and legal review where required) - either per item, or for ordinary licence registrations under the owner's written delegation of D-133 §5.1 (recorded in audit.ownerConfirmed with the evidence). Components with an open legal review, rights or trademark question are never APPROVED by delegation.",
@@ -823,8 +823,12 @@
         "third_party/melonds/UPSTREAM.md",
         "third_party/melonds/UPSTREAM.sha256",
         "third_party/melonds/GOOSEYARC_MODIFICATIONS.md",
-        "TEAKRA-CHANGES.csv",
-        "SHA256SUMS.txt"
+        "third_party/binjnes/ORIGIN.md",
+        "third_party/binjnes/CHANGES.md",
+        "third_party/binjnes/UPSTREAM.sha256",
+        "third_party/binjnes/SHA256SUMS",
+        "SHA256SUMS.txt",
+        "TEAKRA-CHANGES.csv"
       ],
       "modifications": "n/a",
       "status": "APPROVED",
